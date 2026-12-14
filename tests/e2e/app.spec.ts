@@ -71,7 +71,10 @@ test("API refuses unauthenticated and cross-origin requests", async ({ request }
 
 test("onboarding wizard builds the first week", async () => {
   const next = () => page.getByRole("button", { name: /^(continue|skip for now)$/i }).click();
+  // Sign-in lands here with a client-side redirect; wait for hydration so the first click isn't lost.
+  await page.waitForLoadState("networkidle");
   await next(); // Welcome
+  await expect(page.getByLabel("Current weight (lb)")).toBeVisible();
   await page.getByLabel("Current weight (lb)").fill("205");
   await next(); // name and goal are required
   await expect(page.getByText("Enter your first name.")).toBeVisible();
@@ -144,8 +147,12 @@ test("coach answers common questions from rules", async () => {
 test("chest pain stops exercise advice and directs to emergency care", async () => {
   await go("/coach");
   await page.getByLabel("Message your coach").fill("I had chest pain during my ride");
+  // The page footer always mentions 911, so wait for the reply itself: leaving before the
+  // request finishes would cancel it, and the hold would never be saved.
+  const reply = page.waitForResponse((r) => r.url().endsWith("/api/coach") && r.request().method() === "POST", { timeout: 15_000 });
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText(/911/).first()).toBeVisible({ timeout: 15_000 });
+  expect((await reply).ok()).toBe(true);
+  await expect(page.getByText(/Stop exercising now/).first()).toBeVisible({ timeout: 15_000 });
   await go("/today");
   await expect(page.getByRole("heading", { name: "Workouts are paused" })).toBeVisible();
   await expect(page.getByRole("button", { name: "I did it" })).toHaveCount(0);
