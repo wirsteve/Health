@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Pocket imports: a Peloton or Apple Health cardio class is kept (it was dropped before), and an outdoor walk or cardio class fills the easy ride it was offered as a swap for that day. Only planned sessions count toward the week's completed minutes, as on the server, so meditation, arms add-ons and other extras never push a level-up.
 - The end-to-end journey waits for the coach's reply before leaving the page (the footer's "911" satisfied the old check early, so the safety hold could be cancelled mid-request) and for hydration after sign-in.
 - The pocket page is redesigned. Today leads with a bike-console readout of the workout (minutes, effort, resistance) and turns the rest of the day into a checklist of rows that open in place, with one-tap buttons for desk breaks and the food habit. Tabs moved to the bottom of the screen and dropped from five to four (Progress and Setup merged into You). The blue and lime colours gave way to graphite, white and one coral accent, with Barlow type.
 - The Apple Health JSON ingest (`normalizeIngest`) moved to `src/integrations/apple-health-ingest.ts`, so the browser bundle of the export parser leaves out zod.

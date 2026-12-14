@@ -179,7 +179,8 @@ export function weekStats(s: PocketState, ws: ISODate): WeekStats {
     plannedSessions: planned.length,
     completedSessions: done.filter((l) => l.slot !== null).length,
     plannedMinutes: planned.reduce((a, x) => a + x.targetMinutes, 0),
-    completedMinutes: done.reduce((a, l) => a + l.minutes, 0),
+    // Only planned sessions count, as on the server: extras and add-ons never push progression.
+    completedMinutes: done.filter((l) => l.slot !== null).reduce((a, l) => a + l.minutes, 0),
     avgRpe: rpes.length ? rpes.reduce((a, n) => a + n, 0) / rpes.length : null,
     maxSoreness: sore.length ? Math.max(...sore) : null,
     painReports: logs.filter((l) => l.pain).length + checkins.filter((c) => c.pain).length,
@@ -240,7 +241,11 @@ const KIND_BY_DISCIPLINE: Record<string, WorkoutKind> = {
   walking: "walk",
   running: "walk",
   meditation: "meditation",
+  cardio: "walk",
 };
+
+/** Disciplines that can stand in for an easy ride the plan offered them as a swap for. */
+const SWAP_DISCIPLINES = new Set(["walking", "cardio"]);
 
 /** Local calendar date of a timestamp (not UTC). */
 export function localDate(d: Date): ISODate {
@@ -261,7 +266,8 @@ const KIND_TITLE: Partial<Record<WorkoutKind, string>> = { ride: "Ride", strengt
 /**
  * Turn finished workouts (Peloton CSV rows or Apple Health workouts) into log
  * entries. A workout fills an open planned session of the same kind on the
- * same day; anything else is kept as an extra. A row already imported, or the
+ * same day, or an easy ride the plan offered it as a swap for (a walk or a
+ * cardio class); anything else is kept as an extra. A row already imported, or the
  * same workout arriving from the other source (same day, kind and length
  * within 3 minutes), is skipped.
  */
@@ -277,8 +283,12 @@ export function importWorkouts(s: PocketState, records: WorkoutIn[], source: Log
     const date = localDate(r.startedAt);
     const minutes = Math.max(1, Math.round(r.durationSec / 60));
     if (Object.values(logs).some((l) => l.status === "done" && l.source !== "manual" && l.source !== source && l.date === date && l.kind === kind && Math.abs(l.minutes - minutes) <= 3)) continue;
-    const title = r.title ?? KIND_TITLE[kind] ?? "Workout";
-    const open = sessionsFor(s, date).find((p) => p.kind === kind && !logs[logKey(date, p.slot)]);
+    const title = r.title ?? (r.discipline === "cardio" ? "Cardio class" : KIND_TITLE[kind]) ?? "Workout";
+    const today = sessionsFor(s, date);
+    const free = (p: TodaySession) => !logs[logKey(date, p.slot)];
+    const open =
+      today.find((p) => p.kind === kind && free(p)) ??
+      (SWAP_DISCIPLINES.has(r.discipline) ? today.find((p) => p.kind === "ride" && free(p) && (p.detail.swaps ?? []).some((o) => o.classSearch?.discipline === r.discipline)) : undefined);
     const entry: LogEntry = { date, slot: open ? open.slot : null, kind, title, status: "done", minutes, rpe: null, pain: false, source, ext: r.externalId };
     if (open) {
       logs[logKey(date, open.slot)] = entry;

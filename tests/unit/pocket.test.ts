@@ -236,3 +236,38 @@ describe("pocket: gear and class choices", () => {
     expect(plan.sessions.every((x) => !x.detail.swaps?.length && !x.detail.addOns?.length)).toBe(true);
   });
 });
+
+describe("pocket: importing classes beyond the bike", () => {
+  const MON = "2026-12-14";
+  const base = (): PocketState => ({ ...fresh(), setup: { ...SETUP, startLevel: 1 } });
+  const rideDay = (s: PocketState) => {
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(MON, i);
+      const ride = sessionsFor(s, d).find((x) => x.kind === "ride" && x.detail.swaps?.length);
+      if (ride) return { d, ride };
+    }
+    throw new Error("no easy ride with swaps");
+  };
+  it("an outdoor walk or cardio class fills the easy ride it was offered as a swap for", () => {
+    for (const discipline of ["walking", "cardio"]) {
+      const s = base();
+      const { d, ride } = rideDay(s);
+      const r = importPelotonRecords(s, [{ ...record(`${d}T18:00:00`, discipline, ride.targetMinutes), title: null as never }]);
+      expect(r.matched).toBe(1);
+      const l = r.state.logs[logKey(d, ride.slot)]!;
+      expect(l.kind).toBe("walk");
+      if (discipline === "cardio") expect(l.title).toBe("Cardio class");
+    }
+  });
+  it("does not use a swap the user turned off", () => {
+    const s: PocketState = { ...base(), setup: { ...SETUP, startLevel: 1, extras: [] } };
+    const { d } = rideDay(base());
+    const r = importPelotonRecords(s, [record(`${d}T18:00:00`, "walking", 15)]);
+    expect(r.matched).toBe(0);
+  });
+  it("extras like meditation never count toward the week's completed minutes", () => {
+    const s = base();
+    const r = importPelotonRecords(s, [record(`${MON}T21:00:00`, "meditation", 10)]);
+    expect(weekStats(r.state, MON).completedMinutes).toBe(0);
+  });
+});

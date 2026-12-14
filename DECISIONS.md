@@ -267,3 +267,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** Dumbbell sizes and Peloton class choices live in `trainingPrefs` (JSON, so no migration). Sizes count only while "Dumbbells" is ticked in Equipment. Class choices default to all of them, as on the pocket page. Changing either rebuilds the rest of the current week; completed sessions are kept. This supersedes the note in D-033 that the server app kept its old behaviour.
 
 **Why.** One set of rules in `src/core` should give the same plan wherever it's viewed. Keeping the sizes under the existing "Dumbbells" tick means unticking it turns weights off without losing the sizes.
+
+### D-035: Swaps count, extras don't
+
+**Decision.** On the pocket page an imported outdoor walk or cardio class completes that day's easy ride when the ride offered it as a swap. Logs with no planned slot (extra walks, meditation, arms add-ons, yoga on a rest day) are kept in the history but never count toward the week's completed minutes.
+
+**Why.** A swap is the same minutes at the same effort, so doing it is doing the plan. Extras are optional by design; letting them count would let a week of short meditation classes stand in for missed rides and push a level-up the body hasn't earned. The server already counted only planned sessions.
