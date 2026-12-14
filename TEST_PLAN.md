@@ -29,6 +29,7 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `peloton.test.ts` | Live client against recorded fixtures: login, token refresh, error mapping (passwords never appear in errors), workout paging, catalog browse and filtering, stack mutation. CSV parser on real-format exports. Fixture client labelling (`[DEMO]`, no URLs). |
 | `food-integrations.test.ts` | Open Food Facts and USDA response mapping, including missing nutrients and allergen tags. Recipe JSON-LD parsing. SSRF protections (private IPs, IPv6, redirects, ports, credentials, oversize bodies). Plain-text recipe parsing. |
 | `device.test.ts` | Coarse device labels for the signed-in devices list (no full user agent kept). Relative "last active" wording. |
+| `pinned-fetch.test.ts` | The recipe-import fetcher against a local server: it connects only to addresses its own lookup approved, refuses private or mixed answers before connecting, decompresses gzip and doesn't follow redirects. A simulated DNS-rebinding host (public at check time, loopback at connect time) is blocked. |
 | `apple-health.test.ts` | Streaming `export.xml`/`export.zip` parsing: daily aggregation, unit conversion, sleep stages, Peloton de-duplication. JSON ingest in both the simple and the Health Auto Export formats; malformed payloads are rejected. |
 
 ## Integration tests (`tests/integration/`)

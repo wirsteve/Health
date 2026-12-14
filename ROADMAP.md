@@ -57,7 +57,6 @@ These need the owner's accounts or devices and can't be done from the developmen
 - **Account and data hygiene.**
   - Encryption-key rotation command.
   - Automated encrypted backups (pg_dump plus age or restic) with a restore test.
-- **Recipe import.** Pin the resolved address in recipe import (closes the DNS-rebinding gap in SECURITY.md).
 - **Safari testing.** Add a WebKit project to the end-to-end tests in CI.
 - **More logging, still optional.** Strength-set logging with simple load tracking once equipment is added (dumbbells, bands). Heart-rate-based readiness from Apple Health resting heart rate and HRV trends.
 - **Peloton extras.** Guided strength and yoga classes from the Peloton catalog as alternatives to the built-in routines.

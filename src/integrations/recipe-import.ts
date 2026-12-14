@@ -6,14 +6,14 @@
  * and every DNS answer must be a public unicast address. Bodies are capped at 2 MB and
  * the whole operation at 10 s.
  *
- * Known limitation: the platform fetch resolves DNS again when it connects, so a DNS
- * rebinding attacker with a ~0 TTL could still race the check. Pinning would require a
- * custom dispatcher (undici Agent with `connect.lookup`).
+ * The connection itself goes through `createPinnedFetch`, whose DNS lookup applies the
+ * same address check, so a DNS-rebinding answer at connect time is refused too.
  */
 import { parseIngredient } from "parse-ingredient";
 import type { Nutrients } from "@/core/types";
 import { INGREDIENTS } from "@/core/meals/ingredients";
 import type { FetchLike, ImportedRecipe } from "./types";
+import { BlockedAddressError, createPinnedFetch } from "./pinned-fetch";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -206,8 +206,8 @@ async function readCapped(res: Response, maxBytes: number, controller: AbortCont
 }
 
 async function fetchHtml(rawUrl: string, opts: RecipeImportOptions): Promise<{ html: string; finalUrl: string }> {
-  const fetchImpl = opts.fetchImpl ?? (globalThis.fetch as FetchLike);
   const resolveHost = opts.resolveHost ?? defaultResolveHost;
+  const fetchImpl = opts.fetchImpl ?? createPinnedFetch(resolveHost, (a) => !isBlockedAddress(a));
   const maxBytes = opts.maxBytes ?? MAX_BODY_BYTES;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new RecipeImportError("The website took too long to respond", "timeout")), opts.timeoutMs ?? TIMEOUT_MS);
@@ -229,6 +229,7 @@ async function fetchHtml(rawUrl: string, opts: RecipeImportOptions): Promise<{ h
         });
       } catch (e) {
         if (e instanceof RecipeImportError) throw e;
+        if (e instanceof BlockedAddressError) throw new RecipeImportError("Links to local or private addresses are not allowed", "blocked_url");
         if (controller.signal.aborted) throw new RecipeImportError("The website took too long to respond", "timeout");
         throw new RecipeImportError("Couldn't load that page", "fetch_failed");
       }

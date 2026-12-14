@@ -213,3 +213,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** The cookie stays a signed HS256 token, and it now carries a random session id (`jti`). The proxy accepts it only if a `sessions` row with that id exists, isn't signed out and hasn't expired. Signing out marks the row ended. Settings → Signed-in devices lists active rows and can end them. A row keeps only a coarse device label, never an IP address or the full user agent. If the database can't be reached, the proxy refuses the request.
 
 **Why.** A stateless token stayed valid for 30 days after signing out, so a copied cookie could not be cancelled except by rotating `SESSION_SECRET`. One primary-key lookup per request is cheap for a single user. The signature is kept so random guesses are rejected before the database is touched.
+
+### D-026: Pin the checked address with Node's own `lookup`
+
+**Decision.** Recipe import fetches through a small client built on `node:http`/`node:https` whose `lookup` option resolves the name, rejects the connection if any answer isn't a public unicast address, and passes only the checked answers to the socket. It decompresses gzip, deflate and br, follows no redirects (the caller re-checks each hop) and ignores proxy settings.
+
+**Why.** The platform fetch resolves DNS again when it connects, which left a rebinding gap. An undici `Agent` with `connect.lookup` would also work, but needs undici as a direct dependency whose version must match the one inside Node. Node's built-in `lookup` option closes the gap with no new dependency, and TLS still verifies the certificate against the hostname.

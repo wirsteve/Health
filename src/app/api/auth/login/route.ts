@@ -21,7 +21,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That passphrase didn't match." }, { status: 401 });
   }
   const res = NextResponse.json({ ok: true });
-  const session = await startSession(req.headers.get("user-agent"));
+  let session: Awaited<ReturnType<typeof startSession>>;
+  try {
+    session = await startSession(req.headers.get("user-agent"));
+  } catch (e) {
+    console.error("[auth] couldn't start a session:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "The server couldn't start a session. Check that the database is running and migrations have been applied." }, { status: 503 });
+  }
   res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions);
   await audit("auth.login", {}).catch(() => undefined);
   return res;

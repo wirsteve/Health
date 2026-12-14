@@ -17,7 +17,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | Database or backup leak | Highest-risk fields are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY`, which lives only in `.env`: private health answers (conditions, medications, limitations, clinician notes) and every integration credential. PostgreSQL publishes no port in Compose. |
 | Secrets reaching the browser | All keys are read in `src/server/env.ts` (server-only). No `NEXT_PUBLIC_*` variable carries a secret; the VAPID *public* key is the only key sent to the browser. Integration credentials are never returned by any API, export or log. |
 | Peloton password exposure | Used once to obtain a token, then discarded. Only the encrypted token is stored. It never appears in errors or logs (covered by an end-to-end test). Paste-a-token and CSV import avoid giving the app a password at all. |
-| Server-side request forgery (recipe import) | http/https only, ports 80/443, no credentials in URLs. Every redirect hop is re-checked. Every DNS answer must be a public unicast address. 2 MB and 10 s limits. See the known gap below. |
+| Server-side request forgery (recipe import) | http/https only, ports 80/443, no credentials in URLs. Every redirect hop is re-checked. Every DNS answer must be a public unicast address, and the connection uses only the answers that passed (the address is pinned, so DNS rebinding can't swap in a private one). 2 MB and 10 s limits, applied after decompression. |
 | Health data in browser caches | The service worker caches only static assets, never pages or API responses. API responses with personal data send `Cache-Control: no-store` where it matters (export). |
 | Data sent to third parties | See [What leaves the server](#what-leaves-the-server). Each integration can be switched off in Settings → What each connection may do. Health conditions are not shared with an AI provider unless you turn that on. |
 | Committing personal data to Git | `.gitignore` covers `.env*`, exports, backups, dumps, Apple Health files and Peloton CSVs. `.dockerignore` keeps them out of images. CI fails if any such file is tracked. The demo seed uses a fictional person. |
@@ -62,10 +62,9 @@ Food product images from Open Food Facts load directly in the browser (CSP `img-
 These are accepted for a single-user deployment behind Tailscale or HTTPS. Revisit them before exposing the app more widely.
 
 1. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
-2. **DNS rebinding in recipe import.** The address check and the connection do separate DNS lookups, so a hostile DNS server could race them. Fixing it means pinning the resolved address in a custom HTTP agent.
-3. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
-4. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
-5. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
+2. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
+3. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
+4. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
 
 ## For contributors
 

@@ -10,6 +10,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Security
 
+- **Recipe import pins the checked address.** The connection now resolves the host through the same address check, so a DNS-rebinding answer at connect time is refused. This closes the gap previously listed in SECURITY.md.
 - **Sessions are revocable.** Each sign-in creates a server-side session that the cookie must match. Signing out now ends the session on the server, so a copied cookie stops working. Sessions from before this change are refused; sign in again once after upgrading. Ended sessions are deleted after 30 days.
 
 ### Changed
