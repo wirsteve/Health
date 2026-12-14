@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: coach
+          POSTGRES_PASSWORD: coach
+          POSTGRES_DB: coach_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U coach -d coach_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://coach:coach@localhost:5432/coach_test
+      E2E_DATABASE_URL: postgres://coach:coach@localhost:5432/coach_e2e
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse committed secrets or personal data
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|(^|/)(data|private|backups|exports|uploads)/|export\.xml$' | grep -v '^\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "These files must not be committed:"; echo "$bad"; exit 1; fi
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm test:integration
+
+      - run: pnpm build
+
+      - name: End-to-end tests
+        run: |
+          PGPASSWORD=coach psql -h localhost -U coach -d coach_test -c "CREATE DATABASE coach_e2e"
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build app image
+        uses: docker/build-push-action@v6
+        with: { context: ., target: app, push: false, tags: "coach-app:ci", cache-from: type=gha, cache-to: "type=gha,mode=max" }
+      - name: Build worker image
+        uses: docker/build-push-action@v6
+        with: { context: ., target: worker, push: false, tags: "coach-worker:ci", cache-from: type=gha }
+      - name: Compose file is valid
+        run: |
+          printf 'POSTGRES_PASSWORD=ci\n' > .env
+          docker compose config --quiet

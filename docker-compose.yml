@@ -1,0 +1,57 @@
+# Self-hosted stack: PostgreSQL, a one-shot migration job, the web app and the scheduler.
+#   cp .env.example .env   # then fill it in (see README)
+#   docker compose up -d --build
+# The app listens on 127.0.0.1:3000 only. Put HTTPS in front of it (README: "Phone access").
+
+name: coach
+
+x-app-env: &app-env
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://coach:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/coach
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coach
+      POSTGRES_DB: coach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coach -d coach"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # No published port: only the app and worker can reach the database.
+
+  migrate:
+    build: { context: ., target: worker }
+    image: coach-worker:local
+    <<: *app-env
+    command: ["node_modules/.bin/tsx", "src/db/migrate.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  app:
+    build: { context: ., target: app }
+    image: coach-app:local
+    <<: *app-env
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-127.0.0.1:3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    image: coach-worker:local
+    <<: *app-env
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

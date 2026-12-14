@@ -1,9 +1,9 @@
 import next from "eslint-config-next";
 
-export default [
+const config = [
   ...next,
   {
-    ignores: [".next/**", "node_modules/**", "coverage/**", "playwright-report/**", "drizzle/**"],
+    ignores: [".next/**", "node_modules/**", "coverage/**", "playwright-report/**", "test-results/**", "public/vendor/**", "drizzle/**"],
   },
   {
     // Deterministic core must stay pure: no DB, network, LLM or framework imports.
@@ -20,3 +20,5 @@ export default [
     },
   },
 ];
+
+export default config;

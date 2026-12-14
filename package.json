@@ -9,9 +9,12 @@
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/copy-vendor.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-vendor.mjs",
     "build": "next build",
-    "start": "next start",
+    "postbuild": "node scripts/postbuild.mjs",
+    "start": "node .next/standalone/server.js",
     "worker": "tsx src/worker/index.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -23,8 +26,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
     "hash-passphrase": "tsx scripts/hash-passphrase.ts",
-    "gen-keys": "tsx scripts/gen-keys.ts",
-    "postbuild": "node scripts/postbuild.mjs"
+    "gen-keys": "tsx scripts/gen-keys.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

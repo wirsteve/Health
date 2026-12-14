@@ -3,7 +3,7 @@
  * All classes, instructors and workouts are fictional and clearly labelled "[DEMO]".
  */
 import { pelotonClassUrl } from "@/core/training/classes";
-import catalogJson from "../../../tests/fixtures/peloton/demo-catalog.json";
+import catalogJson from "./demo-catalog.json";
 import { PelotonError, type BrowseQuery, type PelotonClassRecord, type PelotonClient, type PelotonTokens, type PelotonWorkoutRecord } from "../types";
 
 interface DemoClass {
