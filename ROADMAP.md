@@ -55,7 +55,6 @@ These need the owner's accounts or devices and can't be done from the developmen
 ### Later
 
 - **Backups.** An optional off-site copy step (for example restic or rclone) after `scripts/backup.sh`.
-- **Safari testing.** Add a WebKit project to the end-to-end tests in CI.
 - **More logging, still optional.** Strength-set logging with simple load tracking once equipment is added (dumbbells, bands). Heart-rate-based readiness from Apple Health resting heart rate and HRV trends.
 - **Peloton extras.** Guided strength and yoga classes from the Peloton catalog as alternatives to the built-in routines.
 - **Meals.**

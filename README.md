@@ -136,6 +136,7 @@ pnpm lint && pnpm typecheck
 pnpm test:unit
 pnpm test:integration   # needs a coach_test database (TEST_DATABASE_URL)
 pnpm build && pnpm test:e2e   # needs a coach_e2e database (E2E_DATABASE_URL) and Chromium
+E2E_BROWSER=webkit pnpm test:e2e   # the same journey in WebKit (Safari's engine); CI runs both
 ```
 
 See [TEST_PLAN.md](TEST_PLAN.md) for what each suite covers, [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized, and [AGENTS.md](AGENTS.md) for the rules any contributor, human or AI, must follow.

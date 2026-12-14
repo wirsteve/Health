@@ -10,14 +10,17 @@ export const E2E_PASSPHRASE = "e2e-test-passphrase-not-secret";
 const salt = randomBytes(16);
 const hash = scryptSync(E2E_PASSPHRASE, salt, 64, { N: 16384, r: 8, p: 1 });
 const PORT = Number(process.env.E2E_PORT ?? 3200);
+/** The journey recreates its database, so each browser runs as its own invocation: E2E_BROWSER=webkit pnpm test:e2e */
+const BROWSER = process.env.E2E_BROWSER === "webkit" ? "webkit" : "chromium";
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: "chromium", trace: "off" },
+  reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: `playwright-report/${BROWSER}` }]] : "list",
+  outputDir: `test-results/${BROWSER}`,
+  use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: BROWSER, trace: "off" },
   globalSetup: "./tests/e2e/global-setup.ts",
   webServer: {
     command: `node .next/standalone/server.js`,

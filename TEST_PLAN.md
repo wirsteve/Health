@@ -70,7 +70,7 @@ After the integration tests, CI backs up the test database with `scripts/backup.
 
 ## End-to-end (`tests/e2e/app.spec.ts`)
 
-This is a single serial journey through the production build. It runs on Chromium with an iPhone 13 viewport and touch, Peloton in fixture mode and no AI model. Every secret is generated for the run, and the database is recreated before it starts. Any uncaught browser error fails the step that caused it.
+This is a single serial journey through the production build. It runs with an iPhone 13 viewport and touch, on Chromium and then, in CI, on WebKit (Safari's engine; `E2E_BROWSER=webkit pnpm test:e2e`), each over its own fresh database. It uses Peloton in fixture mode and no AI model. Every secret is generated for the run, and the database is recreated before it starts. Any uncaught browser error fails the step that caused it.
 
 1. A wrong passphrase is rejected with a message; the right one opens onboarding.
 2. The API returns 401 without a session and 403 for cross-origin writes.
