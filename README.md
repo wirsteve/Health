@@ -22,13 +22,14 @@ It is **not** a medical device and does not diagnose, prescribe or adjust medica
 
 `src/pocket/` builds one self-contained HTML page that runs the same training rules in the browser. It is written for someone who has never worked out:
 
+- **Layout:** four tabs along the bottom (Today, Week, Food, You). Today opens with the workout as a bike-console readout (minutes, effort out of 10, resistance), and everything else for the day is a checklist row that opens in place.
 - **Today:** the Peloton class to take, as step-by-step filters for the Peloton app, plus an effort meter and bodyweight strength and stretching routines. It also has a morning check-in and logging.
 - **For beginners:** a first-ride guide to setting up the bike, and one short lesson a day from the glossary.
 - **Sticking with it:** you pick when you'll ride (for example after the kids are in bed), and Today shows that as an if-then plan. After a missed day it says "don't miss twice" and points to the short version; it never asks you to catch up.
 - **Desk breaks:** on weekdays, three 2–3 minute movement breaks for a sitting day, filtered for joints you flagged, with a counter. One button adds repeating weekday reminders to Google Calendar.
 - **Week:** the weekly level-up review. A button adds the week's workouts to Google Calendar with a reminder.
 - **Food:** one small eating habit at a time, such as water with every meal or swapping one sugary drink. It has no calorie counting and no diet overhaul. You keep a habit once you've done it on 10 of the last 14 days, then add the next one.
-- **Progress:** imports for Apple Health's `export.zip` and the Peloton CSV. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
+- **You:** progress, plan and safety-check settings, and imports for Apple Health's `export.zip` and the Peloton CSV. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
 
 It does not do the AI coach, meal planning or notifications.
 

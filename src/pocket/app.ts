@@ -145,7 +145,7 @@ import {
 
   // ---------------------------------------------------------------- state
   let S: PocketState = ensureWeek(readLocal(), today());
-  type View = "today" | "week" | "food" | "progress" | "setup";
+  type View = "today" | "week" | "food" | "you" | "progress" | "setup";
   let view = (location.hash.slice(1) || "today") as View;
   let sel: ISODate = today();
   let flash = "";
@@ -161,11 +161,15 @@ import {
   function meter(rpe: string): string {
     const r = rpeRange(rpe);
     if (!r) return "";
-    const cells = Array.from({ length: 10 }, (_, i) => {
-      const n = i + 1;
-      return `<i class="${n >= r[0] && n <= r[1] ? "on" : ""}">${n}</i>`;
-    }).join("");
+    const cells = Array.from({ length: 10 }, (_, i) => `<i class="${i + 1 >= r[0] && i + 1 <= r[1] ? "on" : ""}">${i + 1}</i>`).join("");
     return `<div class="meter" role="img" aria-label="Effort ${r[0]} to ${r[1]} out of 10"><div class="cells">${cells}</div><div class="ends"><span>Very easy</span><span>All-out</span></div></div>`;
+  }
+
+  /** "Light resistance (about 30–40)…" → "30–40". */
+  function resistanceOf(s: TodaySession): string | null {
+    if (s.kind !== "ride") return null;
+    const m = /about (\d+)[–-](\d+)/.exec(INTENSITY_GUIDE[s.intensity].peloton);
+    return m ? `${m[1]}–${m[2]}` : null;
   }
 
   function guideSteps(cs: ClassSearch): string {
@@ -173,149 +177,164 @@ import {
     const steps = text.split(/ → /);
     const cat = { cycling: "cycling", strength: "strength", stretching: "stretching", yoga: "yoga", walking: "walking", meditation: "meditation", cardio: "cardio" }[cs.discipline];
     return `<ol class="steps">${steps.map((s) => `<li>${esc(s.charAt(0).toUpperCase() + s.slice(1))}</li>`).join("")}</ol>
-      <p class="small">On the Bike+ screen use the same filters. On the web: <a href="https://members.onepeloton.com/classes/${cat}" target="_blank" rel="noopener">Peloton ${esc(cat)} classes</a>.</p>`;
+      <p class="small mute">Same filters on the bike's screen, or on the web: <a href="https://members.onepeloton.com/classes/${cat}" target="_blank" rel="noopener">Peloton ${esc(cat)} classes</a>.</p>`;
   }
 
   function routineHtml(r: RoutineDef | undefined, label: string): string {
     if (!r) return "";
     const rows = r.blocks.map((b) => {
       const ex = getExercise(b.exerciseKey);
-      const dose = b.reps ? `${b.reps} reps` : `${b.seconds} sec`;
-      const sets = b.sets > 1 ? `${b.sets} sets of ${dose}` : dose;
-      const side = b.perSide ? " each side" : "";
-      const rest = b.restSec >= 20 ? `, rest ${b.restSec} sec` : "";
       if (!ex) return "";
+      const dose = b.reps ? `${b.reps} reps` : `${b.seconds} sec`;
+      const sets = (b.sets > 1 ? `${b.sets} × ${dose}` : dose) + (b.perSide ? " each side" : "");
       const easier = ex.easier ? getExercise(ex.easier) : undefined;
-      return `<details class="ex"><summary><b>${esc(ex.name)}</b><span>${esc(sets + side + rest)}</span></summary>
+      return `<details class="ex"><summary><span>${esc(ex.name)}</span><small>${esc(sets)}</small></summary>
         <ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
         <p class="small">${ex.cues.map(esc).join(" ")}</p>
         ${easier ? `<p class="small">Too hard? Do <b>${esc(easier.name)}</b> instead.</p>` : ""}</details>`;
     }).join("");
-    return `<h4>${esc(label)}: ${esc(r.title)} <span class="mute">(about ${r.minutes} min)</span></h4>${rows}`;
+    return `<h4>${esc(label)} <span class="mute">${esc(r.title)}, about ${r.minutes} min</span></h4><div class="exlist">${rows}</div>`;
+  }
+
+  /** One row of the day. Opens in place; at most one is open at a time. */
+  function item(id: string, o: { title: string; meta: string; state: "todo" | "done" | "skip" | "info" | "warn"; body: string; quick?: string }): string {
+    return `<div class="item s-${o.state}"><details id="${esc(id)}" name="day"><summary><span class="mark" aria-hidden="true"></span><span class="t"><b>${esc(o.title)}</b><small>${o.meta}</small></span></summary><div class="body">${o.body}</div></details>${o.quick ?? ""}</div>`;
   }
 
   function logForm(date: ISODate, s: TodaySession): string {
     const key = logKey(date, s.slot);
     const l = S.logs[key];
     if (l) {
-      const what = l.status === "done" ? `Done: ${l.minutes} min${l.rpe ? `, effort ${l.rpe}/10` : ""}${l.source === "peloton_csv" ? ", from your Peloton history" : ""}` : "Skipped";
+      const what = l.status === "done" ? `Done, ${l.minutes} min${l.rpe ? `, effort ${l.rpe} of 10` : ""}${l.source === "peloton_csv" ? ", from your Peloton history" : l.source === "apple_health" ? ", from Apple Health" : ""}` : "Skipped. No need to make it up.";
       return `<div class="logged"><span>${esc(what)}</span><button class="link" data-act="undo" data-key="${esc(key)}">Undo</button></div>`;
     }
-    const opts = Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}"${i + 1 === (rpeRange(s.rpeTarget)?.[1] ?? 4) ? " selected" : ""}>${i + 1}</option>`).join("");
+    const top = rpeRange(s.rpeTarget)?.[1] ?? 4;
+    const opts = Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}"${i + 1 === top ? " selected" : ""}>${i + 1}</option>`).join("");
     return `<form class="log" data-key="${esc(key)}" data-slot="${s.slot}">
-      <label>Minutes <input id="m-${esc(key)}" name="minutes" type="number" inputmode="numeric" min="1" max="240" value="${s.targetMinutes}"></label>
-      <label>How hard, 1–10 <select id="r-${esc(key)}" name="rpe">${opts}</select></label>
+      <div class="pair"><label>Minutes <input id="m-${esc(key)}" name="minutes" type="number" inputmode="numeric" min="1" max="240" value="${s.targetMinutes}"></label>
+      <label>How hard, 1–10 <select id="r-${esc(key)}" name="rpe">${opts}</select></label></div>
       <label class="chk"><input id="p-${esc(key)}" name="pain" type="checkbox"> Something hurt</label>
-      <div class="row"><button class="btn" name="done" value="done">Mark done</button><button class="btn ghost" name="done" value="skipped">Skipped it</button></div>
+      <div class="row"><button class="btn" name="done" value="done">Done</button><button class="btn ghost" name="done" value="skipped">Skipped it</button></div>
     </form>`;
   }
 
-  function sessionCard(date: ISODate, s: TodaySession): string {
-    if (s.kind === "rest") {
-      return `<section class="card"><h3>${esc(s.title)}</h3>${s.adjustmentNote ? `<p class="note">${esc(s.adjustmentNote)}</p>` : ""}
-        <p>${esc(s.detail.main.join(" "))}</p><p class="mute">${esc(s.detail.pelotonTips)}</p></section>`;
-    }
+  function sessionBody(date: ISODate, s: TodaySession): string {
     const r = routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant });
-    const bits = [
-      s.adjustmentNote ? `<p class="note">${esc(s.adjustmentNote)}</p>` : "",
-      s.detail.combinedWith ? `<p class="mute">${esc(s.detail.combinedWith)}</p>` : "",
-      `<p><b>How hard:</b> ${esc(s.detail.howHard.replace(/([^.])$/, "$1."))} ${esc(s.detail.talkTest)}</p>`,
-      `<p class="mute">${esc(s.detail.pelotonTips)}</p>`,
-      s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : "",
-      s.kind === "ride" ? `<h4>Before and after</h4><ul>${[...s.detail.warmup, ...s.detail.main.slice(1), ...s.detail.cooldown].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "",
-      s.kind !== "ride" && r.main ? `<p class="small">Or skip the class and follow this routine:</p>` : "",
-      routineHtml(r.warmup && s.kind !== "ride" ? r.warmup : undefined, "Warm-up"),
-      routineHtml(r.main, s.kind === "strength" ? "Routine" : "Stretches"),
-      routineHtml(r.cooldown, "Cool-down"),
-      s.detail.shortOptions.length ? `<details class="short"><summary>Short on time?</summary>${s.detail.shortOptions.map((o) => `<p><b>${esc(o.title)}.</b> ${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("")}</details>` : "",
-    ];
-    return `<section class="card"><div class="head"><h3>${esc(s.title)}</h3><span class="mins">${s.targetMinutes} min</span></div>${bits.join("")}${logForm(date, s)}</section>`;
+    const more = [
+      s.kind === "ride" ? `<details class="sub"><summary>Before and after</summary><ul>${[...s.detail.warmup, ...s.detail.main.slice(1), ...s.detail.cooldown].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "",
+      s.kind !== "ride" && r.main ? `<details class="sub"><summary>No class? Follow this routine</summary>${routineHtml(r.warmup, "Warm-up")}${routineHtml(r.main, s.kind === "strength" ? "Routine" : "Stretches")}${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
+      s.kind === "ride" && r.cooldown ? `<details class="sub"><summary>Cool-down stretches</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
+      s.detail.shortOptions.length ? `<details class="sub"><summary>Short on time?</summary>${s.detail.shortOptions.map((o) => `<p><b>${esc(o.title)}.</b> ${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("")}</details>` : "",
+    ].join("");
+    return `${s.adjustmentNote ? `<p class="note">${esc(s.adjustmentNote)}</p>` : ""}
+      <p>${esc(s.detail.howHard.replace(/([^.])$/, "$1."))} ${esc(s.detail.talkTest)}</p>
+      ${s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : ""}
+      <p class="small mute">${esc(s.detail.pelotonTips)}</p>
+      ${more}${logForm(date, s)}`;
   }
 
-  function checkinCard(date: ISODate): string {
+  function sessionItem(date: ISODate, s: TodaySession): string {
+    const l = S.logs[logKey(date, s.slot)];
+    const state = l ? (l.status === "done" ? "done" : "skip") : "todo";
+    const meta = `${s.targetMinutes} min${l ? (l.status === "done" ? ", done" : ", skipped") : ""}${s.adjusted ? ", adjusted today" : ""}`;
+    return item(`s-${date}-${s.slot}`, { title: s.title, meta, state, body: sessionBody(date, s) });
+  }
+
+  function checkinItem(date: ISODate): string {
     const ci = S.checkins[date];
     if (ci) {
       const r = assessReadiness(ci);
-      const cls = r.status === "green" ? "ok" : r.status === "yellow" ? "caution" : "alert";
       const emergency = ci.symptoms?.some((c) => SYMPTOM_CODES.find((x) => x.id === c)?.severity === "emergency");
-      return `<section class="card ${cls}"><h3>${r.status === "green" ? "Good to go" : r.status === "yellow" ? "Take it easier today" : r.status === "red" ? "Recovery day" : "No workout today"}</h3>
-        <p>${esc(r.message)}</p>${r.safetyMessage ? `<p><b>${esc(r.safetyMessage)}</b></p>` : ""}
-        ${emergency ? `<p><b>If this is happening now, call 911 (or your local emergency number).</b></p>` : ""}
-        ${r.reasons.length ? `<p class="small">Based on: ${esc(r.reasons.join(", "))}.</p>` : ""}
-        <button class="link" data-act="recheck">Redo check-in</button></section>`;
+      const verdict = r.status === "green" ? "Good to go" : r.status === "yellow" ? "Take it easier today" : r.status === "red" ? "Recovery day" : "No workout today";
+      return item(`ci-${date}`, {
+        title: "Check-in", meta: esc(verdict), state: r.status === "green" ? "done" : "warn",
+        body: `<p>${esc(r.message)}</p>${r.safetyMessage ? `<p class="alert"><b>${esc(r.safetyMessage)}</b></p>` : ""}
+          ${emergency ? `<p class="alert"><b>If this is happening now, call 911 (or your local emergency number).</b></p>` : ""}
+          ${r.reasons.length ? `<p class="small mute">Based on: ${esc(r.reasons.join(", "))}.</p>` : ""}
+          <button class="link" data-act="recheck">Redo check-in</button>`,
+      });
     }
     const hint = healthHints(S, date);
-    const energy = [1, 2, 3, 4, 5].map((n) => `<label class="pill"><input type="radio" name="energy" value="${n}"${n === 3 ? " checked" : ""}><span>${["Drained", "Low", "OK", "Good", "Great"][n - 1]}</span></label>`).join("");
-    const symptoms = SYMPTOM_CODES.map((c) => `<label class="pill"><input type="checkbox" name="sym" value="${c.id}"><span>${esc(c.label)}</span></label>`).join("");
-    return `<section class="card"><h3>Quick check-in</h3><p class="mute">Ten seconds. Your answers adjust today's workout.</p>
-      <form id="checkin">
-        <label>Hours of sleep <input id="ci-sleep" name="sleep" type="number" inputmode="decimal" step="0.5" min="0" max="14" value="${hint.sleepHours != null ? Math.round(hint.sleepHours * 2) / 2 : 7}"></label>
-        ${hint.sleepHours != null ? `<p class="small mute">Filled in from Apple Health.${hint.restingHr != null && hint.restingHrBaseline != null ? ` Resting heart rate ${Math.round(hint.restingHr)} (your usual is about ${Math.round(hint.restingHrBaseline)}) is included too.` : ""}</p>` : ""}
-        <fieldset><legend>Energy</legend><div class="pills">${energy}</div></fieldset>
-        <label><span>Muscle soreness: <output id="ci-sore-out">2</output> out of 10</span><input id="ci-sore" name="sore" type="range" min="0" max="10" value="2"></label>
+    const energy = ["Drained", "Low", "OK", "Good", "Great"].map((w, i) => `<label class="seg"><input type="radio" name="energy" value="${i + 1}"${i === 2 ? " checked" : ""}><span>${w}</span></label>`).join("");
+    const symptoms = SYMPTOM_CODES.map((c) => `<label class="chk"><input type="checkbox" name="sym" value="${c.id}"> ${esc(c.label)}</label>`).join("");
+    return item(`ci-${date}`, {
+      title: "Check in first", meta: "Ten seconds. It adjusts today's workout.", state: "todo",
+      body: `<form id="checkin">
+        <fieldset><legend>Energy</legend><div class="segs">${energy}</div></fieldset>
+        <div class="pair"><label>Hours of sleep <input id="ci-sleep" name="sleep" type="number" inputmode="decimal" step="0.5" min="0" max="14" value="${hint.sleepHours != null ? Math.round(hint.sleepHours * 2) / 2 : 7}"></label>
+        <label><span>Soreness <output id="ci-sore-out">2</output> of 10</span><input id="ci-sore" name="sore" type="range" min="0" max="10" value="2"></label></div>
+        ${hint.sleepHours != null ? `<p class="small mute">Sleep filled in from Apple Health.${hint.restingHr != null && hint.restingHrBaseline != null ? ` Resting heart rate ${Math.round(hint.restingHr)} (usually about ${Math.round(hint.restingHrBaseline)}) is included.` : ""}</p>` : ""}
         <label class="chk"><input id="ci-pain" name="pain" type="checkbox"> Joint or sharp pain</label>
-        <fieldset><legend>Anything like this today?</legend><div class="pills">${symptoms}</div></fieldset>
-        <button class="btn">Get today's plan</button>
-      </form></section>`;
+        <fieldset class="warn"><legend>Any warning signs today, like chest pain, dizziness or a racing heart?</legend>
+          <div class="segs two"><label class="seg"><input type="radio" name="warn" value="no" required><span>No</span></label><label class="seg"><input type="radio" name="warn" value="yes"><span>Yes</span></label></div>
+          <div class="symlist">${symptoms}</div></fieldset>
+        <button class="btn wide">Get today's plan</button>
+      </form>`,
+    });
   }
 
   // ---------------------------------------------------------------- beginner coaching
-  function firstRideCard(): string {
+  const BIKE_SETUP = [
+    ["Seat height", "Stand next to the bike and raise the seat to about hip height. On the bike, your knee should still be a little bent when the pedal is at the bottom."],
+    ["Seat forward or back", "With the pedals level, your front knee should sit roughly above the pedal."],
+    ["Handlebars high", "Level with the seat or a bit higher while you get used to riding. It's easier on your back."],
+    ["Shoes", "The Bike+ pedals take cycling shoes with Delta cleats. Clip in toe first, then press down with your heel. To get out, turn your heel outward."],
+    ["How to stop", "Press the resistance knob down. That's the brake. Turning it left makes pedaling lighter."],
+    ["Have ready", "Water, a small towel and a fan if you have one. A sore seat for the first two weeks is normal; padded shorts help."],
+    ["During the class", "Ignore the leaderboard. Use less resistance than the instructor says whenever you need to. You should be able to talk the whole ride."],
+  ];
+  function bikeItem(): string {
     if (S.introDone) return "";
-    const items = [
-      ["Set the seat height", "Stand next to the bike and raise the seat to about hip height. On the bike, your knee should still be a little bent when the pedal is at the bottom."],
-      ["Set the seat forward or back", "With the pedals level, your front knee should sit roughly above the pedal."],
-      ["Handlebars high to start", "Put them level with the seat or a bit higher. It's easier on your back while you get used to riding."],
-      ["Shoes", "The Bike+ pedals take cycling shoes with Delta cleats. Clip in toe first, then press down with your heel. To get out, turn your heel outward."],
-      ["How to stop", "Press the resistance knob down. That's the brake. Turning it left makes pedaling lighter."],
-      ["Have ready", "A water bottle, a small towel and a fan if you have one. Padded bike shorts help; a sore seat for the first two weeks is normal."],
-      ["During the class", "Ignore the leaderboard and use less resistance than the instructor says whenever you need to. You should be able to talk the whole ride."],
-    ];
-    return `<section class="card"><h3>Before your first ride</h3><p class="mute">Ten minutes of setup makes every ride more comfortable.</p>
-      <ol class="steps">${items.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join("")}</ol>
-      <button class="btn ghost" data-act="intro-done">Got it, hide this</button></section>`;
+    return item("bike", {
+      title: "Set up the bike", meta: "Before your first ride, about 10 minutes", state: "info",
+      body: `<ol class="steps">${BIKE_SETUP.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join("")}</ol>
+        <button class="btn ghost" data-act="intro-done">Done, hide this</button>`,
+    });
   }
 
   /** One beginner idea a day, in an order that matches the first weeks of training. */
   const LESSONS = ["talk_test", "resistance", "cadence", "rpe", "warm_up", "cool_down", "low_impact_ride", "leaderboard", "rest_day", "doms", "form", "reps_sets_rest", "reps_in_reserve", "consistency_over_intensity", "class_difficulty", "output", "core", "protein", "fiber", "progressive_overload"];
-  function learnCard(date: ISODate): string {
-    const first = Object.keys(S.weeks).sort()[0] ?? date;
+  function learnItem(date: ISODate): string {
+    const first = S.setup?.startedOn ?? Object.keys(S.weeks).sort()[0] ?? date;
     const n = Math.max(0, Math.round((Date.parse(date) - Date.parse(first)) / 86_400_000));
     const g = getGlossaryEntry(LESSONS[n % LESSONS.length]!);
     if (!g) return "";
-    return `<section class="card"><details class="learn"><summary><span class="mute small">Learn one thing today</span><b>${esc(g.term)}</b><span>${esc(g.short)}</span></summary>
-      <p>${esc(g.explanation)}</p>${g.whyItMatters ? `<p class="mute">${esc(g.whyItMatters)}</p>` : ""}</details></section>`;
+    return item("learn", { title: g.term, meta: `One idea for today. ${esc(g.short)}`, state: "info", body: `<p>${esc(g.explanation)}</p>${g.whyItMatters ? `<p class="mute">${esc(g.whyItMatters)}</p>` : ""}` });
   }
 
   let breakNote = "";
-  function deskBreakCard(date: ISODate): string {
+  function deskBreakItem(date: ISODate): string {
     if (date !== today()) return "";
     const db = deskBreaksFor(S, date);
     if (!db) return "";
-    const left = Math.max(0, db.goal - db.done);
-    const ideas = db.breaks.map((b) => `<details class="ex"><summary>${esc(b.title)} <span>${b.minutes} min</span></summary><ul>${b.moves.map((m) => `<li>${esc(m.label)}: ${esc(m.dose)}</li>`).join("")}</ul></details>`).join("");
-    return `<section class="card"><div class="head"><h3>Desk breaks</h3><span class="mins">${db.done} of ${db.goal}</span></div>
-      <p>Your workout is the short part of the day. Get up for two or three minutes about once an hour or two. No change of clothes, no sweat.</p>
-      ${ideas}
-      <p class="small" role="status">${left ? `${plural(left, "break")} to go today.` : "That's all three. Nice work, and more is fine."}</p>
-      <div class="row"><button class="btn" data-act="break-add">I took a break</button>${db.done ? ` <button class="link" data-act="break-undo">Undo</button>` : ""}</div>
-      ${S.breakReminders ? "" : `<p class="after"><button class="btn ghost" data-act="break-cal">Remind me on work days</button></p>`}
-      ${breakNote ? `<p class="small" role="status">${esc(breakNote)}</p>` : ""}</section>`;
+    const pips = Array.from({ length: db.goal }, (_, i) => `<i class="${i < db.done ? "on" : ""}"></i>`).join("");
+    const ideas = db.breaks.map((b) => `<details class="ex"><summary><span>${esc(b.title)}</span><small>${b.minutes} min</small></summary><ul>${b.moves.map((m) => `<li>${esc(m.label)}: ${esc(m.dose)}</li>`).join("")}</ul></details>`).join("");
+    return item("breaks", {
+      title: "Desk breaks", meta: `<span class="pips" role="img" aria-label="${db.done} of ${db.goal} done">${pips}</span> ${db.done >= db.goal ? "All done. More is fine." : `${db.done} of ${db.goal} today`}`,
+      state: db.done >= db.goal ? "done" : "todo",
+      body: `<p>Get up for two or three minutes every hour or two. No change of clothes, no sweat.</p><div class="exlist">${ideas}</div>
+        ${db.done ? `<p><button class="link" data-act="break-undo">Take one off</button></p>` : ""}
+        ${S.breakReminders ? "" : `<button class="btn ghost" data-act="break-cal">Remind me on work days</button>`}
+        ${breakNote ? `<p class="small" role="status">${esc(breakNote)}</p>` : ""}`,
+      quick: `<button class="quick" data-act="break-add" aria-label="I took a break">+1</button>`,
+    });
   }
 
-  function habitMini(date: ISODate): string {
+  function habitItem(date: ISODate): string {
     if (date !== today()) return "";
     const hv = habitView(S, date);
-    if (!hv) return `<section class="card"><h3>Eat a little better, one habit at a time</h3><p>No diet. Pick one small change and practise it for two weeks.</p><a class="btn ghost" href="#food">Choose a habit</a></section>`;
-    return `<section class="card habit"><div class="head"><h3>Today's habit</h3><a href="#food" class="small">Details</a></div>
-      <p><b>${esc(hv.habit.title)}.</b> ${esc(hv.habit.action)}</p>
-      <button class="btn${hv.doneToday ? "" : " ghost"}" data-act="habit-toggle" aria-pressed="${hv.doneToday}">${hv.doneToday ? "Done today" : "I did it today"}</button></section>`;
+    if (!hv) return item("habit", { title: "Pick a food habit", meta: "One small change, not a diet", state: "info", body: `<p>Practise one easy habit for two weeks, keep it, then add the next.</p><a class="btn ghost" href="#food">Choose a habit</a>` });
+    return item("habit", {
+      title: hv.habit.title, meta: hv.doneToday ? "Food habit, done today" : "Today's food habit", state: hv.doneToday ? "done" : "todo",
+      body: `<p>${esc(hv.habit.action)}</p><ul>${hv.habit.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul><a href="#food">See your two weeks</a>`,
+      quick: `<button class="quick${hv.doneToday ? " on" : ""}" data-act="habit-toggle" aria-pressed="${hv.doneToday}" aria-label="${hv.doneToday ? "Done today" : "I did it today"}">${hv.doneToday ? "Done" : "Did it"}</button>`,
+    });
   }
 
   // ---------------------------------------------------------------- food
   function dots(done: string[], startedOn: string): string {
     const days = Array.from({ length: HABIT_WINDOW_DAYS }, (_, i) => addDays(startedOn, i));
-    return `<div class="dots" role="img" aria-label="${done.length} days done">${days.map((d) => `<i class="${done.includes(d) ? "on" : d > today() ? "later" : ""}" title="${esc(fmtDay(d, { month: "short", day: "numeric" }))}"></i>`).join("")}</div>`;
+    return `<div class="dots" role="img" aria-label="${done.length} days done">${days.map((d) => `<i class="${done.includes(d) ? "on" : d > today() ? "later" : ""}${d === today() ? " now" : ""}" title="${esc(fmtDay(d, { month: "short", day: "numeric" }))}"></i>`).join("")}</div>`;
   }
 
   function foodView(): string {
@@ -323,25 +342,28 @@ import {
     const hv = habitView(S, today());
     const out: string[] = [];
     if (!hv) {
-      out.push(`<section class="card"><h3>One small change at a time</h3>
-        <p>You don't need a new diet. Pick one easy habit, do it most days for two weeks, and keep it. Then add the next one. Small changes that last beat big ones that don't.</p>
-        <p class="mute small">The first one on the list is the easiest place to start.</p></section>`);
-      out.push(HABITS.filter((x) => !h.kept.includes(x.key)).map((x) => `<section class="card"><h3>${esc(x.title)}</h3><p>${esc(x.action)}</p><p class="mute">${esc(x.why)}</p><button class="btn ghost" data-act="habit-start" data-key="${x.key}">Start this one</button></section>`).join(""));
+      out.push(`<h1>One small change at a time</h1>
+        <p class="lede">No diet. Pick one easy habit, do it most days for two weeks, and keep it. Then add the next. The first one is the easiest place to start.</p>
+        <div class="list">${HABITS.filter((x) => !h.kept.includes(x.key)).map((x) => `<div class="pick"><div><b>${esc(x.title)}</b><p>${esc(x.action)}</p><p class="small mute">${esc(x.why)}</p></div><button class="btn ghost" data-act="habit-start" data-key="${x.key}">Start</button></div>`).join("")}</div>`);
     } else {
       const p = hv.progress;
-      out.push(`<section class="card habit"><p class="mute small">Your habit for now</p><h3>${esc(hv.habit.title)}</h3><p><b>${esc(hv.habit.action)}</b></p><p>${esc(hv.habit.why)}</p>
-        <h4>Easy ways to do it</h4><ul>${hv.habit.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
-        <button class="btn wide${hv.doneToday ? "" : " ghost"}" data-act="habit-toggle" aria-pressed="${hv.doneToday}">${hv.doneToday ? "Done today" : "I did it today"}</button>
-        ${dots(h.done, h.startedOn!)}<p class="small">${p.windowDays < HABIT_WINDOW_DAYS ? `Done ${plural(p.doneInWindow, "day")} so far.` : `Done ${p.doneInWindow} of the last ${HABIT_WINDOW_DAYS} days.`} ${esc(p.message)}</p>
-        ${p.ready ? `<button class="btn" data-act="habit-keep">Keep it and add the next habit</button>` : ""}
-        <details class="short"><summary>Pick a different habit</summary>${HABITS.filter((x) => x.key !== hv.habit.key && !h.kept.includes(x.key)).map((x) => `<div class="logged"><span>${esc(x.title)}</span><button class="link" data-act="habit-swap" data-key="${x.key}">Switch</button></div>`).join("")}</details></section>`);
+      out.push(`<p class="kicker">Your habit for now</p><h1>${esc(hv.habit.title)}</h1><p class="lede">${esc(hv.habit.action)}</p>
+        <section class="habitbox">
+          ${dots(h.done, h.startedOn!)}
+          <p class="count"><b>${p.doneInWindow}</b> ${p.doneInWindow === 1 ? "day" : "days"} done${p.windowDays < HABIT_WINDOW_DAYS ? " so far" : ` of the last ${HABIT_WINDOW_DAYS}`}</p>
+          <p class="small">${esc(p.message)}</p>
+          <button class="btn wide${hv.doneToday ? " ghost" : ""}" data-act="habit-toggle" aria-pressed="${hv.doneToday}">${hv.doneToday ? "Done today. Undo" : "I did it today"}</button>
+          ${p.ready ? `<button class="btn wide" data-act="habit-keep">Keep it and add the next habit</button>` : ""}
+        </section>
+        <section class="card"><h3>Why it helps</h3><p>${esc(hv.habit.why)}</p><h3>Easy ways to do it</h3><ul>${hv.habit.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></section>
+        <section class="card"><details class="sub"><summary>Pick a different habit</summary>${HABITS.filter((x) => x.key !== hv.habit.key && !h.kept.includes(x.key)).map((x) => `<div class="logged"><span>${esc(x.title)}</span><button class="link" data-act="habit-swap" data-key="${x.key}">Switch</button></div>`).join("")}</details></section>`);
     }
     if (h.kept.length) out.push(`<section class="card"><h3>Habits you're keeping</h3><ul>${h.kept.map((k) => `<li>${esc(getHabit(k)?.title ?? k)}</li>`).join("")}</ul></section>`);
     const wk = healthWeek(S, today());
     if (wk.kcal) {
-      const line = (label: string, v: { avg: number; days: number } | undefined, unit: string) => (v ? `<div><b>${Math.round(v.avg)}</b><span>${esc(label)} (${unit})</span></div>` : "");
-      out.push(`<section class="card"><h3>From your food app</h3><p class="mute small">Daily averages over the ${wk.kcal.days} days you logged in the last week, from MyFitnessPal or another app through Apple Health. These are estimates and just for awareness; the habits above matter more than the numbers.</p>
-        <div class="figs">${line("calories", wk.kcal, "kcal")}${line("protein", wk.protein, "g")}${line("fiber", wk.fiber, "g")}</div></section>`);
+      const fig = (label: string, v: { avg: number; days: number } | undefined) => (v ? `<div><b>${Math.round(v.avg).toLocaleString()}</b><span>${esc(label)}</span></div>` : "");
+      out.push(`<section class="card"><h3>From your food app</h3><div class="figs">${fig("calories", wk.kcal)}${fig("protein, g", wk.protein)}${fig("fiber, g", wk.fiber)}</div>
+        <p class="small mute">Estimated daily averages over the ${plural(wk.kcal.days, "day")} you logged this week, from MyFitnessPal or another app through Apple Health. Just for awareness; the habit matters more than the numbers.</p></section>`);
     }
     out.push(`<p class="small mute">None of these ideas use peanuts or tree nuts. Still read every label, since recipes and products change. These habits are for you; the kids just eat the family meal.</p>`);
     return out.join("");
@@ -469,46 +491,54 @@ import {
   }
 
   // ---------------------------------------------------------------- views
-  function hero(): string {
-    if (!S.setup) return `<h1>Set up your plan</h1><p class="lede">Pick your days and answer a short safety check. Then this page tells you exactly which Peloton class to take each day.</p>`;
-    if (isOnHold(S)) return `<h1>Workouts paused</h1><p class="lede">Your safety check found something a clinician should look at first.</p>`;
+  /** The bike-console readout at the top of Today: what to do, at a glance. */
+  function consoleHtml(): string {
+    if (isOnHold(S)) return `<section class="console hold"><p class="when">Workouts paused</p><h1>See a clinician first</h1><p class="talk">Your safety check found something a clinician should look at before you start.</p></section>`;
     const list = sessionsFor(S, sel).filter((s) => s.kind !== "rest");
-    const when = sel === today() ? "Today" : fmtDay(sel, { weekday: "long" });
-    if (!list.length) return `<p class="kicker">${esc(when)}</p><h1>Rest day</h1><p class="lede">Recovery is when your body adapts. A relaxed walk is a bonus, not a must.</p>`;
+    const when = sel === today() ? "Today" : fmtDay(sel, { weekday: "long", month: "short", day: "numeric" });
+    if (!list.length) {
+      const rest = sessionsFor(S, sel)[0];
+      return `<section class="console"><p class="when">${esc(when)}</p><h1>Rest day</h1><p class="talk">${esc(rest?.adjustmentNote ?? "Recovery is when your body gets stronger. A relaxed walk is a bonus, not a must.")}</p></section>`;
+    }
     const main = list[0]!;
-    const cue = getCue(S.setup.cue);
-    const more = list.slice(1).map((s) => `${s.title.toLowerCase()} (${s.targetMinutes} min)`).join(" and ");
-    return `<p class="kicker">${esc(when)}</p><h1><span class="big">${main.targetMinutes}</span> min ${esc(main.title.toLowerCase())}</h1>
-      ${meter(main.rpeTarget)}<p class="lede">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard)}${more ? ` Then ${esc(more)}.` : ""}</p>
-      ${cue && sel === today() ? `<p class="plan">Your plan: ${esc(cue.plan)}</p>` : ""}`;
+    const res = resistanceOf(main);
+    const r = rpeRange(main.rpeTarget);
+    const cue = getCue(S.setup?.cue);
+    const then = list.slice(1).map((s) => `${s.title.toLowerCase()}, ${s.targetMinutes} min`).join(" and ");
+    return `<section class="console" aria-label="${esc(when)}'s workout"><p class="when">${esc(when)}</p><h1>${esc(main.title)}</h1>
+      <div class="readouts"><div><b>${main.targetMinutes}</b><span>minutes</span></div>${r ? `<div><b>${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}</b><span>effort of 10</span></div>` : ""}${res ? `<div><b>${res}</b><span>resistance</span></div>` : ""}</div>
+      ${meter(main.rpeTarget)}
+      <p class="talk">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard.replace(/([^.])$/, "$1."))}${then ? ` Then ${esc(then)}.` : ""}</p>
+      ${cue && sel === today() ? `<p class="plan">${esc(cue.plan)}</p>` : ""}</section>`;
   }
 
   function todayView(): string {
     if (!S.setup) return setupView();
-    const out: string[] = [];
+    const out: string[] = [consoleHtml()];
     if (sel !== today()) out.push(`<p><button class="link" data-act="back">Back to today</button></p>`);
     if (isOnHold(S) && S.safety) {
-      out.push(`<section class="card alert"><h3>See a clinician before starting</h3>${S.safety.reasons.map((r) => `<p>${esc(r)}</p>`).join("")}
-        <p>This page won't suggest workouts until you confirm a clinician has cleared you.</p>
-        <button class="btn" data-act="cleared">A clinician has cleared me to exercise</button></section>`);
+      out.push(`<section class="card"><h3>What the check found</h3>${S.safety.reasons.map((r) => `<p>${esc(r)}</p>`).join("")}
+        <p>This page won't suggest workouts until a clinician has cleared you.</p>
+        <button class="btn wide" data-act="cleared">A clinician has cleared me to exercise</button></section>`);
       return out.join("");
     }
     const sessions = sessionsFor(S, sel);
     const training = sessions.some((s) => s.kind !== "rest");
     if (sel === today()) {
       const note = missedNote(missedInARow(S, sel));
-      if (note && training) out.push(`<section class="card"><h3>${esc(note.title)}</h3><p>${esc(note.text)}</p></section>`);
+      if (note && training) out.push(`<p class="nudge"><b>${esc(note.title)}</b> ${esc(note.text)}</p>`);
     }
-    if (training && sel === today()) out.push(firstRideCard());
-    if (training || S.checkins[sel]) out.push(checkinCard(sel));
-    for (const s of sessions) out.push(sessionCard(sel, s));
-    out.push(deskBreakCard(sel));
-    out.push(habitMini(sel));
-    if (sel === today()) out.push(learnCard(sel));
+    const rows: string[] = [];
+    if (training && sel === today()) rows.push(bikeItem());
+    if (training || S.checkins[sel]) rows.push(checkinItem(sel));
+    for (const s of sessions) if (s.kind !== "rest") rows.push(sessionItem(sel, s));
+    rows.push(deskBreakItem(sel), habitItem(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
-    if (extras.length) out.push(`<section class="card"><h3>Also done</h3>${extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}: ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("")}</section>`);
+    if (extras.length) rows.push(item("extras", { title: "Also done", meta: esc(extras.map(([, l]) => `${l.title.toLowerCase()} ${l.minutes} min`).join(", ")), state: "done", body: extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}, ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("") }));
     const rec = S.weeks[weekStart(sel)];
-    if (rec?.note && sel === today()) out.push(`<section class="card"><h3>Coach's note: ${esc(rec.note.title.toLowerCase())}</h3>${rec.note.lines.map((l) => `<p>${esc(l)}</p>`).join("")}</section>`);
+    if (rec?.note && sel === today()) rows.push(item("note", { title: "Coach's note", meta: esc(rec.note.title), state: "info", body: rec.note.lines.map((l) => `<p>${esc(l)}</p>`).join("") }));
+    if (sel === today()) rows.push(learnItem(sel));
+    out.push(`<div class="items">${rows.join("")}</div>`);
     return out.join("");
   }
 
@@ -520,29 +550,26 @@ import {
     const level = getLevel(plan.level);
     const pct = st.plannedMinutes ? Math.min(100, Math.round((st.completedMinutes / st.plannedMinutes) * 100)) : 0;
     const rows = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
-      const ss = sessionsFor(S, d);
-      const items = ss.map((s) => {
-        const l = S.logs[logKey(d, s.slot)];
-        const tag = s.kind === "rest" ? "" : l ? (l.status === "done" ? `<em class="done">Done</em>` : `<em class="skip">Skipped</em>`) : "";
-        return `<span>${esc(s.title)}${s.targetMinutes ? ` <span class="mute">${s.targetMinutes} min</span>` : ""} ${tag}</span>`;
-      }).join("");
-      return `<button class="day${d === today() ? " now" : ""}" data-act="pick" data-date="${d}"><b>${esc(fmtDay(d, { weekday: "short" }))}<small>${esc(fmtDay(d, { day: "numeric" }))}</small></b><div>${items}</div></button>`;
+      const ss = sessionsFor(S, d).filter((s) => s.kind !== "rest");
+      const logs = ss.map((s) => S.logs[logKey(d, s.slot)]);
+      const state = !ss.length ? "rest" : logs.every((l) => l?.status === "done") ? "done" : logs.some((l) => l) ? "part" : d < today() ? "missed" : "todo";
+      const what = ss.length ? ss.map((s) => `${esc(s.title)} <span class="mute">${s.targetMinutes} min</span>`).join("<br>") : `<span class="mute">Rest</span>`;
+      return `<button class="day s-${state}${d === today() ? " now" : ""}" data-act="pick" data-date="${d}"><span class="d"><b>${esc(fmtDay(d, { weekday: "short" }))}</b><small>${esc(fmtDay(d, { day: "numeric" }))}</small></span><span class="w">${what}</span><span class="mark" aria-label="${state === "done" ? "Done" : state === "missed" ? "Not done" : state === "part" ? "Partly done" : ""}"></span></button>`;
     }).join("");
-    return `<section class="card"><div class="head"><h3>Week of ${esc(fmtDay(ws, { month: "long", day: "numeric" }))}</h3><span class="mins">Level ${plan.level}</span></div>
-      <p class="mute">${esc(level.focus)}</p>
+    const thisWeek = ws === weekStart(today());
+    return `<div class="weekhead"><button class="arrow" data-act="prevweek" aria-label="Previous week">‹</button><div><p class="kicker">${thisWeek ? "This week" : `Week of ${esc(fmtDay(ws, { month: "long", day: "numeric" }))}`}</p><h1>Level ${plan.level}</h1></div><button class="arrow" data-act="nextweek" aria-label="Next week">›</button></div>
+      <p class="lede">${esc(level.focus)}${S.weeks[ws]?.deload ? " This is a lighter week on purpose." : ""}</p>
       <div class="bar" role="img" aria-label="${st.completedMinutes} of ${st.plannedMinutes} minutes done"><i style="width:${pct}%"></i></div>
-      <p class="small">${st.completedMinutes} of ${st.plannedMinutes} planned minutes done${S.weeks[ws]?.deload ? ". This is a lighter week on purpose." : ""}</p>
-      ${plan.notes.map((n) => `<p class="small">${esc(n)}</p>`).join("")}</section>
+      <p class="small"><b>${st.completedMinutes}</b> of ${st.plannedMinutes} planned minutes</p>
       <div class="days">${rows}</div>
-      <p class="row"><button class="link" data-act="prevweek">Previous week</button><button class="link" data-act="nextweek">Next week</button></p>
-      ${weekStart(sel) >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to Google Calendar</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : ""}` : ""}
-      <p class="small mute">Tap a day to see its workout or log one you did.</p>`;
+      ${plan.notes.map((n) => `<p class="small mute">${esc(n)}</p>`).join("")}
+      ${ws >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to Google Calendar</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : ""}` : ""}`;
   }
 
-  function progressView(): string {
+  function youView(): string {
     if (!S.setup) return setupView();
     const cur = S.weeks[weekStart(today())]?.level ?? S.setup.startLevel;
-    const ladder = LEVELS.map((l) => `<li class="${l.level === cur ? "now" : l.level < cur ? "past" : ""}"><b>${l.level}</b><div><span>${esc(l.phaseName)}</span><small>${esc(l.nominalWeeks)}: ${esc(l.focus)}</small></div></li>`).join("");
+    const ladder = LEVELS.map((l) => `<li class="${l.level === cur ? "now" : l.level < cur ? "past" : ""}"><b>${l.level}</b><div><span>${esc(l.phaseName)}</span><small>${esc(l.nominalWeeks)}</small></div></li>`).join("");
     const weeks = Object.keys(S.weeks).sort().slice(-8);
     const stats = weeks.map((w) => weekStats(S, w));
     const max = Math.max(30, ...stats.map((s) => Math.max(s.plannedMinutes, s.completedMinutes)));
@@ -550,11 +577,15 @@ import {
     const done = Object.values(S.logs).filter((l) => l.status === "done");
     const total = done.reduce((a, l) => a + l.minutes, 0);
     const notes = Object.entries(S.weeks).filter(([, w]) => w.note).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 4);
-    return `<section class="card"><div class="figs"><div><b>${done.length}</b><span>workouts done</span></div><div><b>${total}</b><span>minutes moved</span></div><div><b>${cur}</b><span>level of 10</span></div></div></section>
-      <section class="card"><h3>Minutes each week</h3><p class="small"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars || `<p class="mute">Your weeks show up here.</p>`}</section>
-      <section class="card"><h3>Your year, level by level</h3><p class="mute">You move up when two or three weeks in a row felt manageable and nothing hurt. The calendar is only a rough guide.</p><ol class="ladder">${ladder}</ol></section>
+    return `<h1>Your progress</h1>
+      <div class="figs big"><div><b>${done.length}</b><span>workouts</span></div><div><b>${total}</b><span>minutes</span></div><div><b>${cur}</b><span>level of 10</span></div></div>
+      <section class="card"><h3>Minutes each week</h3>${bars ? `<p class="small mute"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars}` : `<p class="mute">Your weeks show up here.</p>`}</section>
+      <section class="card"><h3>Your year, level by level</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
-      ${connectSection()}`;
+      ${connectSection()}
+      <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan and safety check</summary>${setupForm()}</details></section>
+      <section class="card"><h3>Your data</h3><p class="small">${esc(storeNote)}</p>
+        <button class="link danger" data-act="reset">Start over and erase everything</button><div id="reset-confirm"></div></section>`;
   }
 
   const SAFETY_QS: [keyof ScreeningAnswers, string][] = [
@@ -576,47 +607,51 @@ import {
   ];
   const JOINTS = ["knee", "hip", "low_back", "shoulder", "neck", "ankle", "wrist"];
 
-  function setupView(): string {
+  function setupForm(): string {
     const st = S.setup ?? { days: [1, 2, 3, 4, 6], restDay: 0, typicalMinutes: 20, busyDayMinutes: 10, startLevel: 1 };
     const dayOrder = [1, 2, 3, 4, 5, 6, 0];
-    const days = dayOrder.map((d) => `<label class="pill"><input type="checkbox" name="days" value="${d}"${st.days.includes(d) ? " checked" : ""}><span>${WEEKDAY_NAMES[d]!.slice(0, 3)}</span></label>`).join("");
+    const days = dayOrder.map((d) => `<label class="seg"><input type="checkbox" name="days" value="${d}"${st.days.includes(d) ? " checked" : ""}><span>${WEEKDAY_NAMES[d]!.slice(0, 3)}</span></label>`).join("");
     const rest = dayOrder.map((d) => `<option value="${d}"${st.restDay === d ? " selected" : ""}>${WEEKDAY_NAMES[d]}</option>`).join("");
-    const sel = (name: string, vals: number[], cur: number) => `<select id="su-${name}" name="${name}">${vals.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${v} minutes</option>`).join("")}</select>`;
+    const pick = (name: string, vals: number[], cur: number) => `<select id="su-${name}" name="${name}">${vals.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${v} min</option>`).join("")}</select>`;
     const qs = SAFETY_QS.map(([k, label]) => `<label class="chk"><input type="checkbox" name="q" value="${k}"> ${esc(label)}</label>`).join("");
-    const joints = JOINTS.map((j) => `<label class="pill"><input type="checkbox" name="joint" value="${j}"><span>${j.replace("_", " ")}</span></label>`).join("");
-    const prior = S.safety ? `<p class="small">Last safety check: ${esc(S.safety.reasons[0] ?? "")} Answer again below to update it.</p>` : "";
+    const joints = JOINTS.map((j) => `<label class="seg"><input type="checkbox" name="joint" value="${j}"><span>${j.replace("_", " ")}</span></label>`).join("");
+    const prior = S.safety ? `<p class="small mute">Last check: ${esc(S.safety.reasons[0] ?? "")} Answer again to update it.</p>` : "";
     return `<form id="setup">
-      <section class="card"><h3>Your week</h3>
-        <fieldset><legend>Days you can work out</legend><div class="pills">${days}</div></fieldset>
-        <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
-        <label>Time on a normal day ${sel("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label>
-        <label>Time on a busy day ${sel("busy", [10, 15, 20], st.busyDayMinutes)}</label>
-        <label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
-        <p class="small mute">People who decide when and where in advance are much more likely to follow through.</p>
-        <label>Usual workout time, for calendar reminders <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label>
-        ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
-          <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
-          <label class="chk"><input type="radio" name="start" value="3"> I already ride 2–3 times a week</label></fieldset>`}
-      </section>
-      <section class="card"><h3>Safety check</h3>
-        <p class="mute">Tick anything that applies. Only the result is saved, not your answers. This is a screening, not a diagnosis.</p>${prior}
-        <label class="chk"><input type="checkbox" name="active"> I've exercised at least 3 days a week for the last 3 months</label>
-        ${qs}
-        <label class="chk"><input type="checkbox" name="bpok"> My blood pressure is under control (if you ticked high blood pressure)</label>
-        <fieldset><legend>Joints that give you trouble</legend><div class="pills">${joints}</div></fieldset>
-      </section>
+      <h3>Your week</h3>
+      <fieldset><legend>Days you can work out</legend><div class="segs seven">${days}</div></fieldset>
+      <div class="pair"><label>Normal day ${pick("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label><label>Busy day ${pick("busy", [10, 15, 20], st.busyDayMinutes)}</label></div>
+      <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
+      <div class="pair"><label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
+      <label>Usual time <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label></div>
+      <p class="small mute">Deciding when in advance makes you much more likely to follow through. The time is used for calendar reminders.</p>
+      ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
+        <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
+        <label class="chk"><input type="radio" name="start" value="3"> I already ride 2–3 times a week</label></fieldset>`}
+      <h3>Safety check</h3>
+      <p class="small mute">Tick anything that applies. Only the result is saved, not your answers. This is a screening, not a diagnosis.</p>${prior}
+      <label class="chk"><input type="checkbox" name="active"> I've exercised at least 3 days a week for the last 3 months</label>
+      ${qs}
+      <label class="chk"><input type="checkbox" name="bpok"> My blood pressure is under control (if you ticked high blood pressure)</label>
+      <fieldset><legend>Joints that give you trouble</legend><div class="segs">${joints}</div></fieldset>
       <button class="btn wide">${S.setup ? "Save changes" : "Build my plan"}</button>
-    </form>
-    ${S.setup ? `<section class="card"><h3>Your data</h3><p>${esc(storeNote)}</p>
-      <button class="link danger" data-act="reset">Start over and erase everything</button><div id="reset-confirm"></div></section>` : ""}`;
+    </form>`;
+  }
+
+  function setupView(): string {
+    return `<p class="kicker">Ride coach</p><h1>Let's build your plan</h1>
+      <p class="lede">Pick your days and answer a short safety check. Then each day this tells you which Peloton class to take, and how hard to go.</p>
+      ${setupForm()}`;
   }
 
   function render() {
-    $("#hero").innerHTML = hero();
-    document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${view}` ? "page" : "false"));
-    const body = view === "week" ? weekView() : view === "food" ? (S.setup ? foodView() : setupView()) : view === "progress" ? progressView() : view === "setup" ? setupView() : todayView();
+    const open = [...document.querySelectorAll("details[id][open]")].map((d) => d.id);
+    const tab = view === "progress" || view === "setup" ? "you" : view;
+    document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${tab}` ? "page" : "false"));
+    document.body.classList.toggle("first", !S.setup);
+    const body = !S.setup ? setupView() : tab === "week" ? weekView() : tab === "food" ? foodView() : tab === "you" ? youView() : todayView();
     $("#view").innerHTML = (flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "") + body;
     $("#date").textContent = fmtDay(today());
+    for (const id of open) (document.getElementById(id) as HTMLDetailsElement | null)?.setAttribute("open", "");
   }
 
   // ---------------------------------------------------------------- events

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- The pocket page is redesigned. Today leads with a bike-console readout of the workout (minutes, effort, resistance) and turns the rest of the day into a checklist of rows that open in place, with one-tap buttons for desk breaks and the food habit. Tabs moved to the bottom of the screen and dropped from five to four (Progress and Setup merged into You). The blue and lime colours gave way to graphite, white and one coral accent, with Barlow type.
 - The Apple Health JSON ingest (`normalizeIngest`) moved to `src/integrations/apple-health-ingest.ts`, so the browser bundle of the export parser leaves out zod.
 
 ### Added
