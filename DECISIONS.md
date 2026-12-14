@@ -225,3 +225,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** `scripts/backup.sh` pipes `pg_dump --format=custom` into `age -r <public key>`. The private identity stays off the server. Restores need the identity and the `APP_ENCRYPTION_KEY` that was in use when the backup was made. A cron line, not the worker, schedules it, because the worker image has no `pg_dump` and backups should land on the host.
 
 **Why.** age is small, audited, widely packaged and has no passphrase prompts to automate. Encrypting to a public key means a compromised server can't read past backups. The custom format restores into an empty database with `pg_restore --clean --if-exists` in one transaction.
+
+### D-028: Dark mode follows the device
+
+**Decision.** There is no in-app theme switch. The tokens in `globals.css` get dark values under `prefers-color-scheme: dark`, so every component that uses tokens adapts. Accents get lighter in dark mode, with dark text on them (`--color-on-accent`). Chart series use the same blue and orange slots, stepped for the dark card surface (`#338ced`, `#e76624`) and checked with the dataviz palette validator: both clear 3:1 against the surface, and the pair stays well separated for colour-blind readers. The status-bar colour follows the mode.
+
+**Why.** On an iPhone the system setting is the natural control, and a second switch would just be one more setting to manage. Re-checking the chart colors keeps the weight and activity charts readable at night, not just inverted.

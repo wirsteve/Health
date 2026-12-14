@@ -54,7 +54,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
   return (
     <div className="space-y-3">
       {!error && (
-        <div className="relative overflow-hidden rounded-lg bg-ink">
+        <div className="relative overflow-hidden rounded-lg bg-black">
           <video ref={video} className="aspect-[4/3] w-full object-cover" playsInline muted aria-label="Camera preview" />
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-zone-hard" />
         </div>

@@ -45,7 +45,7 @@ pnpm build && pnpm test:e2e         # needs Postgres (E2E_DATABASE_URL) and Chro
   - a row in INTEGRATIONS.md and in SECURITY.md under "What leaves the server"
 - **Schema change:** edit `src/db/schema.ts`, then run `pnpm db:generate`. Commit the generated SQL in `drizzle/`. Never edit an applied migration.
 - **UI:**
-  - Mobile-first in the single 560 px column; use the design tokens in `globals.css`.
+  - Mobile-first in the single 560 px column; use the design tokens in `globals.css`. Never hard-code a color: tokens carry the dark-mode values (use `text-on-accent` on spruce or alert fills, `bg-caution-wash`/`bg-alert-wash` for notices, `SERIES` for chart lines).
   - Plain, sentence-case copy written for a beginner.
   - Label every estimate as an estimate.
   - Make every interactive element reachable by role and label (the end-to-end tests rely on this).

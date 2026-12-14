@@ -259,7 +259,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
       {step === 4 && (
         <div className="space-y-4">
           {screening && (
-            <div className={`rounded-md p-4 ${screening.level === "stop_and_see_clinician" ? "bg-[#fbe9e7]" : screening.clearanceRecommended ? "bg-[#fdf3df]" : "bg-paper"}`} role="status">
+            <div className={`rounded-md p-4 ${screening.level === "stop_and_see_clinician" ? "bg-alert-wash" : screening.clearanceRecommended ? "bg-caution-wash" : "bg-paper"}`} role="status">
               <p className="font-semibold">{screening.level === "stop_and_see_clinician" ? "Please see a clinician before starting" : screening.clearanceRecommended ? "Medical clearance recommended" : "You're good to start gently"}</p>
               <ul className="mt-2 space-y-1.5 text-[15px]">
                 {screening.reasons.map((r) => (
@@ -378,7 +378,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
       {step === 7 && (
         <div className="space-y-4">
           <p>Connecting Peloton lets the coach import your rides automatically and suggest real classes from the library. Your password is used once to sign in and is never stored.</p>
-          {pelotonMode === "fixture" && <p className="rounded-md bg-[#fdf3df] p-3 text-[15px]">Demo mode: this server uses sample Peloton data. Any username works.</p>}
+          {pelotonMode === "fixture" && <p className="rounded-md bg-caution-wash p-3 text-[15px]">Demo mode: this server uses sample Peloton data. Any username works.</p>}
           <Field label="Peloton email or username">
             <input className="field" autoComplete="username" value={pel.username} onChange={(e) => setPel({ ...pel, username: e.target.value })} />
           </Field>
@@ -405,7 +405,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
             <li className="p-4">After a ride, two quick questions: how hard it felt and how sore you are.</li>
             <li className="p-4">On Sunday the coach reviews your week, explains any changes, and plans next week&apos;s workouts, dinners and grocery list.</li>
           </ul>
-          {screening?.level === "stop_and_see_clinician" && <p className="rounded-md bg-[#fbe9e7] p-3 text-[15px]">Workouts stay paused until you confirm medical clearance in Settings → Health. Nutrition and meal planning work right away.</p>}
+          {screening?.level === "stop_and_see_clinician" && <p className="rounded-md bg-alert-wash p-3 text-[15px]">Workouts stay paused until you confirm medical clearance in Settings → Health. Nutrition and meal planning work right away.</p>}
         </div>
       )}
 

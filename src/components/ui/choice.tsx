@@ -11,7 +11,7 @@ export function Chips<T extends string | number>({ options, value, onChange, mul
             key={String(o.value)}
             aria-pressed={on}
             onClick={() => onChange(multi ? (on ? value.filter((v) => v !== o.value) : [...value, o.value]) : [o.value])}
-            className={`min-h-[40px] rounded-full border px-3.5 text-[15px] ${on ? "border-spruce bg-spruce text-white" : "border-line bg-paper text-ink"}`}
+            className={`min-h-[40px] rounded-full border px-3.5 text-[15px] ${on ? "border-spruce bg-spruce text-on-accent" : "border-line bg-paper text-ink"}`}
           >
             {o.label}
           </button>
@@ -33,7 +33,7 @@ export function YesNo({ label, help, value, onChange }: { label: string; help?: 
           { v: false, t: "No" },
           { v: true, t: "Yes" },
         ].map((o) => (
-          <button key={o.t} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={`min-h-[36px] min-w-[52px] px-3 text-sm font-medium ${value === o.v ? (o.v ? "bg-zone-moderate text-ink" : "bg-ink text-white") : "bg-paper text-slate"}`}>
+          <button key={o.t} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={`min-h-[36px] min-w-[52px] px-3 text-sm font-medium ${value === o.v ? (o.v ? "bg-zone-moderate text-ink" : "bg-ink text-paper") : "bg-paper text-slate"}`}>
             {o.t}
           </button>
         ))}
@@ -59,7 +59,7 @@ export function Scale({ label, min, max, value, onChange, lowLabel, highLabel }:
       <legend className="mb-1.5 text-[15px] font-medium">{label}</legend>
       <div className="flex gap-1">
         {nums.map((n) => (
-          <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)} className={`num h-11 flex-1 rounded-md text-lg ${value === n ? "bg-ink text-white" : "bg-paper text-ink"}`}>
+          <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)} className={`num h-11 flex-1 rounded-md text-lg ${value === n ? "bg-ink text-paper" : "bg-paper text-ink"}`}>
             {n}
           </button>
         ))}

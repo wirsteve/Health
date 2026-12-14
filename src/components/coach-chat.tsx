@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/client";
+import { inlineRuns } from "@/lib/inline-markup";
 
 type Action = { type: "swap_short"; plannedId: number; minutes: number; label: string } | { type: "swap_mobility"; plannedId: number; label: string } | { type: "log_food"; items: unknown[]; label: string } | { type: "open"; href: string; label: string };
 
@@ -20,8 +21,10 @@ function Bubble({ m, onAction, done }: { m: Msg; onAction: (a: Action, key: stri
   const safety = m.meta.source === "safety";
   return (
     <li className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[16px] leading-snug ${mine ? "rounded-br-md bg-spruce text-paper" : safety ? "rounded-bl-md border-2 border-alert bg-paper" : "rounded-bl-md bg-paper"}`}>
-        <p className="whitespace-pre-wrap">{m.content}</p>
+      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[16px] leading-snug ${mine ? "rounded-br-md bg-spruce text-on-accent" : safety ? "rounded-bl-md border-2 border-alert bg-paper" : "rounded-bl-md bg-paper"}`}>
+        <p className="whitespace-pre-wrap">
+          {inlineRuns(m.content).map((r, i) => (r.bold ? <strong key={i}>{r.text}</strong> : r.italic ? <em key={i}>{r.text}</em> : <span key={i}>{r.text}</span>))}
+        </p>
         {!mine && m.meta.actions && m.meta.actions.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {m.meta.actions.map((a, i) => {
@@ -101,7 +104,8 @@ export function CoachChat({ initial, llm }: { initial: Msg[]; llm: boolean }) {
         ))}
         {busy && <li className="text-[14px] text-slate">Thinking…</li>}
       </ul>
-      <div ref={end} />
+      {/* Clear the sticky composer and the tab bar when scrolling the newest message into view. */}
+      <div ref={end} className="scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom))]" />
       {msgs.length < 2 && (
         <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
           {STARTERS.map((s) => (

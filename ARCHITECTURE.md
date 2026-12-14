@@ -115,7 +115,7 @@ Only the user's own targets are compared with the user's portion. The children's
 ## Frontend
 
 - **Next.js App Router.** Pages render on the server and call services directly. Client components post to `/api/*` through `src/lib/client.ts`.
-- **Styling.** Tailwind 4 with design tokens in `src/app/globals.css`. Barlow and Barlow Condensed are self-hosted.
+- **Styling.** Tailwind 4 with design tokens in `src/app/globals.css`. Dark mode follows the device setting by overriding the same tokens under `prefers-color-scheme: dark`; charts read them too. Barlow and Barlow Condensed are self-hosted.
 - **Layout.** Mobile-first, single 560 px column, bottom tab bar.
 - **Charts.** Hand-written SVG with tooltips and a table view (`src/components/charts.tsx`). Series colors are validated for color-vision deficiency.
 - **PWA.** `public/manifest.webmanifest`, icons, and `public/sw.js`. The service worker caches only static assets, never pages or API responses (health data must not sit in a cache). When offline, navigation falls back to `/offline`.

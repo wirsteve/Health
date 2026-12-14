@@ -76,14 +76,21 @@ async function factsFor(intent: IntentResult, message: string): Promise<Facts> {
     case "short_on_time": {
       const minutes = intent.minutes ?? 15;
       if (!main) return { answer: `No workout is planned for today, so there's nothing to shorten. If you'd like to move, a ${minutes}-minute easy ride or walk is a great bonus.`, data: { minutes }, actions };
+      if (main.targetMinutes <= minutes) {
+        return {
+          answer: `Good news: "${main.title}" takes about ${main.targetMinutes} minutes, so it fits. Do it as planned.`,
+          data: { planned: main.title, plannedMinutes: main.targetMinutes, minutes, fits: true },
+          actions,
+        };
+      }
       const opts = ((main.detail as Record<string, unknown>).shortOptions as Array<{ minutes: number; title: string; description: string }> | undefined) ?? [];
       const best = opts.filter((o) => o.minutes <= Math.max(minutes, 10)).sort((a, b) => b.minutes - a.minutes)[0] ?? opts[0];
       if (best) actions.push({ type: "swap_short", plannedId: main.id, minutes: best.minutes, label: `Swap to: ${best.title}` });
       return {
         answer: best
-          ? `With ${minutes} minutes, do this instead of "${main.title}": **${best.title}** — ${best.description} A short session keeps the habit going, and that matters more than any single workout. Tap below to swap it.`
+          ? `With ${minutes} minutes, swap "${main.title}" for the ${best.title}. ${best.description} A short session still counts. Tap below to swap it.`
           : `With ${minutes} minutes, do an easy ${minutes}-minute ride at a conversational pace. It still counts.`,
-        data: { planned: main.title, minutes, option: best ?? null },
+        data: { planned: main.title, plannedMinutes: main.targetMinutes, minutes, option: best ?? null },
         actions,
       };
     }

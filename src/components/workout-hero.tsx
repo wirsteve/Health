@@ -62,7 +62,7 @@ export function WorkoutHero({ s, primary = true }: { s: SessionVM; primary?: boo
           {z.label} {s.kind === "ride" ? "ride" : s.kind}
         </p>
         {done && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-spruce px-2.5 py-0.5 text-[13px] font-semibold text-white">
+          <span className="inline-flex items-center gap-1 rounded-full bg-spruce px-2.5 py-0.5 text-[13px] font-semibold text-on-accent">
             <Check size={14} aria-hidden /> Done
           </span>
         )}

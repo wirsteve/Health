@@ -160,7 +160,12 @@ describe("meals", () => {
 describe("coach (rules only, no LLM)", () => {
   it("answers the core questions deterministically", async () => {
     const { coach } = await svc();
-    expect((await coach.chat("I only have 15 minutes today")).intent).toBe("short_on_time");
+    const short = await coach.chat("I only have 15 minutes today");
+    expect(short.intent).toBe("short_on_time");
+    expect(short.text).not.toContain("**");
+    const tiny = await coach.chat("I only have 2 minutes today");
+    expect(tiny.text).not.toContain("**");
+    expect(tiny.text).not.toMatch(/fits/);
     expect((await coach.chat("my legs are sore")).text).toMatch(/DOMS|normal/);
     expect((await coach.chat("what is resistance?")).text.toLowerCase()).toContain("resistance");
     expect((await coach.chat("can I have pizza tonight?")).text).toMatch(/kcal|off-limits/);

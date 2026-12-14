@@ -10,10 +10,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { SERIES } from "@/lib/chart-colors";
 export { SERIES };
-const GRID = "#e6ecea";
-const AXIS_TEXT = "#5a6b72";
-const REF = "#5a6b72";
-const SURFACE = "#ffffff";
+// Theme tokens (globals.css), so charts follow light and dark mode. Colors are set through
+// `style` rather than SVG presentation attributes so that var() resolves everywhere.
+const GRID = "var(--color-wash)";
+const AXIS_TEXT = "var(--color-slate)";
+const REF = "var(--color-slate)";
+const SURFACE = "var(--color-paper)";
 
 function useWidth(fallback = 340) {
   const ref = useRef<HTMLDivElement>(null);
@@ -179,14 +181,14 @@ export function LineChart({ series, height = 180, unit, reference, label }: { se
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={w - pad.r} y1={sy(t)} y2={sy(t)} stroke={GRID} strokeWidth={1} />
-            <text x={pad.l - 6} y={sy(t)} dy="0.32em" textAnchor="end" fontSize={11} fill={AXIS_TEXT} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <line x1={pad.l} x2={w - pad.r} y1={sy(t)} y2={sy(t)} style={{ stroke: GRID }} strokeWidth={1} />
+            <text x={pad.l - 6} y={sy(t)} dy="0.32em" textAnchor="end" fontSize={11} style={{ fill: AXIS_TEXT, fontVariantNumeric: "tabular-nums" }}>
               {fmtTick(t)}
             </text>
           </g>
         ))}
         {xTickIdx.map((i) => (
-          <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === xs.length - 1 ? "end" : "middle"} fontSize={11} fill={AXIS_TEXT}>
+          <text key={i} x={sx(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === xs.length - 1 ? "end" : "middle"} fontSize={11} style={{ fill: AXIS_TEXT }}>
             {xLabel(xs[i]!)}
           </text>
         ))}
@@ -195,7 +197,7 @@ export function LineChart({ series, height = 180, unit, reference, label }: { se
           .map((s) =>
             s.points
               .filter((p) => p.y != null)
-              .map((p) => <circle key={`${s.name}-${p.x}`} cx={sx(idx.get(p.x)!)} cy={sy(p.y!)} r={4} fill={s.color} stroke={SURFACE} strokeWidth={2} />),
+              .map((p) => <circle key={`${s.name}-${p.x}`} cx={sx(idx.get(p.x)!)} cy={sy(p.y!)} r={4} style={{ fill: s.color, stroke: SURFACE }} strokeWidth={2} />),
           )}
         {series
           .filter((s) => s.mode === "line")
@@ -205,20 +207,20 @@ export function LineChart({ series, height = 180, unit, reference, label }: { se
             const last = pts[pts.length - 1];
             return (
               <g key={s.name}>
-                <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                {last && <circle cx={sx(idx.get(last.x)!)} cy={sy(last.y!)} r={4} fill={s.color} stroke={SURFACE} strokeWidth={2} />}
+                <path d={d} fill="none" style={{ stroke: s.color }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                {last && <circle cx={sx(idx.get(last.x)!)} cy={sy(last.y!)} r={4} style={{ fill: s.color, stroke: SURFACE }} strokeWidth={2} />}
               </g>
             );
           })}
         {reference && (
           <g>
-            <line x1={pad.l} x2={w - pad.r} y1={sy(reference.value)} y2={sy(reference.value)} stroke={REF} strokeWidth={1.5} strokeDasharray="6 4" />
-            <text x={w - pad.r} y={sy(reference.value) - 4} textAnchor="end" fontSize={11} fill={AXIS_TEXT}>
+            <line x1={pad.l} x2={w - pad.r} y1={sy(reference.value)} y2={sy(reference.value)} style={{ stroke: REF }} strokeWidth={1.5} strokeDasharray="6 4" />
+            <text x={w - pad.r} y={sy(reference.value) - 4} textAnchor="end" fontSize={11} style={{ fill: AXIS_TEXT }}>
               {reference.name} {fmtTick(reference.value)}
             </text>
           </g>
         )}
-        {hover != null && <line x1={sx(hover)} x2={sx(hover)} y1={pad.t} y2={pad.t + ih} stroke={AXIS_TEXT} strokeWidth={1} />}
+        {hover != null && <line x1={sx(hover)} x2={sx(hover)} y1={pad.t} y2={pad.t + ih} style={{ stroke: AXIS_TEXT }} strokeWidth={1} />}
       </svg>
       <Tooltip tip={tip} width={w} />
     </div>
@@ -257,8 +259,8 @@ export function ColumnChart({ data, height = 170, unit, reference, label, color 
       <svg width={w} height={height} role="img" aria-label={label}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={w - pad.r} y1={sy(t)} y2={sy(t)} stroke={GRID} strokeWidth={1} />
-            <text x={pad.l - 6} y={sy(t)} dy="0.32em" textAnchor="end" fontSize={11} fill={AXIS_TEXT} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <line x1={pad.l} x2={w - pad.r} y1={sy(t)} y2={sy(t)} style={{ stroke: GRID }} strokeWidth={1} />
+            <text x={pad.l - 6} y={sy(t)} dy="0.32em" textAnchor="end" fontSize={11} style={{ fill: AXIS_TEXT, fontVariantNumeric: "tabular-nums" }}>
               {fmtTick(t)}
             </text>
           </g>
@@ -271,7 +273,7 @@ export function ColumnChart({ data, height = 170, unit, reference, label, color 
           const path = h > 0 ? `M${x},${sy(0)} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${sy(0)} Z` : "";
           return (
             <g key={d.key}>
-              {path && <path d={path} fill={color} opacity={hover == null || hover === i ? 1 : 0.55} />}
+              {path && <path d={path} style={{ fill: color }} opacity={hover == null || hover === i ? 1 : 0.55} />}
               <rect
                 x={pad.l + i * band}
                 y={pad.t}
@@ -287,23 +289,23 @@ export function ColumnChart({ data, height = 170, unit, reference, label, color 
                 className="outline-none"
               />
               {i % every === 0 && (
-                <text x={x + bw / 2} y={height - 6} textAnchor="middle" fontSize={11} fill={AXIS_TEXT}>
+                <text x={x + bw / 2} y={height - 6} textAnchor="middle" fontSize={11} style={{ fill: AXIS_TEXT }}>
                   {d.label}
                 </text>
               )}
               {i === last && d.value > 0 && (
-                <text x={x + bw / 2} y={y - 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="#18303a" style={{ fontVariantNumeric: "tabular-nums" }}>
+                <text x={x + bw / 2} y={y - 4} textAnchor="middle" fontSize={11} fontWeight={600} style={{ fill: "var(--color-ink)", fontVariantNumeric: "tabular-nums" }}>
                   {fmtTick(Math.round(d.value))}
                 </text>
               )}
             </g>
           );
         })}
-        <line x1={pad.l} x2={w - pad.r} y1={sy(0)} y2={sy(0)} stroke="#d6dfdc" strokeWidth={1} />
+        <line x1={pad.l} x2={w - pad.r} y1={sy(0)} y2={sy(0)} style={{ stroke: "var(--color-line)" }} strokeWidth={1} />
         {reference && (
           <g pointerEvents="none">
-            <line x1={pad.l} x2={w - pad.r} y1={sy(reference.value)} y2={sy(reference.value)} stroke={REF} strokeWidth={1.5} strokeDasharray="6 4" />
-            <text x={pad.l + 2} y={sy(reference.value) - 4} fontSize={11} fill={AXIS_TEXT}>
+            <line x1={pad.l} x2={w - pad.r} y1={sy(reference.value)} y2={sy(reference.value)} style={{ stroke: REF }} strokeWidth={1.5} strokeDasharray="6 4" />
+            <text x={pad.l + 2} y={sy(reference.value) - 4} fontSize={11} style={{ fill: AXIS_TEXT }}>
               {reference.name} {fmtTick(reference.value)}
             </text>
           </g>

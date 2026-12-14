@@ -24,6 +24,14 @@
   --color-spruce: #1d6b58;
   --color-spruce-deep: #14503f;
   --color-alert: #b3261e;
+  /* Text on spruce, alert and other filled accents. */
+  --color-on-accent: #ffffff;
+  /* Tinted backgrounds for caution and stop notices (always with words, never color alone). */
+  --color-caution-wash: #fdf3df;
+  --color-alert-wash: #fbe9e7;
+  /* Categorical chart slots 1–2 (validated; see src/lib/chart-colors.ts). */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
 
   --color-zone-recovery: #86bfaa;
   --color-zone-easy: #5f9fd6;
@@ -34,6 +42,34 @@
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 20px;
+}
+
+/*
+ * Dark mode follows the device setting. These are chosen steps, not an inversion:
+ * a deep blue-green page, slightly lighter cards, lighter accents with dark text on
+ * them, and chart colors re-validated against the dark card surface.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-chalk: #0f1a1e;
+    --color-paper: #18262b;
+    --color-ink: #e4ecea;
+    --color-slate: #a3b3b8;
+    --color-mist: #6f8086;
+    --color-line: #2e4047;
+    --color-wash: #22333a;
+    --color-spruce: #5bbf9f;
+    --color-spruce-deep: #7fd2b7;
+    --color-alert: #ff8a80;
+    --color-on-accent: #0c1b17;
+    --color-caution-wash: #3a3018;
+    --color-alert-wash: #42211e;
+    --color-zone-hard: #e8705b;
+    --color-zone-rest: #4b5d63;
+    --color-series-1: #338ced;
+    --color-series-2: #e76624;
+  }
 }
 
 @layer base {
@@ -105,7 +141,7 @@
     border-radius: 999px;
     font-weight: 600;
     background: var(--color-spruce);
-    color: white;
+    color: var(--color-on-accent);
     transition: background 120ms;
   }
   .btn:hover { background: var(--color-spruce-deep); }

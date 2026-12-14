@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **Dark mode.** The app follows the device's light or dark setting. Dark colors are chosen steps, not an inversion, and the chart colors were re-validated for contrast and colour-blind separation on the dark surface.
 - **WebKit in CI.** The end-to-end journey also runs in WebKit, Safari's engine, with the iPhone 13 profile.
 - **Encrypted backups.** `scripts/backup.sh` streams `pg_dump` into age (public-key encryption, no plaintext on disk) with 30-day retention; `scripts/restore.sh` checks or restores a backup. CI runs a backup-and-restore round trip and compares row counts.
 - **`pnpm rotate-key`.** Re-encrypts health details and connection credentials under a new `APP_ENCRYPTION_KEY` in one transaction, with a dry-run mode. Safe to run twice.
@@ -15,6 +16,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - **Recipe import pins the checked address.** The connection now resolves the host through the same address check, so a DNS-rebinding answer at connect time is refused. This closes the gap previously listed in SECURITY.md.
 - **Sessions are revocable.** Each sign-in creates a server-side session that the cookie must match. Signing out now ends the session on the server, so a copied cookie stops working. Sessions from before this change are refused; sign in again once after upgrading. Ended sessions are deleted after 30 days.
+
+### Fixed
+
+- **Coach, short on time.** If today's workout already fits the minutes you have, the coach now says so instead of offering a shorter swap. The swap message no longer repeats itself.
+- **Coach formatting.** Bold and italic in answers render as formatting instead of showing `**` and `_` (text only; nothing else is interpreted).
+- **Coach scrolling.** The newest answer is no longer hidden behind the message box.
 
 ### Changed
 
