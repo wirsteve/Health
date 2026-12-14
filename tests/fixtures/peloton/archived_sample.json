@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "title": "20 min Synthetic Low Impact Ride",
+      "description": "Synthetic class used in tests.",
+      "image_url": "https://example.invalid/ride-a.png",
+      "duration": 1200,
+      "length": 1320,
+      "instructor_id": "1111aaaa1111aaaa1111aaaa1111aaaa",
+      "fitness_discipline": "cycling",
+      "difficulty_estimate": 5.4321,
+      "difficulty_rating_avg": 5.5,
+      "class_type_ids": ["ct000000000000000000000000000001"],
+      "original_air_time": 1760000000,
+      "is_explicit": false,
+      "content_format": "video",
+      "availability": { "is_available": true, "reason": null },
+      "join_tokens": { "on_demand": "c3ludGhldGljLWpvaW4tdG9rZW4tYQ==" },
+      "some_new_field_peloton_added": { "nested": [1, 2, 3] }
+    },
+    {
+      "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "title": "20 min Synthetic Low Impact Music Ride",
+      "description": null,
+      "image_url": null,
+      "duration": 1200,
+      "instructor_id": "2222bbbb2222bbbb2222bbbb2222bbbb",
+      "fitness_discipline": "cycling",
+      "difficulty_estimate": null,
+      "difficulty_rating_avg": null,
+      "class_type_ids": ["ct000000000000000000000000000001", "ct000000000000000000000000000002"],
+      "original_air_time": null,
+      "is_explicit": true,
+      "availability": null,
+      "join_tokens": null
+    },
+    {
+      "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "title": "20 min Synthetic Unavailable Ride",
+      "duration": 1200,
+      "instructor_id": "1111aaaa1111aaaa1111aaaa1111aaaa",
+      "fitness_discipline": "cycling",
+      "difficulty_estimate": 6.1,
+      "class_type_ids": ["ct000000000000000000000000000001"],
+      "availability": { "is_available": false, "reason": "region_restricted" }
+    },
+    {
+      "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "title": "20 min Synthetic HIIT Ride",
+      "duration": 1200,
+      "instructor": { "id": "3333cccc3333cccc3333cccc3333cccc", "name": "Joined Synthetic Instructor" },
+      "fitness_discipline": "cycling",
+      "difficulty_estimate": 8.9,
+      "class_type_ids": ["ct000000000000000000000000000003"],
+      "availability": { "is_available": true }
+    },
+    { "title": "malformed entry without id" }
+  ],
+  "page": 0,
+  "page_count": 1,
+  "total": 4,
+  "count": 4,
+  "limit": 20,
+  "show_next": false,
+  "class_types": [
+    { "id": "ct000000000000000000000000000001", "name": "Low Impact", "display_name": "Low Impact", "fitness_discipline": "cycling", "is_active": true, "list_order": 1 },
+    { "id": "ct000000000000000000000000000002", "name": "Music", "display_name": "Music", "fitness_discipline": "cycling", "is_active": true, "list_order": 2 },
+    { "id": "ct000000000000000000000000000003", "name": "HIIT & Hills", "display_name": "HIIT & Hills", "fitness_discipline": "cycling", "is_active": true, "list_order": 3 }
+  ],
+  "instructors": [
+    { "id": "1111aaaa1111aaaa1111aaaa1111aaaa", "name": "Synthetic Instructor One" },
+    { "id": "2222bbbb2222bbbb2222bbbb2222bbbb", "name": "Synthetic Instructor Two" }
+  ],
+  "ride_types": [],
+  "browse_categories": [],
+  "fitness_disciplines": []
+}

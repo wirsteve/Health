@@ -1,0 +1,895 @@
+{
+  "_note": "Synthetic demo catalog for FixturePelotonClient. Titles, instructors and ids are fictional; not real Peloton classes.",
+  "classes": [
+    {
+      "id": "demo-c59466ca155479bbccff93f35666463e",
+      "title": "[DEMO] 10 min Low Impact Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 600,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.2,
+      "difficultyRating": 5,
+      "classTypes": [
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Gentle, seated ride at a conversational effort. No out-of-saddle work.",
+      "imageUrl": null,
+      "originalAirTime": "2026-01-05T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 1000,
+      "rating": 0.9
+    },
+    {
+      "id": "demo-1bb9bd2ee5c9dc99818d693584703077",
+      "title": "[DEMO] 15 min Low Impact Ride",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 900,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.35,
+      "difficultyRating": 5.25,
+      "classTypes": [
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Gentle, seated ride at a conversational effort. No out-of-saddle work.",
+      "imageUrl": null,
+      "originalAirTime": "2026-01-11T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 963,
+      "rating": 0.93
+    },
+    {
+      "id": "demo-706a681822a072a6f9a24793585386a8",
+      "title": "[DEMO] 20 min Low Impact Ride",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.2,
+      "difficultyRating": 5.2,
+      "classTypes": [
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Gentle, seated ride at a conversational effort. No out-of-saddle work.",
+      "imageUrl": null,
+      "originalAirTime": "2026-01-17T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 926,
+      "rating": 0.96
+    },
+    {
+      "id": "demo-f03dbf0b58ca87c68315814cefdda0b4",
+      "title": "[DEMO] 30 min Low Impact Ride",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.35,
+      "difficultyRating": 5.45,
+      "classTypes": [
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Gentle, seated ride at a conversational effort. No out-of-saddle work.",
+      "imageUrl": null,
+      "originalAirTime": "2026-01-23T00:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 889,
+      "rating": 0.99
+    },
+    {
+      "id": "demo-fecb644f9d91471ff851babad0b67c29",
+      "title": "[DEMO] 10 min Beginner Ride",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 600,
+      "discipline": "cycling",
+      "difficultyEstimate": 5,
+      "difficultyRating": 5.2,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Learn the bike basics: cadence, resistance and form.",
+      "imageUrl": null,
+      "originalAirTime": "2026-01-29T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 852,
+      "rating": 0.92
+    },
+    {
+      "id": "demo-0bd9ce3d3ed7c1a070cbfbff1cb819cb",
+      "title": "[DEMO] 15 min Beginner Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 900,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.15,
+      "difficultyRating": 4.95,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Learn the bike basics: cadence, resistance and form.",
+      "imageUrl": null,
+      "originalAirTime": "2026-02-04T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 815,
+      "rating": 0.95
+    },
+    {
+      "id": "demo-8201186d2d00abd52a3c684a1e598fee",
+      "title": "[DEMO] 20 min Beginner Ride",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 5,
+      "difficultyRating": 4.9,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Learn the bike basics: cadence, resistance and form.",
+      "imageUrl": null,
+      "originalAirTime": "2026-02-10T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 778,
+      "rating": 0.98
+    },
+    {
+      "id": "demo-4514b9b67be35a2c5ff28225cf111aa6",
+      "title": "[DEMO] 30 min Beginner Ride",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 5.15,
+      "difficultyRating": 5.15,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Learn the bike basics: cadence, resistance and form.",
+      "imageUrl": null,
+      "originalAirTime": "2026-02-16T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 741,
+      "rating": 0.91
+    },
+    {
+      "id": "demo-4965188a259d8420c8086ef5125eb072",
+      "title": "[DEMO] 10 min Recovery Ride",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 600,
+      "discipline": "cycling",
+      "difficultyEstimate": 4.3,
+      "difficultyRating": 4.4,
+      "classTypes": [
+        "Recovery",
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Easy spin to loosen up the legs on a rest-ish day.",
+      "imageUrl": null,
+      "originalAirTime": "2026-02-22T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 704,
+      "rating": 0.94
+    },
+    {
+      "id": "demo-253e1ddde0488ae308f71205c5bb0b85",
+      "title": "[DEMO] 15 min Recovery Ride",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 900,
+      "discipline": "cycling",
+      "difficultyEstimate": 4.45,
+      "difficultyRating": 4.65,
+      "classTypes": [
+        "Recovery",
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Easy spin to loosen up the legs on a rest-ish day.",
+      "imageUrl": null,
+      "originalAirTime": "2026-02-28T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 667,
+      "rating": 0.97
+    },
+    {
+      "id": "demo-4475ad9513ac9a74fab45f2f55a6a170",
+      "title": "[DEMO] 20 min Recovery Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 4.3,
+      "difficultyRating": 4.1,
+      "classTypes": [
+        "Recovery",
+        "Low Impact"
+      ],
+      "description": "Synthetic demo class. Easy spin to loosen up the legs on a rest-ish day.",
+      "imageUrl": null,
+      "originalAirTime": "2026-03-06T01:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 630,
+      "rating": 0.9
+    },
+    {
+      "id": "demo-2d1c3f9d39ae6a3b30eccc3a4e780a1a",
+      "title": "[DEMO] 20 min Pop Music Ride",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 6.9,
+      "difficultyRating": 6.8,
+      "classTypes": [
+        "Music"
+      ],
+      "description": "Synthetic demo class. Steady ride to upbeat pop music with a few short pushes.",
+      "imageUrl": null,
+      "originalAirTime": "2026-03-12T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 593,
+      "rating": 0.93
+    },
+    {
+      "id": "demo-87d3b496c5e2701a49d9dfcaf706e80d",
+      "title": "[DEMO] 30 min Pop Music Ride",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.05,
+      "difficultyRating": 7.05,
+      "classTypes": [
+        "Music"
+      ],
+      "description": "Synthetic demo class. Steady ride to upbeat pop music with a few short pushes.",
+      "imageUrl": null,
+      "originalAirTime": "2026-03-18T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 556,
+      "rating": 0.96
+    },
+    {
+      "id": "demo-b25c409d11dbf27f50ad6dd76b8b4fa8",
+      "title": "[DEMO] 45 min Pop Music Ride",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 2700,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.2,
+      "difficultyRating": 7.3,
+      "classTypes": [
+        "Music"
+      ],
+      "description": "Synthetic demo class. Steady ride to upbeat pop music with a few short pushes.",
+      "imageUrl": null,
+      "originalAirTime": "2026-03-24T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 519,
+      "rating": 0.99
+    },
+    {
+      "id": "demo-57d118b1387b5221ba7182db5be58f98",
+      "title": "[DEMO] 20 min Throwback Theme Ride",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.1,
+      "difficultyRating": 7.3,
+      "classTypes": [
+        "Theme"
+      ],
+      "description": "Synthetic demo class. Theme ride with moderate efforts set to throwback hits.",
+      "imageUrl": null,
+      "originalAirTime": "2026-03-30T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 482,
+      "rating": 0.92
+    },
+    {
+      "id": "demo-befa769be9c1f2c028d3d4879660a34d",
+      "title": "[DEMO] 30 min Throwback Theme Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.25,
+      "difficultyRating": 7.05,
+      "classTypes": [
+        "Theme"
+      ],
+      "description": "Synthetic demo class. Theme ride with moderate efforts set to throwback hits.",
+      "imageUrl": null,
+      "originalAirTime": "2026-04-05T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 445,
+      "rating": 0.95
+    },
+    {
+      "id": "demo-b21c86c4dd8636ffc494ae32d4121a7c",
+      "title": "[DEMO] 30 min Power Zone Endurance Ride",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.3,
+      "difficultyRating": 7.2,
+      "classTypes": [
+        "Power Zone",
+        "Power Zone Endurance"
+      ],
+      "description": "Synthetic demo class. Long steady efforts in zones 2-3.",
+      "imageUrl": null,
+      "originalAirTime": "2026-04-11T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 408,
+      "rating": 0.98
+    },
+    {
+      "id": "demo-4e43cd60dae51ae807a68c81a1dca8b8",
+      "title": "[DEMO] 45 min Power Zone Endurance Ride",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 2700,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.75,
+      "difficultyRating": 7.75,
+      "classTypes": [
+        "Power Zone",
+        "Power Zone Endurance"
+      ],
+      "description": "Synthetic demo class. Long steady efforts in zones 2-3.",
+      "imageUrl": null,
+      "originalAirTime": "2026-04-17T02:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 371,
+      "rating": 0.91
+    },
+    {
+      "id": "demo-d91fc492236b50be372365a891b23d9d",
+      "title": "[DEMO] 60 min Power Zone Endurance Ride",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 3600,
+      "discipline": "cycling",
+      "difficultyEstimate": 7.6,
+      "difficultyRating": 7.7,
+      "classTypes": [
+        "Power Zone",
+        "Power Zone Endurance"
+      ],
+      "description": "Synthetic demo class. Long steady efforts in zones 2-3.",
+      "imageUrl": null,
+      "originalAirTime": "2026-04-23T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 334,
+      "rating": 0.94
+    },
+    {
+      "id": "demo-62c44c704163f845c406ad108b9e8dfa",
+      "title": "[DEMO] 20 min Intervals Ride",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 8,
+      "difficultyRating": 8.2,
+      "classTypes": [
+        "Intervals"
+      ],
+      "description": "Synthetic demo class. Structured work/rest intervals.",
+      "imageUrl": null,
+      "originalAirTime": "2026-04-29T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 297,
+      "rating": 0.97
+    },
+    {
+      "id": "demo-41eeceb6e0dfc6cbabc987bc83aab485",
+      "title": "[DEMO] 30 min Intervals Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.15,
+      "difficultyRating": 7.95,
+      "classTypes": [
+        "Intervals"
+      ],
+      "description": "Synthetic demo class. Structured work/rest intervals.",
+      "imageUrl": null,
+      "originalAirTime": "2026-05-05T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 260,
+      "rating": 0.9
+    },
+    {
+      "id": "demo-a276ede3abf51328c0dd495dcab1443f",
+      "title": "[DEMO] 45 min Intervals Ride",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 2700,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.3,
+      "difficultyRating": 8.2,
+      "classTypes": [
+        "Intervals"
+      ],
+      "description": "Synthetic demo class. Structured work/rest intervals.",
+      "imageUrl": null,
+      "originalAirTime": "2026-05-11T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 223,
+      "rating": 0.93
+    },
+    {
+      "id": "demo-ba64711e81840a8d9c30cfcb1e2f6e55",
+      "title": "[DEMO] 20 min HIIT & Hills Ride",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 1200,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.7,
+      "difficultyRating": 8.7,
+      "classTypes": [
+        "HIIT & Hills"
+      ],
+      "description": "Synthetic demo class. High-intensity sprints and heavy hills.",
+      "imageUrl": null,
+      "originalAirTime": "2026-05-17T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 186,
+      "rating": 0.96
+    },
+    {
+      "id": "demo-d7da517e1475e176c0bb94be04d1cab6",
+      "title": "[DEMO] 30 min HIIT & Hills Ride",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.85,
+      "difficultyRating": 8.95,
+      "classTypes": [
+        "HIIT & Hills"
+      ],
+      "description": "Synthetic demo class. High-intensity sprints and heavy hills.",
+      "imageUrl": null,
+      "originalAirTime": "2026-05-23T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 149,
+      "rating": 0.99
+    },
+    {
+      "id": "demo-ab1546b454637ebdcd72730abb0c19fa",
+      "title": "[DEMO] 30 min Climb Ride",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 1800,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.1,
+      "difficultyRating": 8.3,
+      "classTypes": [
+        "Climb"
+      ],
+      "description": "Synthetic demo class. Sustained heavy-resistance climbs.",
+      "imageUrl": null,
+      "originalAirTime": "2026-05-29T00:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 112,
+      "rating": 0.92
+    },
+    {
+      "id": "demo-20ffb982cc2b313ff4403c3cc07b93fc",
+      "title": "[DEMO] 60 min Climb Ride",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 3600,
+      "discipline": "cycling",
+      "difficultyEstimate": 8.55,
+      "difficultyRating": 8.35,
+      "classTypes": [
+        "Climb"
+      ],
+      "description": "Synthetic demo class. Sustained heavy-resistance climbs.",
+      "imageUrl": null,
+      "originalAirTime": "2026-06-04T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 75,
+      "rating": 0.95
+    },
+    {
+      "id": "demo-a72958350923576103c5739bd70d7937",
+      "title": "[DEMO] 5 min Bodyweight Strength",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 300,
+      "discipline": "strength",
+      "difficultyEstimate": 5.6,
+      "difficultyRating": 5.5,
+      "classTypes": [
+        "Bodyweight",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. No equipment needed. Squats, lunges, push-up variations.",
+      "imageUrl": null,
+      "originalAirTime": "2026-06-10T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 38,
+      "rating": 0.98
+    },
+    {
+      "id": "demo-932dc0fb75eef6ba2d29edcbb0bfdbad",
+      "title": "[DEMO] 10 min Bodyweight Strength",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 600,
+      "discipline": "strength",
+      "difficultyEstimate": 5.75,
+      "difficultyRating": 5.75,
+      "classTypes": [
+        "Bodyweight",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. No equipment needed. Squats, lunges, push-up variations.",
+      "imageUrl": null,
+      "originalAirTime": "2026-06-16T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 998,
+      "rating": 0.91
+    },
+    {
+      "id": "demo-34685910be8d8a0a2d8aa982cffbaf1a",
+      "title": "[DEMO] 20 min Bodyweight Strength",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 1200,
+      "discipline": "strength",
+      "difficultyEstimate": 5.6,
+      "difficultyRating": 5.7,
+      "classTypes": [
+        "Bodyweight",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. No equipment needed. Squats, lunges, push-up variations.",
+      "imageUrl": null,
+      "originalAirTime": "2026-06-22T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 961,
+      "rating": 0.94
+    },
+    {
+      "id": "demo-b077c9c5f509de1205ecc86d35c65528",
+      "title": "[DEMO] 5 min Core Strength",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 300,
+      "discipline": "strength",
+      "difficultyEstimate": 6.1,
+      "difficultyRating": 6.3,
+      "classTypes": [
+        "Core"
+      ],
+      "description": "Synthetic demo class. Bodyweight core work: planks, dead bugs, bridges.",
+      "imageUrl": null,
+      "originalAirTime": "2026-06-28T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 924,
+      "rating": 0.97
+    },
+    {
+      "id": "demo-fb66b73a8d4355d245a70c32182b81f7",
+      "title": "[DEMO] 10 min Core Strength",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 600,
+      "discipline": "strength",
+      "difficultyEstimate": 6.25,
+      "difficultyRating": 6.05,
+      "classTypes": [
+        "Core"
+      ],
+      "description": "Synthetic demo class. Bodyweight core work: planks, dead bugs, bridges.",
+      "imageUrl": null,
+      "originalAirTime": "2026-07-04T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 887,
+      "rating": 0.9
+    },
+    {
+      "id": "demo-1aef9a5909810b17cf1d6afe5e4146b1",
+      "title": "[DEMO] 15 min Core Strength",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 900,
+      "discipline": "strength",
+      "difficultyEstimate": 6.1,
+      "difficultyRating": 6,
+      "classTypes": [
+        "Core"
+      ],
+      "description": "Synthetic demo class. Bodyweight core work: planks, dead bugs, bridges.",
+      "imageUrl": null,
+      "originalAirTime": "2026-07-10T01:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 850,
+      "rating": 0.93
+    },
+    {
+      "id": "demo-83bac9adaddbb126249df68ec2691578",
+      "title": "[DEMO] 10 min Beginner Strength",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 600,
+      "discipline": "strength",
+      "difficultyEstimate": 5.3,
+      "difficultyRating": 5.3,
+      "classTypes": [
+        "Beginner",
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Full-body basics at an easy pace. No equipment version shown.",
+      "imageUrl": null,
+      "originalAirTime": "2026-07-16T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 813,
+      "rating": 0.96
+    },
+    {
+      "id": "demo-c3ae98ed402c803d2e38bd16e8a42757",
+      "title": "[DEMO] 15 min Beginner Strength",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 900,
+      "discipline": "strength",
+      "difficultyEstimate": 5.45,
+      "difficultyRating": 5.55,
+      "classTypes": [
+        "Beginner",
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Full-body basics at an easy pace. No equipment version shown.",
+      "imageUrl": null,
+      "originalAirTime": "2026-07-22T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 776,
+      "rating": 0.99
+    },
+    {
+      "id": "demo-53eddf0105a9dc428f1b6632ee09a612",
+      "title": "[DEMO] 20 min Beginner Strength",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 1200,
+      "discipline": "strength",
+      "difficultyEstimate": 5.3,
+      "difficultyRating": 5.5,
+      "classTypes": [
+        "Beginner",
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Full-body basics at an easy pace. No equipment version shown.",
+      "imageUrl": null,
+      "originalAirTime": "2026-07-28T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 739,
+      "rating": 0.92
+    },
+    {
+      "id": "demo-84cf35a34a1dc4a54155596d56ae0c14",
+      "title": "[DEMO] 5 min Full Body Stretch",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 300,
+      "discipline": "stretching",
+      "difficultyEstimate": 2.8,
+      "difficultyRating": 2.6,
+      "classTypes": [
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Relaxed full-body mobility.",
+      "imageUrl": null,
+      "originalAirTime": "2026-08-03T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 702,
+      "rating": 0.95
+    },
+    {
+      "id": "demo-fc4eb10b1e64a949f2406a997116db15",
+      "title": "[DEMO] 10 min Full Body Stretch",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 600,
+      "discipline": "stretching",
+      "difficultyEstimate": 2.95,
+      "difficultyRating": 2.85,
+      "classTypes": [
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Relaxed full-body mobility.",
+      "imageUrl": null,
+      "originalAirTime": "2026-08-09T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 665,
+      "rating": 0.98
+    },
+    {
+      "id": "demo-efd3912cb3921405e9a92e4f14ee6193",
+      "title": "[DEMO] 15 min Full Body Stretch",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 900,
+      "discipline": "stretching",
+      "difficultyEstimate": 2.8,
+      "difficultyRating": 2.8,
+      "classTypes": [
+        "Full Body"
+      ],
+      "description": "Synthetic demo class. Relaxed full-body mobility.",
+      "imageUrl": null,
+      "originalAirTime": "2026-08-15T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 628,
+      "rating": 0.91
+    },
+    {
+      "id": "demo-ea440a529f51c99f27871a9a1a5be36a",
+      "title": "[DEMO] 5 min Post-Ride Lower Body Stretch",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 300,
+      "discipline": "stretching",
+      "difficultyEstimate": 2.5,
+      "difficultyRating": 2.6,
+      "classTypes": [
+        "Lower Body",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Hips, hamstrings and quads after a ride.",
+      "imageUrl": null,
+      "originalAirTime": "2026-08-21T02:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 591,
+      "rating": 0.94
+    },
+    {
+      "id": "demo-6a2290da43d624fd6e453f39c745a0e0",
+      "title": "[DEMO] 10 min Post-Ride Lower Body Stretch",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 600,
+      "discipline": "stretching",
+      "difficultyEstimate": 2.65,
+      "difficultyRating": 2.85,
+      "classTypes": [
+        "Lower Body",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Hips, hamstrings and quads after a ride.",
+      "imageUrl": null,
+      "originalAirTime": "2026-08-27T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 554,
+      "rating": 0.97
+    },
+    {
+      "id": "demo-72fd9d39d95f14242cbd8eea8c848f17",
+      "title": "[DEMO] 10 min Beginner Yoga Flow",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 600,
+      "discipline": "yoga",
+      "difficultyEstimate": 3.9,
+      "difficultyRating": 3.7,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Slow, gentle flow with modifications.",
+      "imageUrl": null,
+      "originalAirTime": "2026-09-02T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 517,
+      "rating": 0.9
+    },
+    {
+      "id": "demo-9ee605605f8dcc764b2ac7fcbf21702e",
+      "title": "[DEMO] 20 min Beginner Yoga Flow",
+      "instructorId": "demo-5a347819cfbd6f1a12fc58d3f330235d",
+      "instructorName": "Demo Coach Ben",
+      "durationSec": 1200,
+      "discipline": "yoga",
+      "difficultyEstimate": 4.05,
+      "difficultyRating": 3.95,
+      "classTypes": [
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Slow, gentle flow with modifications.",
+      "imageUrl": null,
+      "originalAirTime": "2026-09-08T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 480,
+      "rating": 0.93
+    },
+    {
+      "id": "demo-9fdb47c57f8d28cd62efe579ccd86ac4",
+      "title": "[DEMO] 5 min Breath Meditation",
+      "instructorId": "demo-641ab14de4742d02ef51777a48673cc0",
+      "instructorName": "Demo Coach Cleo",
+      "durationSec": 300,
+      "discipline": "meditation",
+      "difficultyEstimate": 1.5,
+      "difficultyRating": 1.5,
+      "classTypes": [
+        "Breath"
+      ],
+      "description": "Synthetic demo class. Simple guided breathing.",
+      "imageUrl": null,
+      "originalAirTime": "2026-09-14T00:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 443,
+      "rating": 0.96
+    },
+    {
+      "id": "demo-ee0ff14ab523fa9ecd7439c05e2a63fa",
+      "title": "[DEMO] 10 min Breath Meditation",
+      "instructorId": "demo-e64f98dcc94989aab134f423272f0227",
+      "instructorName": "Demo Coach Dev",
+      "durationSec": 600,
+      "discipline": "meditation",
+      "difficultyEstimate": 1.65,
+      "difficultyRating": 1.75,
+      "classTypes": [
+        "Breath"
+      ],
+      "description": "Synthetic demo class. Simple guided breathing.",
+      "imageUrl": null,
+      "originalAirTime": "2026-09-20T01:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 406,
+      "rating": 0.99
+    },
+    {
+      "id": "demo-41071e522c460fa2b67d53728996d254",
+      "title": "[DEMO] 20 min Power Walk",
+      "instructorId": "demo-4d6dd68a538e633a5afe680438707d35",
+      "instructorName": "Demo Coach Eli",
+      "durationSec": 1200,
+      "discipline": "walking",
+      "difficultyEstimate": 4.8,
+      "difficultyRating": 5,
+      "classTypes": [
+        "Power Walk",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Brisk walk with a few incline changes.",
+      "imageUrl": null,
+      "originalAirTime": "2026-09-26T02:00:00.000Z",
+      "isExplicit": false,
+      "popularity": 369,
+      "rating": 0.92
+    },
+    {
+      "id": "demo-40959ea429b88677f275c9ff68d760c6",
+      "title": "[DEMO] 30 min Power Walk",
+      "instructorId": "demo-9f18524a38cfd900e44077a6bfedbe13",
+      "instructorName": "Demo Coach Ava",
+      "durationSec": 1800,
+      "discipline": "walking",
+      "difficultyEstimate": 4.95,
+      "difficultyRating": 4.75,
+      "classTypes": [
+        "Power Walk",
+        "Beginner"
+      ],
+      "description": "Synthetic demo class. Brisk walk with a few incline changes.",
+      "imageUrl": null,
+      "originalAirTime": "2026-10-02T00:00:00.000Z",
+      "isExplicit": true,
+      "popularity": 332,
+      "rating": 0.95
+    }
+  ]
+}
