@@ -1,0 +1,26 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { verifyPassphrase } from "@/server/crypto";
+import { createSessionToken, sessionCookieOptions, SESSION_COOKIE } from "@/server/session";
+import { rateLimit } from "@/server/rate-limit";
+import { audit } from "@/server/services/audit";
+
+export async function POST(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const rl = rateLimit(`login:${ip}`, 8, 15 * 60 * 1000);
+  const global = rateLimit("login:all", 30, 15 * 60 * 1000);
+  if (!global.ok) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+  if (!rl.ok) return NextResponse.json({ error: `Too many attempts. Try again in ${Math.ceil(rl.retryAfterSec / 60)} min.` }, { status: 429 });
+  const parsed = z.object({ passphrase: z.string().min(1).max(500) }).safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Enter your passphrase." }, { status: 400 });
+  const hash = process.env.APP_PASSPHRASE_HASH;
+  if (!hash) return NextResponse.json({ error: "The server has no passphrase configured. Run `pnpm hash-passphrase` and set APP_PASSPHRASE_HASH." }, { status: 500 });
+  if (!verifyPassphrase(parsed.data.passphrase, hash)) {
+    await audit("auth.failed", {}).catch(() => undefined);
+    return NextResponse.json({ error: "That passphrase didn't match." }, { status: 401 });
+  }
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(SESSION_COOKIE, await createSessionToken(), sessionCookieOptions);
+  await audit("auth.login", {}).catch(() => undefined);
+  return res;
+}

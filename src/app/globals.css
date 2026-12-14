@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+/*
+ * Design tokens. Color carries meaning: the four effort zones are the only saturated
+ * hues in the app, so a color always tells you how hard something is.
+ */
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-cond: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-chalk: #f2f5f3;
+  --color-paper: #ffffff;
+  --color-ink: #18303a;
+  --color-slate: #5a6b72;
+  --color-mist: #9aa8ad;
+  --color-line: #d6dfdc;
+  --color-wash: #e6ecea;
+  --color-spruce: #1d6b58;
+  --color-spruce-deep: #14503f;
+  --color-alert: #b3261e;
+
+  --color-zone-recovery: #86bfaa;
+  --color-zone-easy: #5f9fd6;
+  --color-zone-moderate: #e3a33a;
+  --color-zone-hard: #d2553f;
+  --color-zone-rest: #c5cfcc;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--color-chalk);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.45;
+    font-feature-settings: "tnum" 0;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-cond);
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    line-height: 1.1;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-zone-easy);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  input, select, textarea, button {
+    font: inherit;
+    color: inherit;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  .num {
+    font-family: var(--font-cond);
+    font-variant-numeric: tabular-nums;
+  }
+  .field {
+    width: 100%;
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.75rem;
+    min-height: 44px;
+  }
+  .field:focus {
+    border-color: var(--color-zone-easy);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-zone-easy) 25%, transparent);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0.55rem 1.1rem;
+    border-radius: 999px;
+    font-weight: 600;
+    background: var(--color-spruce);
+    color: white;
+    transition: background 120ms;
+  }
+  .btn:hover { background: var(--color-spruce-deep); }
+  .btn:disabled { opacity: 0.5; }
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    font-weight: 500;
+    background: var(--color-wash);
+    color: var(--color-ink);
+  }
+  .btn-quiet:hover { background: var(--color-line); }
+  .group-list {
+    background: var(--color-paper);
+    border-radius: var(--radius-md);
+  }
+  .group-list > * + * {
+    border-top: 1px solid var(--color-wash);
+  }
+  .section-title {
+    font-family: var(--font-cond);
+    font-weight: 600;
+    font-size: 1.3rem;
+    margin: 1.75rem 0 0.6rem;
+  }
+  .hint {
+    color: var(--color-slate);
+    font-size: 0.92rem;
+  }
+  .tag-estimate {
+    display: inline-block;
+    font-size: 0.75rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    border: 1px dashed var(--color-mist);
+    color: var(--color-slate);
+  }
+}

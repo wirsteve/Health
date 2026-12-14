@@ -11,6 +11,12 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.20.0
         version: 1.20.0(zod@4.6.7)
+      '@fontsource/barlow':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/barlow-condensed':
+        specifier: 5.3.1
+        version: 5.3.1
       barcode-detector:
         specifier: 3.2.6
         version: 3.2.6(@types/emscripten@1.41.6)
@@ -690,6 +696,12 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource/barlow-condensed@5.3.1':
+    resolution: {integrity: sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg==}
+
+  '@fontsource/barlow@5.3.1':
+    resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3593,6 +3605,10 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource/barlow-condensed@5.3.1': {}
+
+  '@fontsource/barlow@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

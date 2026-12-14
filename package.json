@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
     "barcode-detector": "3.2.6",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.4",

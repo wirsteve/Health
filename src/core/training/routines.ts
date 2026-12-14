@@ -482,3 +482,29 @@ export function routinesFor(kind: RoutineDef["kind"], level: number): RoutineDef
     .sort((x, y) => y.r.level - x.r.level || x.i - y.i)
     .map(({ r }) => r);
 }
+
+/**
+ * Resolve the bodyweight routine that backs a planned session, so the app can
+ * show a step-by-step guide. Rides get the post-ride cool-down; strength gets
+ * the A/B routine for its level; mobility gets the closest-length routine.
+ */
+export function routineForSession(s: { kind: string; minutes: number; routineKey?: string; routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" }): { warmup?: RoutineDef; main?: RoutineDef; cooldown?: RoutineDef } {
+  if (s.routineKey && BY_KEY[s.routineKey]) {
+    const main = BY_KEY[s.routineKey]!;
+    return main.kind === "strength" ? { warmup: BY_KEY["warmup_general_5"], main, cooldown: BY_KEY["cooldown_general"] } : { main };
+  }
+  const level = Math.min(Math.max(s.routineLevel ?? 1, 1), 6);
+  if (s.kind === "strength" || s.routineKind === "strength") {
+    if (s.minutes <= 8) return { main: BY_KEY["strength_busy_7"] };
+    if (s.minutes <= 12) return { main: BY_KEY["strength_busy_10"] };
+    const main = BY_KEY[`strength_l${level}_${(s.routineVariant ?? "A").toLowerCase()}`] ?? routinesFor("strength", level)[0];
+    return { warmup: BY_KEY["warmup_general_5"], main, cooldown: BY_KEY["cooldown_general"] };
+  }
+  if (s.kind === "mobility" || s.kind === "yoga" || s.routineKind === "mobility") {
+    const opts = routinesFor("mobility", 6);
+    const main = [...opts].sort((a, b) => Math.abs(a.minutes - s.minutes) - Math.abs(b.minutes - s.minutes))[0];
+    return { main };
+  }
+  if (s.kind === "ride") return { warmup: BY_KEY["warmup_pre_ride_3"], cooldown: BY_KEY["cooldown_post_ride_5"] };
+  return {};
+}

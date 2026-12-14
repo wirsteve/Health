@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db/client";
+import { sessionView } from "@/server/services/briefings";
+import { WorkoutHero, type SessionVM } from "@/components/workout-hero";
+import { RestTimer } from "@/components/rest-timer";
+import { routineForSession } from "@/core/training/routines";
+import { getExercise } from "@/core/training/exercises";
+import type { RoutineDef, RoutineBlock } from "@/core/types";
+import { getSafetyStatus } from "@/server/services/profile";
+
+export const dynamic = "force-dynamic";
+
+function dose(b: RoutineBlock) {
+  const per = b.perSide ? " each side" : "";
+  const work = b.reps ? `${b.reps} reps${per}` : b.seconds ? `${b.seconds} s${per}` : "";
+  return b.sets > 1 ? `${b.sets} sets × ${work}` : work;
+}
+
+function Routine({ r, label }: { r: RoutineDef; label: string }) {
+  return (
+    <section aria-label={label}>
+      <h2 className="section-title">
+        {label}: {r.title} <span className="num font-normal text-slate">({r.minutes} min)</span>
+      </h2>
+      <ol className="group-list">
+        {r.blocks.map((b, i) => {
+          const e = getExercise(b.exerciseKey);
+          if (!e) return null;
+          const easier = e.easier ? getExercise(e.easier) : undefined;
+          return (
+            <li key={`${b.exerciseKey}-${i}`} className="px-4 py-3">
+              <details>
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+                  <span>
+                    <span className="block font-semibold">{e.name}</span>
+                    <span className="num text-[15px] text-slate">{dose(b)}</span>
+                  </span>
+                  <span className="text-[13px] text-spruce">How</span>
+                </summary>
+                <div className="mt-2 space-y-2 text-[15px]">
+                  <p>{e.whatItIs}</p>
+                  <ol className="list-decimal space-y-1 pl-5">
+                    {e.howTo.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ol>
+                  {e.cues.length > 0 && <p className="text-slate">Think: {e.cues.join("; ")}.</p>}
+                  {e.commonMistakes.length > 0 && <p className="text-slate">Avoid: {e.commonMistakes.join("; ")}.</p>}
+                  {easier && <p>Too hard or uncomfortable? Do {easier.name.toLowerCase()} instead.</p>}
+                  {e.safetyNotes?.map((n) => (
+                    <p key={n} className="text-alert">
+                      {n}
+                    </p>
+                  ))}
+                </div>
+              </details>
+              {b.sets > 1 && b.restSec > 0 && (
+                <div className="mt-2">
+                  <RestTimer seconds={b.restSec} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {r.notes.length > 0 && (
+        <ul className="hint mt-2 space-y-1 text-[14px]">
+          {r.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [row] = await getDb().select().from(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.id, Number(id)));
+  if (!row) notFound();
+  const s = (await sessionView(row)) as unknown as SessionVM;
+  const safety = await getSafetyStatus();
+  const d = s.detail as SessionVM["detail"] & { routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" };
+  const r = routineForSession({ kind: s.kind, minutes: s.minutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant });
+
+  return (
+    <div className="space-y-5 pt-4">
+      <Link href="/training" className="text-[15px] text-spruce">
+        Back to Training
+      </Link>
+      {safety.hold ? (
+        <p role="alert" className="rounded-lg border-2 border-alert bg-paper p-4 font-semibold text-alert">
+          Workouts are paused for safety. See the Today tab for details.
+        </p>
+      ) : (
+        <WorkoutHero s={s} primary />
+      )}
+      {r.warmup && <Routine r={r.warmup} label="Warm-up" />}
+      {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} />}
+      {r.cooldown && <Routine r={r.cooldown} label="Cool-down" />}
+    </div>
+  );
+}

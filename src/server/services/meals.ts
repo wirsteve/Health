@@ -172,7 +172,7 @@ function pantryKeys(items: Array<{ name: string }>) {
 }
 
 /** "Use what I have": recipes ranked by pantry coverage, expiring items first. */
-export async function useWhatIHave(limit = 8) {
+export async function suggestFromPantry(limit = 8) {
   const pantry = await listPantry();
   const recipes = (await listRecipes()).filter((r) => r.allowed);
   const keys = pantryKeys(pantry);

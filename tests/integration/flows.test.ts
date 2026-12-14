@@ -48,7 +48,7 @@ describe("onboarding → plan → nutrition", () => {
     await profile.savePrivateHealth({ ...ph, screening: { ...ph.screening, chestPainWithExertion: true } });
     expect((await profile.getSafetyStatus()).hold).toBe(true);
     const t = await profile.today();
-    const week = await training.regenerateWeek(training.rowToSession ? (await import("@/core/dates")).weekStart(t) : t, "test");
+    const week = await training.regenerateWeek((await import("@/core/dates")).weekStart(t), "test");
     expect(week.filter((w) => w.date >= t).every((w) => w.kind === "rest" || w.status !== "planned")).toBe(true);
     await profile.setClearanceObtained(true);
     expect((await profile.getSafetyStatus()).hold).toBe(false);
@@ -152,7 +152,7 @@ describe("meals", () => {
     const { meals } = await svc();
     await meals.addPantryItem({ name: "eggs" });
     await meals.addPantryItem({ name: "spinach" });
-    const r = await meals.useWhatIHave(5);
+    const r = await meals.suggestFromPantry(5);
     expect(r.length).toBeGreaterThan(0);
   });
 });

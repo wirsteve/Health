@@ -29,6 +29,12 @@ export async function getBriefing(date: string, kind: BriefingKind) {
   return rows[0]?.content ?? null;
 }
 
+/** Most recent stored briefing of a kind (any date). */
+export async function latestBriefing(kind: BriefingKind) {
+  const rows = await getDb().select().from(schema.briefings).where(eq(schema.briefings.kind, kind)).orderBy(desc(schema.briefings.date)).limit(1);
+  return rows[0] ? { date: rows[0].date, content: rows[0].content as Record<string, unknown> } : null;
+}
+
 export async function sessionView(p: PlannedRow) {
   const detail = p.detail as unknown as SessionDetail & { adjustmentNote?: string; swapNote?: string };
   const cls = p.recommendedClassId ? await getClassById(p.recommendedClassId) : null;
