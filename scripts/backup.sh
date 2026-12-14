@@ -13,6 +13,9 @@
 #   BACKUP_KEEP_DAYS      default 30; older backups in BACKUP_DIR are deleted
 #   BACKUP_SOURCE         compose (default when the Compose db is running) or url
 #   DATABASE_URL          used when BACKUP_SOURCE=url
+#   PG_DUMP               pg_dump command for BACKUP_SOURCE=url (default pg_dump). Use the
+#                         server's major version: a newer pg_dump writes settings an older
+#                         server rejects on restore. Example: "docker exec -i <container> pg_dump"
 #
 # The backup does not include .env. You need the same APP_ENCRYPTION_KEY to read
 # encrypted fields after a restore, so keep that key in your password manager.
@@ -39,7 +42,10 @@ if [ -z "$source_mode" ]; then
 fi
 case "$source_mode" in
   compose) dump=(docker compose exec -T db pg_dump -U coach -d coach --format=custom --no-owner) ;;
-  url) [ -n "${DATABASE_URL:-}" ] || die "set DATABASE_URL, or start the Compose stack"; dump=(pg_dump --dbname="$DATABASE_URL" --format=custom --no-owner) ;;
+  url)
+    [ -n "${DATABASE_URL:-}" ] || die "set DATABASE_URL, or start the Compose stack"
+    read -r -a pg_dump_cmd <<<"${PG_DUMP:-pg_dump}"
+    dump=("${pg_dump_cmd[@]}" --dbname="$DATABASE_URL" --format=custom --no-owner) ;;
   *) die "BACKUP_SOURCE must be compose or url" ;;
 esac
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # CI check: back up a database, restore it into a fresh one, and compare row counts.
+# Set PG_DUMP and PG_RESTORE to the server's own tools when the local client is a different major version.
 #   SOURCE_URL=postgres://.../coach_test ADMIN_URL=postgres://.../postgres scripts/backup-roundtrip.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

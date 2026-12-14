@@ -154,6 +154,8 @@ age-keygen -y backup-key.txt          # prints the public key, age1...
 BACKUP_AGE_RECIPIENT=age1... scripts/backup.sh
 ```
 
+Inside Compose the dump runs in the database container, so versions always match. Outside Compose (`BACKUP_SOURCE=url`), use a `pg_dump` of the server's major version, or set `PG_DUMP`/`PG_RESTORE` to the server's own tools (for example `docker exec -i <container> pg_dump`); a newer client writes settings an older server rejects on restore.
+
 Backups go to `./backups` (ignored by Git; set `BACKUP_DIR` to change it), and ones older than 30 days are deleted (`BACKUP_KEEP_DAYS`). To run it nightly, add a crontab line such as `15 3 * * * cd /path/to/app && BACKUP_AGE_RECIPIENT=age1... scripts/backup.sh`, and copy `./backups` somewhere off the server.
 
 Check or restore a backup on a machine that has `backup-key.txt`:

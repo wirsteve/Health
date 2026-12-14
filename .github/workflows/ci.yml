@@ -52,6 +52,9 @@ jobs:
       - name: Encrypted backup restores with identical row counts
         run: |
           sudo apt-get install -y --no-install-recommends age
+          # Use the service container's own pg_dump/pg_restore so client and server versions match.
+          export PG_DUMP="docker exec -i ${{ job.services.postgres.id }} pg_dump"
+          export PG_RESTORE="docker exec -i ${{ job.services.postgres.id }} pg_restore"
           SOURCE_URL=$TEST_DATABASE_URL ADMIN_URL=$TEST_DATABASE_URL scripts/backup-roundtrip.sh
 
       - run: pnpm build
