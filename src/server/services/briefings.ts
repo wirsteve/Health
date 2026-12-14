@@ -141,7 +141,7 @@ export async function morningBriefing(date?: string) {
   const content: Record<string, unknown> = {
     date: d,
     weekday: weekdayName(d),
-    greeting: `Good morning, ${profile.name}.`,
+    greeting: profile.name ? `Good morning, ${profile.name}.` : "Good morning.",
     safety: { hold: safety.hold, reason: safety.holdReason },
     workouts: sessions,
     meals: meals ? meals.meals.filter((m) => m.meal !== "snack").map((m) => ({ meal: m.meal, title: m.title, slug: m.slug, kind: m.kind, note: m.note, adultPortion: m.adultPortion })) : [],

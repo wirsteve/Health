@@ -363,7 +363,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: "Max heart rate estimate",
     short: "A rough guess of the highest your heart rate can go, usually 220 minus your age.",
     explanation:
-      "The common formula (220 minus age) gives about 182 for a 38-year-old, but real people can be 10-20 beats higher or lower than this guess. Beta-blockers and some other medications lower heart rate and make the formula unreliable. We never test your true maximum; that would require an all-out effort.",
+      "The common formula (220 minus age) gives about 180 for a 40-year-old, but real people can be 10-20 beats higher or lower than this guess. Beta-blockers and some other medications lower heart rate and make the formula unreliable. We never test your true maximum; that would require an all-out effort.",
     whyItMatters:
       "Heart rate zones are built from this estimate, so treat zone numbers as approximate. If your zones don't match how hard things feel, trust how you feel and the talk test.",
     introducePhase: 3,

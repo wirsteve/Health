@@ -8,10 +8,10 @@ import { addDays } from "@/core/dates";
 
 const beginner = {
   sex: "male" as const,
-  ageYears: 38,
-  heightCm: feetInchesToCm(5, 11),
-  weightKg: lbToKg(220),
-  goalWeightKg: lbToKg(170),
+  ageYears: 41,
+  heightCm: feetInchesToCm(5, 10),
+  weightKg: lbToKg(225),
+  goalWeightKg: lbToKg(175),
   occupationActivity: "sedentary" as const,
   plannedExerciseMinPerWeek: 75,
 };
@@ -44,7 +44,7 @@ describe("nutrition targets", () => {
   });
 
   it("switches to maintenance at goal", () => {
-    const t = computeTargets({ ...beginner, weightKg: lbToKg(170) });
+    const t = computeTargets({ ...beginner, weightKg: lbToKg(175) });
     expect(t.goal).toBe("maintain");
     expect(t.deficit).toBeLessThan(25);
   });

@@ -20,7 +20,7 @@ export async function completeOnboarding() {
   await seedRecipes();
   await generateWeekMealPlan(weekStart(t), { force: true });
   await updateProfile({ onboardingCompletedAt: new Date(), onboardingStep: 99 });
-  await logDecision({ date: t, domain: "program", title: "Program started", rationale: [`Welcome, ${p.name}. You're starting at level 1: building the habit with short, easy sessions.`, "Progress to the next level happens when you're ready — based on how consistently you train and how the workouts feel, not on the calendar."] });
+  await logDecision({ date: t, domain: "program", title: "Program started", rationale: [`Welcome${p.name ? `, ${p.name}` : ""}. You're starting at level 1: building the habit with short, easy sessions.`, "Progress to the next level happens when you're ready — based on how consistently you train and how the workouts feel, not on the calendar."] });
   await morningBriefing(t);
   return { ok: true };
 }

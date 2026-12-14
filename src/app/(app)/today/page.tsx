@@ -39,7 +39,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title={dayLabel(date)} sub={morning.greeting ?? `Hi, ${profile.name}.`} />
+      <PageHeader title={dayLabel(date)} sub={morning.greeting ?? (profile.name ? `Hi, ${profile.name}.` : "Hi.")} />
       <div className="space-y-5">
         {extra && <BriefingPanel kind={which as "weekly" | "evening"} date={extra.date} content={extra.content} />}
         {(which === "weekly" || which === "evening") && !extra && (

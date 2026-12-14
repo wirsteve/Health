@@ -52,6 +52,10 @@ test("onboarding wizard builds the first week", async () => {
   const next = () => page.getByRole("button", { name: /^(continue|skip for now)$/i }).click();
   await next(); // Welcome
   await page.getByLabel("Current weight (lb)").fill("205");
+  await next(); // name and goal are required
+  await expect(page.getByText("Enter your first name.")).toBeVisible();
+  await page.getByLabel("First name").fill("Sam");
+  await page.getByLabel("Goal weight (lb)").fill("180");
   await next(); // About you
   await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
   await next();

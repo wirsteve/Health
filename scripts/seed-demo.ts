@@ -35,7 +35,7 @@ async function main() {
   }
 
   const t = await today();
-  await updateProfile({ name: "Demo", ageYears: 38, sex: "male", heightCm: 180.3, goalWeightKg: 170 * LB, goalWeightConfirmed: true, occupationActivity: "sedentary", units: "imperial", onboardingStep: 8 });
+  await updateProfile({ name: "Demo", ageYears: 41, sex: "male", heightCm: 177.8, goalWeightKg: 175 * LB, goalWeightConfirmed: true, occupationActivity: "sedentary", units: "imperial", onboardingStep: 8 });
   await savePrivateHealth({ ...EMPTY_PRIVATE_HEALTH, screening: { ...EMPTY_SCREENING }, sleep: { typicalHours: 6.5, quality: 3, notes: "" } });
 
   // 6 weeks of invented weigh-ins drifting slowly down with realistic day-to-day noise.

@@ -28,11 +28,11 @@ const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull(
 // ---------------------------------------------------------------------------
 export const profile = pgTable("profile", {
   id: integer("id").primaryKey().default(1),
-  name: text("name").notNull().default("Steve"),
+  name: text("name").notNull().default(""),
   birthYear: integer("birth_year"),
-  ageYears: integer("age_years").notNull().default(38),
+  ageYears: integer("age_years").notNull().default(40),
   sex: text("sex").$type<"male" | "female">().notNull().default("male"),
-  heightCm: real("height_cm").notNull().default(180.3),
+  heightCm: real("height_cm").notNull().default(175),
   startWeightKg: real("start_weight_kg"),
   goalWeightKg: real("goal_weight_kg"),
   goalWeightConfirmed: boolean("goal_weight_confirmed").notNull().default(false),

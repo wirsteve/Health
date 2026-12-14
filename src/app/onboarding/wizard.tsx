@@ -17,7 +17,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
   const [p, setP] = useState(profile);
   const [h, setH] = useState(health);
   const [weightLb, setWeightLb] = useState(latestWeightKg ? (latestWeightKg * LB_PER_KG).toFixed(1) : "");
-  const [goalLb, setGoalLb] = useState(p.goalWeightKg ? (p.goalWeightKg * LB_PER_KG).toFixed(0) : "170");
+  const [goalLb, setGoalLb] = useState(p.goalWeightKg ? (p.goalWeightKg * LB_PER_KG).toFixed(0) : "");
   const totalIn = Math.round(p.heightCm / CM_PER_IN);
   const [ft, setFt] = useState(String(Math.floor(totalIn / 12)));
   const [inch, setInch] = useState(String(totalIn % 12));
@@ -36,6 +36,8 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
       if (step === 1) {
         const w = Number(weightLb);
         const g = Number(goalLb);
+        if (!p.name.trim()) throw new Error("Enter your first name.");
+        if (!(p.ageYears >= 18 && p.ageYears <= 100)) throw new Error("Enter your age (18 or older).");
         if (!(w > 80 && w < 700)) throw new Error("Enter your current weight in pounds.");
         if (!(g > 80 && g < 700)) throw new Error("Enter a goal weight in pounds.");
         const heightCm = (Number(ft) * 12 + Number(inch)) * CM_PER_IN;
@@ -111,7 +113,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
 
       {step === 0 && (
         <div className="space-y-4 text-[17px]">
-          <p>Hi {p.name}. This app plans your workouts on the Peloton, sets realistic food targets, plans family dinners, and adjusts every week based on how things are actually going.</p>
+          <p>{p.name ? `Hi ${p.name}. ` : ""}This app plans your workouts on the Peloton, sets realistic food targets, plans family dinners, and adjusts every week based on how things are actually going.</p>
           <p>It starts gently. The first month is about building the habit with short, easy sessions — nothing that leaves you wrecked.</p>
           <div className="group-list p-4 text-[15px]">
             <p className="font-semibold">Your information stays private</p>
@@ -154,7 +156,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
             <Field label="Current weight (lb)" hint="Weigh in the morning, before eating.">
               <input className="field num text-xl" inputMode="decimal" value={weightLb} onChange={(e) => setWeightLb(e.target.value)} placeholder="e.g. 205" />
             </Field>
-            <Field label="Goal weight (lb)" hint="About 170 lb was mentioned — change it if you like.">
+            <Field label="Goal weight (lb)" hint="Pick a realistic first goal. You can change it any time in Settings.">
               <input className="field num text-xl" inputMode="decimal" value={goalLb} onChange={(e) => setGoalLb(e.target.value)} />
             </Field>
           </div>

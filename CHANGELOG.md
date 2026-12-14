@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- **Profile defaults are generic.** The code no longer ships a name, age, height or goal for a specific person. Onboarding now asks for your first name and goal weight and checks your age (18 or older). Greetings drop the name when none is set. Migration `0002` changes the column defaults only; existing profiles keep their values.
+- The package is named `coach`.
+
 ## [0.1.0] - 2026-12-14
 
 First complete version. Everything is implemented and tested against fixtures. Live Peloton, food-database, AI-provider and on-device (iPhone) behaviour still needs to be verified with real accounts; see [ROADMAP.md](ROADMAP.md#next-verify-with-real-services).

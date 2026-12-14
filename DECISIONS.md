@@ -201,3 +201,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 - With `LLM_PROVIDER=anthropic`, the default model is `claude-opus-5-5`; `LLM_MODEL` can select a cheaper one.
 - Server-side refusal fallback is on unless `LLM_DISABLE_FALLBACKS=true`.
 - Chat is limited to 60 messages per hour and photo analysis to 30 per hour.
+
+### D-024: No personal details in the code
+
+**Decision.** The repository holds no name, age, height, weight or goal for any real person. Profile defaults are neutral (an empty name, age 40, 175 cm), and onboarding requires a name and a goal weight before it continues. Examples in tests, the demo seed and the glossary use made-up values.
+
+**Why.** The repository may be public, and anyone can read a public repository and its history. Personal values belong in the database, entered through onboarding, never in source. Applied migrations (`0000`) keep their old default because an applied migration must not be edited; anyone who wants that removed from history should make the repository private or rewrite its history deliberately.
