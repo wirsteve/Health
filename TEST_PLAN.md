@@ -54,6 +54,10 @@ Each test runs on a freshly migrated database.
   - Progress summaries.
   - Export excludes credentials.
   - Scoped deletion removes exactly the requested data.
+- **Encryption key rotation (`key-rotation.test.ts`).**
+  - Health details and credentials are readable only with the new key afterwards; a dry run changes nothing; a second run skips fields already rotated.
+  - A field that matches neither key aborts the whole rotation with nothing changed.
+  - Missing, malformed or identical keys are refused.
 - **Sign-in sessions (`sessions.test.ts`).**
   - A token works only while its session is active; ending it refuses the same token.
   - Tampered tokens, unknown ids, tokens without an id and expired sessions are refused.

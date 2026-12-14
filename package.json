@@ -26,7 +26,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
     "hash-passphrase": "tsx scripts/hash-passphrase.ts",
-    "gen-keys": "tsx scripts/gen-keys.ts"
+    "gen-keys": "tsx scripts/gen-keys.ts",
+    "rotate-key": "tsx scripts/rotate-key.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

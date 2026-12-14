@@ -148,6 +148,22 @@ docker compose exec db pg_dump -U coach coach | gzip > coach-$(date +%F).sql.gz
 
 A dump contains personal health information. Store it encrypted and never in this repository. The `.gitignore` blocks common names such as `backups/` and `*.sql.gz`, and CI rejects them as well. To restore, pipe it into `psql` against an empty database. You need the same `APP_ENCRYPTION_KEY` to read encrypted fields.
 
+## Rotating the encryption key
+
+Use this if `APP_ENCRYPTION_KEY` may have leaked, or on a schedule you choose. It re-encrypts health details and connection credentials in one transaction; if anything can't be decrypted, nothing changes. Keys are passed through the environment so they don't show up in the process list, and they are never printed.
+
+```bash
+docker compose stop app worker
+export OLD_APP_ENCRYPTION_KEY='<current key>' NEW_APP_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+echo "$NEW_APP_ENCRYPTION_KEY"   # save it in your password manager first
+docker compose run --rm -e OLD_APP_ENCRYPTION_KEY -e NEW_APP_ENCRYPTION_KEY migrate \
+  node_modules/.bin/tsx scripts/rotate-key.ts --dry-run   # then again without --dry-run
+# set APP_ENCRYPTION_KEY in .env to the new key, then:
+docker compose up -d
+```
+
+Outside Docker, run `pnpm rotate-key` with the same two variables. Running it twice is safe. Old backups still need the old key, so keep it until they expire.
+
 ## What is and isn't verified
 
 | Area | Status |

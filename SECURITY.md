@@ -29,7 +29,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 |---|---|---|
 | `APP_PASSPHRASE_HASH` | `.env` | Offline guessing becomes possible. Change the passphrase (`pnpm hash-passphrase`) |
 | `SESSION_SECRET` | `.env` | Signatures can be forged, but a forged token still needs a live session id from the database. Rotate it, which signs everyone out |
-| `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. There is no automatic re-encryption tool yet: export, reset and re-enter. |
+| `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. Rotate it with `pnpm rotate-key` (see README, "Rotating the encryption key"). Keep the old key while old backups exist. |
 | `POSTGRES_PASSWORD` | `.env` | Only reachable from the Compose network |
 | `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
 | `HEALTH_INGEST_TOKEN` | `.env`, and the iOS Shortcut | Someone could post fake weight or steps. Rotate it and update the Shortcut |
