@@ -21,6 +21,11 @@ interface Morning {
   coachNote?: string | null;
 }
 
+/** True when `at` is no more than `hours` in the past (server-side, per request). */
+function isWithinHours(at: Date, hours: number) {
+  return Date.now() - at.getTime() < hours * 3600 * 1000;
+}
+
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ briefing?: string }> }) {
   const { briefing: which } = await searchParams;
   const date = await today();
@@ -28,7 +33,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const morning = ((await getBriefing(date, "morning")) ?? (await morningBriefing(date))) as Morning;
   const [planned, safety, checkin, day, recent] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3)]);
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
-  const unrated = recent.find((w) => w.rpe == null);
+  const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
   const t = day.targets;
 

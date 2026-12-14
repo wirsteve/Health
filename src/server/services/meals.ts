@@ -222,7 +222,7 @@ export async function generateWeekMealPlan(weekStartDate?: string, opts: { force
   });
   await db.insert(schema.mealPlans).values({ weekStart: ws, plan: plan as unknown as Record<string, unknown> }).onConflictDoUpdate({ target: schema.mealPlans.weekStart, set: { plan: plan as unknown as Record<string, unknown>, createdAt: new Date() } });
   await buildAndSaveGroceryList(ws, plan);
-  await logDecision({ date: await todayDate(), domain: "meals", title: `Meal plan for week of ${ws}`, rationale: plan.notes });
+  await logDecision({ date: await todayDate(), domain: "meals", title: `Meal plan for the week of ${new Date(`${ws}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`, rationale: plan.notes });
   return plan;
 }
 

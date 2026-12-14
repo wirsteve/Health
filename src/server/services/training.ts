@@ -110,7 +110,7 @@ export async function regenerateWeek(ws: string, reason: string): Promise<Planne
   await logDecision({
     date: t,
     domain: "training",
-    title: `${reason}: week of ${ws}`,
+    title: `${reason}: week of ${new Date(`${ws}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`,
     rationale: [`Level ${levelDef.level} (${levelDef.phaseName}): ${levelDef.focus}`, `About ${plan.plannedMinutes} planned minutes.`, ...plan.notes],
     change: { weekStart: ws, level: st.level, plannedMinutes: plan.plannedMinutes },
   });

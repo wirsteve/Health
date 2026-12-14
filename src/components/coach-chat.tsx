@@ -53,7 +53,9 @@ export function CoachChat({ initial, llm }: { initial: Msg[]; llm: boolean }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs.length]);
 
   async function send(message: string) {
     if (!message.trim() || busy) return;

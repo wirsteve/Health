@@ -8,7 +8,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export const SERIES = ["#257de0", "#f47230"] as const;
+import { SERIES } from "@/lib/chart-colors";
+export { SERIES };
 const GRID = "#e6ecea";
 const AXIS_TEXT = "#5a6b72";
 const REF = "#5a6b72";
@@ -109,7 +110,10 @@ export interface LineSeries {
 }
 
 /** Time series with a shared x (ISO dates). Crosshair snaps to the nearest date and lists every series. */
-export function LineChart({ series, height = 180, unit, reference, label, xLabel }: { series: LineSeries[]; height?: number; unit: string; reference?: { value: number; name: string }; label: string; xLabel: (x: string) => string }) {
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+export function LineChart({ series, height = 180, unit, reference, label }: { series: LineSeries[]; height?: number; unit: string; reference?: { value: number; name: string }; label: string }) {
+  const xLabel = shortDate;
   const { ref, w } = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const xs = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort(), [series]);

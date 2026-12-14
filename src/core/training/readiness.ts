@@ -131,7 +131,7 @@ export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSe
     return {
       ...session,
       kind: "mobility",
-      title: `Recovery mobility · ${minutes} min`,
+      title: "Recovery mobility",
       targetMinutes: minutes,
       intensity: "recovery",
       rpeTarget: "1–2 out of 10",
@@ -149,7 +149,7 @@ export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSe
     ...session,
     intensity,
     targetMinutes: minutes,
-    title: session.title.replace(/· \d+ min/, `· ${minutes} min`),
+    title: session.title,
     rpeTarget: session.kind === "ride" ? guide.rpe : session.rpeTarget,
     classSearch: session.classSearch
       ? { ...session.classSearch, durationMin: minutes, classTypes: session.kind === "ride" ? ["Low Impact", "Recovery"] : session.classSearch.classTypes, maxDifficulty: Math.min(session.classSearch.maxDifficulty, 6.5) }

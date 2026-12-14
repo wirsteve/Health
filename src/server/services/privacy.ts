@@ -33,7 +33,7 @@ export async function exportAll() {
   await audit("privacy.export", {});
   return {
     exportedAt: new Date().toISOString(),
-    format: "steve-coach-export-v1",
+    format: "coach-export-v1",
     note: "Contains personal health information. Store it somewhere private. Integration credentials are never exported.",
     profile: profile[0] ?? null,
     privateHealth,

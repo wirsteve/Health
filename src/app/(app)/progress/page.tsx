@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/page-header";
-import { LineChart, ColumnChart, TableView, SERIES } from "@/components/charts";
+import { LineChart, ColumnChart, TableView } from "@/components/charts";
+import { SERIES } from "@/lib/chart-colors";
 import { progressOverview } from "@/server/services/analytics";
 import { getProfile } from "@/server/services/profile";
 import { fromKg, fmtWeight } from "@/lib/format";
@@ -80,7 +81,6 @@ export default async function ProgressPage() {
               <LineChart
                 label={`Weight trend over the last ${wSeries.length} days`}
                 unit={unit}
-                xLabel={shortDate}
                 reference={goal ? { value: Math.round(goal * 10) / 10, name: "Goal" } : undefined}
                 series={[
                   { name: "Weigh-in", color: SERIES[1], mode: "dots", points: wSeries.map((s) => ({ x: s.date, y: s.scaleKg == null ? null : Math.round(fromKg(s.scaleKg, u) * 10) / 10 })) },
@@ -173,7 +173,7 @@ export default async function ProgressPage() {
               Resting heart rate
             </h2>
             <div className="rounded-lg bg-paper p-4">
-              <LineChart label="Resting heart rate from Apple Health" unit="bpm" xLabel={shortDate} series={[{ name: "Resting heart rate", color: SERIES[0], mode: "line", points: p.restingHr.map((r) => ({ x: r.date, y: r.bpm })) }]} />
+              <LineChart label="Resting heart rate from Apple Health" unit="bpm" series={[{ name: "Resting heart rate", color: SERIES[0], mode: "line", points: p.restingHr.map((r) => ({ x: r.date, y: r.bpm })) }]} />
               <p className="mt-2 text-[14px] text-slate">A slowly falling resting heart rate over months is a sign of better aerobic fitness. Single days vary with sleep, stress and illness.</p>
               <TableView caption="Resting heart rate" columns={["Date", "bpm"]} rows={p.restingHr.map((r) => [shortDate(r.date), Math.round(r.bpm)]).reverse()} />
             </div>

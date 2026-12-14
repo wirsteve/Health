@@ -35,15 +35,15 @@ export function decryptJson<T>(payload: string): T {
   return JSON.parse(decrypt(payload)) as T;
 }
 
-/** scrypt passphrase hashing. Format: scrypt$<salt b64>$<hash b64> */
+/** scrypt passphrase hashing. Format: scrypt:<salt b64>:<hash b64> (no "$", which Docker Compose would interpolate). */
 export function hashPassphrase(passphrase: string): string {
   const salt = randomBytes(16);
   const hash = scryptSync(passphrase.normalize("NFKC"), salt, 64, { N: 16384, r: 8, p: 1 });
-  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
+  return `scrypt:${salt.toString("base64")}:${hash.toString("base64")}`;
 }
 
 export function verifyPassphrase(passphrase: string, stored: string): boolean {
-  const [alg, saltB, hashB] = stored.split("$");
+  const [alg, saltB, hashB] = stored.trim().split(/[:$]/);
   if (alg !== "scrypt" || !saltB || !hashB) return false;
   const expected = Buffer.from(hashB, "base64");
   const actual = scryptSync(passphrase.normalize("NFKC"), Buffer.from(saltB, "base64"), expected.length, { N: 16384, r: 8, p: 1 });

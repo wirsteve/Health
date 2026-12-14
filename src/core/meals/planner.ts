@@ -4,7 +4,7 @@
  * - weeknight dinners within the time limit (slow-cooker allowed with short prep)
  * - 2 make-ahead breakfasts prepped on Sunday
  * - household allergen exclusions are hard filters
- * - adult calorie targets are applied to Steve's portions ONLY — never to children
+ * - adult calorie targets are applied to the user's portions ONLY — never to children
  */
 import type { ISODate, MealType, Nutrients, Recipe } from "../types";
 import { addDays, dateRange, weekday } from "../dates";
@@ -21,7 +21,7 @@ export interface PlanPrefs {
   favorites: string[]; // slugs
   recentlyUsed: string[]; // slugs used in the last 2 weeks
   pantry: string[]; // ingredient keys/names on hand
-  /** Steve's daily calorie target — used only to size HIS portions. */
+  /** The user's daily calorie target — used only to size the user's own portions. */
   adultCalorieTarget?: number;
   adultProteinTarget?: number;
   cookNights?: number; // default 5
@@ -33,7 +33,7 @@ export interface PlannedMeal {
   title: string;
   kind: "cook" | "leftovers" | "prepped" | "simple" | "flex";
   servingsToCook?: number;
-  /** Steve's portion in recipe servings (e.g. 1, 1.5). */
+  /** The user's portion in recipe servings (e.g. 1, 1.5). */
   adultPortion: number;
   note?: string;
 }
@@ -191,7 +191,7 @@ export function generateMealPlan(recipes: PlannableRecipe[], weekStartDate: ISOD
     const s = snacks.length ? snacks[i % snacks.length]! : null;
     meals.push(s ? { meal: "snack", slug: s.slug, title: s.title, kind: "prepped", adultPortion: 1 } : { meal: "snack", slug: null, title: "Apple and a cheese stick", kind: "simple", adultPortion: 1 });
 
-    // Steve's estimate and portion advice
+    // The user's estimate and portion advice
     let est: Nutrients = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0, satFatG: 0, sodiumMg: 0, sugarG: 0, addedSugarG: 0 };
     for (const m of meals) {
       const r = m.slug ? usable.find((x) => x.slug === m.slug) : null;
@@ -218,7 +218,7 @@ export function generateMealPlan(recipes: PlannableRecipe[], weekStartDate: ISOD
   }
 
   notes.push("Children eat the same family meals to their appetite — no calorie targets are applied to them.");
-  notes.push("Nutrition shown is Steve's estimated portion. Values are estimates from typical ingredient data.");
+  notes.push("Nutrition shown is your estimated portion. Values are estimates from typical ingredient data.");
   return { weekStart: weekStartDate, days: outDays, prepDay: { date: addDays(weekStartDate, -1), tasks: prepTasks }, notes };
 }
 

@@ -25,6 +25,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const byDay = new Map(days.map((d) => [d, week.sessions.filter((s) => s.date === d && s.status !== "moved")]));
   const planned = week.sessions.filter((s) => s.kind !== "rest" && s.status !== "moved");
   const done = planned.filter((s) => s.status === "completed");
+  const maxDayMin = Math.max(30, ...days.map((d) => (byDay.get(d) ?? []).reduce((a, s) => a + (s.kind === "rest" ? 0 : s.targetMinutes), 0)));
   const rateId = sp.rate ? Number(sp.rate) : null;
   const toRate = rateId ? recent.find((w) => w.id === rateId && w.rpe == null) : null;
 
@@ -54,9 +55,9 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
               return (
                 <a key={d} href={`#d-${d}`} className={`flex flex-col items-center rounded-md py-1.5 ${d === t ? "bg-paper" : ""}`}>
                   <span className={`text-[12px] ${d === t ? "font-bold text-ink" : "text-slate"}`}>{weekdayShort(d)}</span>
-                  <span className="mt-1 flex h-9 w-2.5 flex-col justify-end gap-0.5">
+                  <span className="mt-1 flex h-12 w-3 flex-col justify-end gap-0.5">
                     {ss.map((s) => (
-                      <span key={s.id} className="w-full rounded-sm" style={{ height: `${Math.max(6, Math.min(36, s.targetMinutes * 0.8))}px`, background: zoneOf(s.intensity, s.kind).color, opacity: s.status === "completed" ? 1 : s.status === "skipped" ? 0.25 : 0.6 }} />
+                      <span key={s.id} className="w-full rounded-sm" style={{ height: `${s.kind === "rest" ? 4 : Math.max(6, Math.round((s.targetMinutes / maxDayMin) * 46))}px`, background: zoneOf(s.intensity, s.kind).color, opacity: s.status === "completed" ? 1 : s.status === "skipped" ? 0.25 : 0.6 }} />
                     ))}
                   </span>
                 </a>
@@ -90,7 +91,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
                     <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: zoneOf(s.intensity, s.kind).color }} />
                     <span className="flex-1">
                       <span className={`font-medium ${s.status === "skipped" ? "text-mist line-through" : ""}`}>{s.title}</span>
-                      {s.kind !== "rest" && <span className="num ml-2 text-[15px] text-slate">{s.targetMinutes} min</span>}
+                      {s.kind !== "rest" && <span className="num ml-2 whitespace-nowrap text-[15px] text-slate">{s.targetMinutes} min</span>}
                     </span>
                     {STATUS[s.status] && <span className={`text-[13px] ${s.status === "completed" ? "font-semibold text-spruce" : "text-slate"}`}>{STATUS[s.status]}</span>}
                   </Link>
@@ -138,11 +139,11 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
                     </span>
                   </span>
                   <span className="text-right">
-                    <span className="num block">{Math.round(w.durationSec / 60)} min</span>
+                    <span className="num block whitespace-nowrap">{Math.round(w.durationSec / 60)} min</span>
                     {w.rpe != null ? (
-                      <span className="num text-[13px] text-slate">effort {w.rpe}/10</span>
+                      <span className="num whitespace-nowrap text-[13px] text-slate">effort {w.rpe}/10</span>
                     ) : (
-                      <Link href={`/training?rate=${w.id}`} className="text-[13px] text-spruce">
+                      <Link href={`/training?rate=${w.id}`} className="whitespace-nowrap text-[13px] text-spruce">
                         Rate it
                       </Link>
                     )}

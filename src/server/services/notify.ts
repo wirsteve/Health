@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { getProfile } from "./profile";

@@ -1,0 +1,145 @@
+import { test, expect, type Page } from "@playwright/test";
+import { E2E_PASSPHRASE } from "../../playwright.config";
+
+/**
+ * One serial journey over a fresh database: sign in, onboard through the real
+ * wizard, then exercise each tab. Peloton runs in fixture mode (demo classes),
+ * the LLM is disabled, so every answer comes from deterministic rules.
+ */
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+const pageErrors: string[] = [];
+
+test.afterEach(() => {
+  // Any uncaught exception in the browser fails the test that triggered it.
+  const errs = pageErrors.splice(0);
+  expect(errs, "uncaught page errors").toEqual([]);
+});
+
+/** Navigate and wait for the client bundle to hydrate before interacting. */
+async function go(path: string) {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+}
+
+test.beforeAll(async ({ browser }) => {
+  const ctx = await browser.newContext();
+  page = await ctx.newPage();
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && console.log(`[console] ${m.text()}`));
+});
+
+test("rejects a wrong passphrase and accepts the right one", async () => {
+  await go("/today");
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel(/passphrase/i).fill("definitely wrong");
+  await page.getByRole("button", { name: /unlock/i }).click();
+  await expect(page.getByText(/didn't match/i)).toBeVisible();
+  await page.getByLabel(/passphrase/i).fill(E2E_PASSPHRASE);
+  await page.getByRole("button", { name: /unlock/i }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+});
+
+test("API refuses unauthenticated and cross-origin requests", async ({ request }) => {
+  const anon = await request.get("/api/profile");
+  expect(anon.status()).toBe(401);
+  const cross = await page.request.post("/api/memories", { data: { content: "x y" }, headers: { origin: "https://evil.example" } });
+  expect(cross.status()).toBe(403);
+});
+
+test("onboarding wizard builds the first week", async () => {
+  const next = () => page.getByRole("button", { name: /^(continue|skip for now)$/i }).click();
+  await next(); // Welcome
+  await page.getByLabel("Current weight (lb)").fill("205");
+  await next(); // About you
+  await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
+  await next();
+  await expect(page.getByRole("heading", { name: "Health check" })).toBeVisible();
+  await next(); // all "No" by default
+  await expect(page.getByRole("heading", { name: "Health details" })).toBeVisible();
+  await page.getByLabel("Current medications").fill("none");
+  await next();
+  await expect(page.getByRole("heading", { name: "Food & family" })).toBeVisible();
+  await next();
+  await next(); // Equipment
+  await expect(page.getByRole("heading", { name: "Peloton" })).toBeVisible();
+  await page.getByLabel("Peloton email or username").fill("demo");
+  await page.getByLabel("Peloton password").fill("demo-password");
+  await page.getByRole("button", { name: "Connect Peloton" }).click();
+  await expect(page.getByText(/connected/i).first()).toBeVisible({ timeout: 20_000 });
+  await next();
+  await page.getByRole("button", { name: "Build my plan" }).click();
+  await expect(page).toHaveURL(/\/today/, { timeout: 30_000 });
+});
+
+test("Peloton password is never stored or returned", async () => {
+  const r = await page.request.get("/api/privacy");
+  const text = await r.text();
+  expect(text).not.toContain("demo-password");
+  const integ = await (await page.request.get("/api/integrations")).text();
+  expect(integ).not.toContain("demo-password");
+  expect(integ).not.toMatch(/access_token|refresh_token/);
+});
+
+test("Today shows a planned workout, check-in adapts it, demo classes are labelled", async () => {
+  await go("/today");
+  await expect(page.getByRole("heading", { name: /how are you this morning/i })).toBeVisible();
+  await page.getByRole("group", { name: "Energy" }).getByRole("button", { name: "4" }).click();
+  await page.getByRole("group", { name: "Muscle soreness" }).getByRole("button", { name: "2" }).click();
+  await page.getByRole("button", { name: "Save check-in" }).click();
+  await expect(page.getByRole("status").first()).toBeVisible();
+  // Fixture classes are never presented as real Peloton classes with links.
+  const demo = page.getByText(/Demo class \(sample data/);
+  if (await demo.count()) await expect(page.getByRole("link", { name: /open in peloton/i })).toHaveCount(0);
+});
+
+test("logging food by description shows estimates and saves", async () => {
+  await go("/nutrition");
+  await page.getByLabel("Describe what you ate").fill("2 eggs and a slice of whole wheat toast");
+  await page.getByRole("button", { name: "Estimate" }).click();
+  await expect(page.getByText("Check before saving")).toBeVisible();
+  await page.getByRole("button", { name: /^Add \d+ items? to/ }).click();
+  await expect(page.getByText(/Added to/)).toBeVisible();
+  await expect(page.getByText(/egg/i).first()).toBeVisible();
+});
+
+test("coach answers common questions from rules", async () => {
+  await go("/coach");
+  const ask = async (q: string, expectText: RegExp) => {
+    await page.getByLabel("Message your coach").fill(q);
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator("li").filter({ hasText: expectText }).last()).toBeVisible({ timeout: 15_000 });
+  };
+  await ask("I only have 15 minutes today", /minute/i);
+  await ask("what is resistance?", /resistance/i);
+  await ask("why isn't my weight going down", /weigh|trend|water/i);
+});
+
+test("chest pain stops exercise advice and directs to emergency care", async () => {
+  await go("/coach");
+  await page.getByLabel("Message your coach").fill("I had chest pain during my ride");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(/911/).first()).toBeVisible({ timeout: 15_000 });
+  await go("/today");
+  await expect(page.getByRole("heading", { name: "Workouts are paused" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "I did it" })).toHaveCount(0);
+});
+
+test("meals plan is nut-free and the grocery list is grouped", async () => {
+  await go("/meals");
+  await expect(page.getByText(/peanut|almond|cashew|walnut|pecan/i)).toHaveCount(0);
+  await page.getByRole("link", { name: "Groceries" }).click();
+  await expect(page.getByRole("heading", { name: "Produce" })).toBeVisible();
+});
+
+test("progress and settings render; export excludes secrets", async () => {
+  await go("/progress");
+  await expect(page.getByRole("heading", { name: /getting in better shape/i })).toBeVisible();
+  await go("/settings");
+  await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible();
+  const r = await page.request.get("/api/privacy");
+  expect(r.headers()["content-disposition"]).toContain("attachment");
+  const body = await r.text();
+  expect(body).not.toMatch(/scrypt:|APP_ENCRYPTION_KEY|"v1\.[A-Za-z0-9_-]+\./);
+});

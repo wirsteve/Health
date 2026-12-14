@@ -220,7 +220,7 @@ export function fitnessVerdict(trends: ComparableTrend[], weekly: WeeklyConsiste
   if (meaningful.length) out.push(...meaningful.slice(0, 2).map((t) => t.explanation));
   else if (trends.length) out.push("Comparable rides don't show a clear change yet — normal in the first weeks. Fitness gains usually show up after 4–8 weeks of consistent riding.");
   else out.push("Not enough comparable rides yet (need 4+ of the same type and length). Repeating similar classes makes progress easier to see.");
-  if (endurance.longestRideMin > 0) out.push(`Longest ride so far: ${endurance.longestRideMin} minutes${endurance.ridesOver30 ? `, with ${endurance.ridesOver30} rides of 30+ minutes` : ""}.`);
+  if (endurance.longestRideMin > 0) out.push(`Longest ride so far: ${endurance.longestRideMin} minutes${endurance.ridesOver30 ? `, with ${endurance.ridesOver30} ${endurance.ridesOver30 === 1 ? "ride" : "rides"} of 30+ minutes` : ""}.`);
   const recent = weekly.slice(-4);
   const avgMin = recent.length ? Math.round(recent.reduce((a, w) => a + w.aerobicMinutes, 0) / recent.length) : 0;
   out.push(`Recent average: ${avgMin} aerobic minutes per week (guideline: 150).`);

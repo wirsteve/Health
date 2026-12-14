@@ -1,0 +1,456 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/client";
+
+function useSave() {
+  const router = useRouter();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function save(fn: () => Promise<unknown>, ok = "Saved.") {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg(ok);
+      router.refresh();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { msg, busy, save, setMsg };
+}
+
+const Msg = ({ m }: { m: string | null }) =>
+  m ? (
+    <p role="status" className="text-[14px]">
+      {m}
+    </p>
+  ) : null;
+
+interface NotificationPrefs {
+  morningTime: string;
+  eveningTime: string;
+  weeklyDay: number;
+  weeklyTime: string;
+  channels: { push: boolean; webhook: boolean };
+  quietHours: { start: string; end: string };
+}
+
+export function NotificationSettings({ prefs, pushConfigured, vapidKey }: { prefs: NotificationPrefs; pushConfigured: boolean; vapidKey: string | null }) {
+  const { msg, busy, save, setMsg } = useSave();
+  const [p, setP] = useState(prefs);
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  async function enablePush() {
+    if (!vapidKey || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setMsg("This browser can't receive push notifications. On iPhone, add the app to your Home Screen first (Share, then Add to Home Screen), then open it from there.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") return setMsg("Notifications weren't allowed. You can change this in your phone's settings.");
+    const reg = await navigator.serviceWorker.ready;
+    const raw = atob(vapidKey.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (vapidKey.length % 4)) % 4));
+    const key = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+    await save(async () => {
+      await api("/api/notifications", { body: { action: "subscribe", subscription: { endpoint: j.endpoint, keys: j.keys } } });
+      await api("/api/profile", { method: "PATCH", body: { notificationPrefs: { ...p, channels: { ...p.channels, push: true } } } });
+    }, "Push notifications are on for this device.");
+    setP({ ...p, channels: { ...p.channels, push: true } });
+  }
+
+  const time = (k: "morningTime" | "eveningTime" | "weeklyTime", label: string) => (
+    <label className="flex items-center justify-between gap-3 py-2">
+      <span>{label}</span>
+      <input type="time" className="field w-auto py-1.5" value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
+    </label>
+  );
+
+  return (
+    <div className="space-y-1 text-[15px]">
+      {time("morningTime", "Morning briefing")}
+      {time("eveningTime", "Evening review")}
+      <label className="flex items-center justify-between gap-3 py-2">
+        <span>Weekly review day</span>
+        <select className="field w-auto py-1.5" value={p.weeklyDay} onChange={(e) => setP({ ...p, weeklyDay: Number(e.target.value) })}>
+          {days.map((d, i) => (
+            <option key={d} value={i}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+      {time("weeklyTime", "Weekly review time")}
+      <div className="flex items-center justify-between gap-3 py-2">
+        <span>Quiet hours</span>
+        <span className="flex items-center gap-2">
+          <input type="time" className="field w-auto py-1.5" value={p.quietHours.start} onChange={(e) => setP({ ...p, quietHours: { ...p.quietHours, start: e.target.value } })} aria-label="Quiet hours start" />
+          to
+          <input type="time" className="field w-auto py-1.5" value={p.quietHours.end} onChange={(e) => setP({ ...p, quietHours: { ...p.quietHours, end: e.target.value } })} aria-label="Quiet hours end" />
+        </span>
+      </div>
+      <label className="flex items-center justify-between gap-3 py-2">
+        <span>Also send to my webhook (e.g. ntfy, Home Assistant)</span>
+        <input type="checkbox" className="h-5 w-5" checked={p.channels.webhook} onChange={(e) => setP({ ...p, channels: { ...p.channels, webhook: e.target.checked } })} />
+      </label>
+      <div className="flex flex-wrap gap-2 pt-2">
+        <button className="btn" disabled={busy} onClick={() => save(() => api("/api/profile", { method: "PATCH", body: { notificationPrefs: p } }))}>
+          Save notification settings
+        </button>
+        {pushConfigured ? (
+          <button className="btn-quiet" disabled={busy} onClick={enablePush}>
+            {p.channels.push ? "Re-enable push on this device" : "Turn on push for this device"}
+          </button>
+        ) : (
+          <p className="hint text-[13px]">Push needs VAPID keys in the server&apos;s .env (run pnpm gen-keys). Briefings always appear in the app.</p>
+        )}
+      </div>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+interface Integration {
+  id: string;
+  enabled: boolean;
+  status: string;
+  permissions: Record<string, boolean>;
+  lastSyncAt: string | Date | null;
+  lastError: string | null;
+}
+
+const PERMISSION_LABEL: Record<string, string> = {
+  readWorkouts: "Import my workout history",
+  readClasses: "Browse the class library for recommendations",
+  manageStack: "Add recommended classes to my Peloton stack",
+  search: "Search USDA FoodData Central",
+  barcodeLookup: "Look up barcodes in Open Food Facts",
+  coachChat: "Use AI for coach chat and briefing notes",
+  photoEstimates: "Send meal and label photos to the AI for estimates",
+  shareNutritionSummaries: "Share nutrition summaries with the AI",
+  shareTrainingSummaries: "Share training summaries with the AI",
+  shareHealthConditions: "Share my private health notes with the AI",
+  ingest: "Accept data from the Apple Health shortcut",
+  send: "Send notifications to my webhook",
+};
+const INTEGRATION_LABEL: Record<string, string> = { peloton: "Peloton", usda: "USDA FoodData Central", openfoodfacts: "Open Food Facts", llm: "AI provider", apple_health: "Apple Health", webhook: "Webhook" };
+
+export function PermissionToggles({ integrations }: { integrations: Integration[] }) {
+  const router = useRouter();
+  const [state, setState] = useState(integrations);
+  const [err, setErr] = useState<string | null>(null);
+  async function toggle(id: string, key: string, value: boolean) {
+    setState((s) => s.map((i) => (i.id === id ? { ...i, permissions: { ...i.permissions, [key]: value } } : i)));
+    try {
+      await api("/api/integrations", { method: "PATCH", body: { id, permissions: { [key]: value } } });
+      router.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  return (
+    <div className="space-y-4">
+      {state.map((i) => (
+        <div key={i.id}>
+          <h3 className="text-[15px] font-semibold">{INTEGRATION_LABEL[i.id] ?? i.id}</h3>
+          {i.lastError && <p className="text-[13px] text-alert">{i.lastError}</p>}
+          <ul>
+            {Object.entries(i.permissions).map(([k, v]) => (
+              <li key={k}>
+                <label className="flex items-center justify-between gap-3 py-1.5 text-[15px]">
+                  <span>{PERMISSION_LABEL[k] ?? k}</span>
+                  <input type="checkbox" role="switch" className="h-5 w-5 shrink-0 accent-[var(--color-spruce)]" checked={v} onChange={(e) => toggle(i.id, k, e.target.checked)} />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <Msg m={err} />
+    </div>
+  );
+}
+
+export function PelotonSettings({ connected, mode, username, lastSyncAt, catalogCount }: { connected: boolean; mode: string; username: string | null; lastSyncAt: string | null; catalogCount: number }) {
+  const { msg, busy, save, setMsg } = useSave();
+  const [form, setForm] = useState({ username: "", password: "" });
+  const [token, setToken] = useState("");
+  const [method, setMethod] = useState<"password" | "token" | "csv">("password");
+
+  async function act(body: Record<string, unknown>, ok: string) {
+    await save(async () => {
+      const r = await api<{ ok?: boolean; error?: string; imported?: number; count?: number }>("/api/peloton", { body });
+      if (r && r.ok === false) throw new Error(r.error ?? "That didn't work.");
+      return r;
+    }, ok);
+  }
+
+  return (
+    <div className="space-y-3 text-[15px]">
+      {mode === "fixture" && <p className="rounded-md bg-wash p-3 text-[14px]">Demo mode: the server runs with PELOTON_MODE=fixture, so classes and workouts are sample data, not real Peloton content. Set PELOTON_MODE=live in .env to use your account.</p>}
+      {connected ? (
+        <>
+          <p>
+            Connected{username ? ` as ${username}` : ""}. {lastSyncAt ? `Last sync ${new Date(lastSyncAt).toLocaleString()}.` : ""} {catalogCount} classes in the local library.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-quiet" disabled={busy} onClick={() => act({ action: "sync" }, "Workouts synced.")}>
+              Sync workouts
+            </button>
+            <button className="btn-quiet" disabled={busy} onClick={() => act({ action: "catalog" }, "Class library refreshed.")}>
+              Refresh class library
+            </button>
+            <button className="btn-quiet" disabled={busy} onClick={() => act({ action: "disconnect" }, "Disconnected. Stored tokens were deleted.")}>
+              Disconnect
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex gap-3 text-[14px]" role="tablist">
+            {(["password", "token", "csv"] as const).map((m) => (
+              <button key={m} role="tab" aria-selected={method === m} className={method === m ? "font-semibold text-ink" : "text-slate"} onClick={() => setMethod(m)}>
+                {m === "password" ? "Sign in" : m === "token" ? "Session token" : "CSV file"}
+              </button>
+            ))}
+          </div>
+          {method === "password" && (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act({ action: "connect", username: form.username, password: form.password }, "Connected.").then(() => setForm({ username: "", password: "" }));
+              }}
+            >
+              <input className="field" autoComplete="username" placeholder="Peloton email or username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} aria-label="Peloton username" />
+              <input className="field" type="password" autoComplete="current-password" placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} aria-label="Peloton password" />
+              <button className="btn w-full" disabled={busy || !form.username || !form.password}>
+                Connect Peloton
+              </button>
+              <p className="hint text-[12px]">Your password is sent once to Peloton to get a session and is never stored. Only the encrypted session token is kept. This uses Peloton&apos;s unofficial API, which can change or stop working.</p>
+            </form>
+          )}
+          {method === "token" && (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act({ action: "connect_token", token }, "Connected.").then(() => setToken(""));
+              }}
+            >
+              <textarea className="field" placeholder="Paste a Peloton access token" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Peloton token" />
+              <button className="btn w-full" disabled={busy || token.length < 20}>
+                Connect with token
+              </button>
+              <p className="hint text-[12px]">Use this if sign-in is blocked (for example by two-factor login). See INTEGRATIONS.md for how to get a token.</p>
+            </form>
+          )}
+          {method === "csv" && (
+            <div className="space-y-2">
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="block text-[14px]"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  if (f.size > 10 * 1024 * 1024) return setMsg("That file is too large (10 MB max).");
+                  await act({ action: "csv", text: await f.text() }, "Workout history imported.");
+                }}
+                aria-label="Peloton workouts CSV"
+              />
+              <p className="hint text-[12px]">On the Peloton website: Profile, Workouts, Download Workouts. Imports never create duplicates.</p>
+            </div>
+          )}
+        </>
+      )}
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+export function AppleHealthImport({ ingestConfigured }: { ingestConfigured: boolean }) {
+  const { msg, busy, save } = useSave();
+  return (
+    <div className="space-y-2 text-[15px]">
+      <p>On iPhone: Health app, your picture, Export All Health Data. Then choose the export.zip here. Only weight, resting heart rate, HRV, sleep, steps and non-Peloton workouts are imported.</p>
+      <input
+        type="file"
+        accept=".zip,.xml,application/zip,text/xml"
+        disabled={busy}
+        className="block text-[14px]"
+        aria-label="Apple Health export"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const form = new FormData();
+          form.set("file", f);
+          await save(async () => {
+            const r = await api<{ weights?: number; metrics?: number; workouts?: number }>("/api/import/apple-health", { form });
+            return r;
+          }, "Apple Health data imported.");
+          e.target.value = "";
+        }}
+      />
+      {busy && <p className="text-slate">Importing… large exports can take a minute.</p>}
+      <p className="hint text-[13px]">{ingestConfigured ? "Automatic daily sync via an iOS Shortcut is set up on the server; see INTEGRATIONS.md for the Shortcut steps." : "For automatic daily sync, set HEALTH_INGEST_TOKEN on the server and follow the Shortcut steps in INTEGRATIONS.md."}</p>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+export function ClearanceToggle({ obtained }: { obtained: boolean }) {
+  const { msg, busy, save } = useSave();
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center justify-between gap-3 text-[15px]">
+        <span>My doctor has cleared me for exercise</span>
+        <input type="checkbox" className="h-5 w-5" checked={obtained} disabled={busy} onChange={(e) => save(() => api("/api/private-health/clearance", { body: { obtained: e.target.checked } }), e.target.checked ? "Clearance recorded. Your plan was updated." : "Clearance removed.")} />
+      </label>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+export function ClinicianTargets({ current }: { current: { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; satFatMaxPctKcal?: number; note?: string } }) {
+  const { msg, busy, save } = useSave();
+  const [v, setV] = useState({ sodiumMaxMg: current.sodiumMaxMg?.toString() ?? "", caloriesMin: current.caloriesMin?.toString() ?? "", proteinMaxG: current.proteinMaxG?.toString() ?? "", note: current.note ?? "" });
+  const num = (s: string) => (s.trim() ? Number(s) : undefined);
+  return (
+    <form
+      className="space-y-2 text-[15px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(() => api("/api/profile", { method: "PATCH", body: { clinicianTargets: { sodiumMaxMg: num(v.sodiumMaxMg), caloriesMin: num(v.caloriesMin), proteinMaxG: num(v.proteinMaxG), note: v.note || undefined } } }), "Saved. Targets recalculated.");
+      }}
+    >
+      <p className="text-slate">If your doctor or dietitian gave you specific limits, enter them here. They always override the app&apos;s calculations.</p>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-[13px]">
+          Sodium max (mg)
+          <input className="field num" inputMode="numeric" value={v.sodiumMaxMg} onChange={(e) => setV({ ...v, sodiumMaxMg: e.target.value })} />
+        </label>
+        <label className="text-[13px]">
+          Calories min
+          <input className="field num" inputMode="numeric" value={v.caloriesMin} onChange={(e) => setV({ ...v, caloriesMin: e.target.value })} />
+        </label>
+        <label className="text-[13px]">
+          Protein max (g)
+          <input className="field num" inputMode="numeric" value={v.proteinMaxG} onChange={(e) => setV({ ...v, proteinMaxG: e.target.value })} />
+        </label>
+      </div>
+      <input className="field" placeholder="Note (e.g. from Dr. visit on March 3)" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} aria-label="Clinician note" />
+      <button className="btn-quiet" disabled={busy}>
+        Save clinician limits
+      </button>
+      <Msg m={msg} />
+    </form>
+  );
+}
+
+export function MemoryList({ memories }: { memories: Array<{ id: number; content: string; kind: string }> }) {
+  const { msg, busy, save } = useSave();
+  const [text, setText] = useState("");
+  return (
+    <div className="space-y-2 text-[15px]">
+      {memories.length === 0 && <p className="text-slate">Nothing remembered yet. Tell the coach &quot;remember that I don&apos;t like mushrooms&quot;, or add it here.</p>}
+      <ul className="divide-y divide-line">
+        {memories.map((m) => (
+          <li key={m.id} className="flex items-start justify-between gap-3 py-2">
+            <span>{m.content}</span>
+            <button className="shrink-0 text-[13px] text-slate" disabled={busy} onClick={() => save(() => api("/api/memories", { method: "DELETE", body: { id: m.id } }), "Forgotten.")}>
+              Forget
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(() => api("/api/memories", { body: { content: text } }).then(() => setText("")), "Remembered.");
+        }}
+      >
+        <input className="field flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="Something the coach should know" aria-label="New memory" />
+        <button className="btn-quiet" disabled={busy || text.trim().length < 2}>
+          Add
+        </button>
+      </form>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+const SCOPES = [
+  { id: "coach", label: "Coach chat and memories" },
+  { id: "nutrition", label: "Food logs, weights and targets" },
+  { id: "training", label: "Workouts, check-ins and plans" },
+  { id: "health", label: "Private health information" },
+  { id: "integrations", label: "Connected accounts and tokens" },
+  { id: "everything", label: "Everything (start over)" },
+];
+
+export function PrivacyControls() {
+  const router = useRouter();
+  const [scope, setScope] = useState("coach");
+  const [confirm, setConfirm] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <div className="space-y-3 text-[15px]">
+      <a href="/api/privacy" className="btn-quiet inline-block" download>
+        Download all my data (JSON)
+      </a>
+      <p className="hint text-[13px]">The export never includes passwords, tokens or API keys.</p>
+      <form
+        className="space-y-2 rounded-lg border border-alert/40 p-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await api("/api/privacy", { body: { scope, confirm } });
+            setMsg("Deleted.");
+            setConfirm("");
+            if (scope === "everything") router.replace("/onboarding");
+            else router.refresh();
+          } catch (er) {
+            setMsg((er as Error).message);
+          }
+        }}
+      >
+        <label className="block">
+          <span className="mb-1 block font-medium">Delete data</span>
+          <select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>
+            {SCOPES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input className="field" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Type DELETE to confirm" aria-label="Type DELETE to confirm" autoCapitalize="characters" />
+        <button className="btn bg-alert" disabled={confirm !== "DELETE"}>
+          Delete permanently
+        </button>
+        <Msg m={msg} />
+      </form>
+    </div>
+  );
+}
+
+export function LogoutButton() {
+  const router = useRouter();
+  return (
+    <button
+      className="btn-quiet"
+      onClick={async () => {
+        await api("/api/auth/logout", { body: {} }).catch(() => null);
+        router.replace("/login");
+      }}
+    >
+      Sign out
+    </button>
+  );
+}

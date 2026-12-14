@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { Chips, Field, YesNo } from "@/components/ui/choice";
@@ -9,8 +10,10 @@ import { LB_PER_KG, CM_PER_IN } from "@/core/units";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, value) => ({ value, label }));
 const STEPS = ["Welcome", "About you", "Your week", "Health check", "Health details", "Food & family", "Equipment", "Peloton", "Ready"] as const;
 
-export function Wizard({ profile, health, latestWeightKg, pelotonMode }: { profile: Profile; health: PrivateHealth; latestWeightKg: number | null; pelotonMode: string }) {
-  const [step, setStep] = useState(Math.min(profile.onboardingStep, STEPS.length - 1));
+export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep }: { profile: Profile; health: PrivateHealth; latestWeightKg: number | null; pelotonMode: string; editStep?: number }) {
+  const router = useRouter();
+  const editing = editStep != null;
+  const [step, setStep] = useState(editing ? editStep : Math.min(profile.onboardingStep, STEPS.length - 1));
   const [p, setP] = useState(profile);
   const [h, setH] = useState(health);
   const [weightLb, setWeightLb] = useState(latestWeightKg ? (latestWeightKg * LB_PER_KG).toFixed(1) : "");
@@ -69,7 +72,8 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode }: { profi
     setError(null);
     try {
       await api("/api/onboarding/complete", { body: {} });
-      window.location.href = "/today";
+      router.replace("/today");
+      router.refresh();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -411,12 +415,32 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode }: { profi
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-chalk/95 pb-[calc(12px+var(--safe-bottom))] pt-3 backdrop-blur">
         <div className="mx-auto flex max-w-[560px] gap-3 px-5">
-          {step > 0 && (
+          {editing ? (
+            <>
+              <button type="button" className="btn-quiet" onClick={() => router.push("/settings")} disabled={busy}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn flex-1"
+                disabled={busy}
+                onClick={async () => {
+                  if (await saveStep()) {
+                    router.push("/settings");
+                    router.refresh();
+                  }
+                }}
+              >
+                {busy ? "Saving…" : "Save changes"}
+              </button>
+            </>
+          ) : null}
+          {!editing && step > 0 && (
             <button type="button" className="btn-quiet" onClick={() => setStep(step - 1)} disabled={busy}>
               Back
             </button>
           )}
-          {step < STEPS.length - 1 ? (
+          {editing ? null : step < STEPS.length - 1 ? (
             <button type="button" className="btn flex-1" onClick={next} disabled={busy}>
               {busy ? "Saving…" : step === 7 ? (pel.result.startsWith("Connected") ? "Continue" : "Skip for now") : "Continue"}
             </button>
