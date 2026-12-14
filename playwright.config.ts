@@ -17,7 +17,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  // No retries: the journey is serial over one fresh database, so a retry would restart at sign-in
+  // on an already onboarded account and fail for the wrong reason.
+  retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: `playwright-report/${BROWSER}` }]] : "list",
   outputDir: `test-results/${BROWSER}`,
   use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: BROWSER, trace: "off" },

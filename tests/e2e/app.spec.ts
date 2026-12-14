@@ -26,7 +26,11 @@ async function go(path: string) {
 test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   page = await ctx.newPage();
-  page.on("pageerror", (e) => pageErrors.push(e.message));
+  page.on("pageerror", (e) => {
+    pageErrors.push(e.message);
+    console.log(`[pageerror] ${e.message}\n${e.stack ?? ""}`);
+  });
+  page.on("requestfailed", (r) => console.log(`[requestfailed] ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
   page.on("console", (m) => m.type() === "error" && console.log(`[console] ${m.text()}`));
 });
 
