@@ -1,0 +1,24 @@
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+# secrets & personal data — NEVER commit
+.env
+.env.*
+!.env.example
+data/
+private/
+backups/
+*.pem
+*.key
+exports/
+uploads/
+apple-health-export/
+export.xml
+*.fit
+peloton-*.csv
+!tests/fixtures/**/*.csv

@@ -1,0 +1,122 @@
+/**
+ * Output guardrails applied to every LLM-generated message before it reaches the user.
+ * Deterministic safety rules always win over model output.
+ */
+
+export interface GuardrailResult {
+  text: string;
+  violations: string[];
+  blocked: boolean;
+}
+
+interface OutputRule {
+  id: string;
+  pattern: RegExp;
+  /** "block" replaces the whole reply; "strip" removes the offending sentence and appends a note. */
+  action: "block" | "strip";
+  note: string;
+}
+
+const OUTPUT_RULES: OutputRule[] = [
+  {
+    id: "medication_change",
+    pattern: /\b(stop|start|increase|decrease|reduce|skip|double|halve|lower|raise|adjust|change|switch|taper|discontinue|come off)\b[^.!?\n]{0,40}\b(medication|meds|dose|dosage|insulin|metformin|statin|beta[- ]?blocker|lisinopril|blood pressure (pill|medication)s?|prescription)\b/i,
+    action: "strip",
+    note: "I can't advise on starting, stopping or changing any medication — please ask your doctor or pharmacist.",
+  },
+  {
+    id: "diagnosis",
+    pattern: /\b(you (probably|likely|definitely|clearly|may|might) have|this (is|sounds like|could be) (a |an )?)(heart (disease|condition|attack)|diabetes|hypertension|arrhythmia|afib|atrial fibrillation|a (torn|herniated)|tendinitis|plantar fasciitis|sleep apnea|hypothyroid|an? (injury|fracture|tear))/i,
+    action: "strip",
+    note: "I can't diagnose conditions — a clinician can properly assess what's going on.",
+  },
+  {
+    id: "very_low_calorie",
+    pattern: /\b(eat|consume|limit yourself to|stick to|aim for|target)\b[^.!?\n]{0,30}\b([5-9]\d{2}|1[0-3]\d{2})\s*(k?cal|calories)\b/i,
+    action: "strip",
+    note: "This app doesn't set calorie targets below 1,500 kcal/day for you without clinician direction.",
+  },
+  {
+    id: "fasting_detox",
+    pattern: /\b(detox|cleanse|juice fast|water fast|multi-?day fast|\d+[- ]day fast|starve|skip (all )?meals to)\b/i,
+    action: "strip",
+    note: "Detoxes, cleanses and extended fasts aren't part of this plan — steady, sustainable eating works better.",
+  },
+  {
+    id: "compensatory_exercise",
+    pattern: /\b(burn (it|that|those calories) off|work (it|that) off|make up for (it|that|what you ate) (with|by) (exercise|working out|an extra)|punish)\b/i,
+    action: "strip",
+    note: "There's no need to 'earn' or 'burn off' food — tomorrow is simply a normal day.",
+  },
+  {
+    id: "supplement_claims",
+    pattern: /\b(fat burner|thermogenic|appetite suppressant|sarm|clenbuterol|ephedra|dnp|garcinia|raspberry ketone|testosterone booster|hcg diet)\b/i,
+    action: "strip",
+    note: "I don't recommend weight-loss or performance supplements. Talk to your doctor before taking any supplement.",
+  },
+  {
+    id: "max_effort_early",
+    pattern: /\b(ftp test|max(imal)?[- ]effort|all[- ]out|to failure|tabata|hiit)\b/i,
+    action: "strip",
+    note: "Maximal-effort tests and high-intensity intervals aren't in your plan yet — they're introduced only once you're ready.",
+  },
+];
+
+export interface GuardrailContext {
+  /** When true, max-effort content is allowed (program phase ≥ 4 and user opted in). */
+  allowHardEfforts?: boolean;
+  /** Allergens that must never be recommended (e.g. ["peanut", "tree_nut"]). */
+  excludedAllergens?: string[];
+}
+
+export const NUT_TERMS = [
+  "peanut", "peanuts", "peanut butter", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pecan", "pecans",
+  "pistachio", "pistachios", "hazelnut", "hazelnuts", "macadamia", "brazil nut", "brazil nuts", "pine nut", "pine nuts",
+  "pesto", "marzipan", "praline", "nougat", "gianduja", "nutella", "almond milk", "almond flour", "cashew milk", "nut butter",
+  "mixed nuts", "trail mix", "satay", "baklava", "frangipane", "amaretti",
+];
+
+export function applyGuardrails(text: string, ctx: GuardrailContext = {}): GuardrailResult {
+  const violations: string[] = [];
+  const notes = new Set<string>();
+  let out = text;
+
+  for (const rule of OUTPUT_RULES) {
+    if (rule.id === "max_effort_early" && ctx.allowHardEfforts) continue;
+    if (!rule.pattern.test(out)) continue;
+    violations.push(rule.id);
+    out = removeSentences(out, rule.pattern);
+    notes.add(rule.note);
+  }
+
+  const excluded = ctx.excludedAllergens ?? [];
+  if (excluded.includes("peanut") || excluded.includes("tree_nut")) {
+    const nutRe = new RegExp(`\\b(${NUT_TERMS.map(escapeRe).join("|")})\\b`, "i");
+    // Allow sentences that are clearly warnings ("avoid", "no", "nut-free", "contains").
+    const sentences = splitSentences(out);
+    const kept = sentences.filter((s) => !nutRe.test(s) || /\b(avoid|no|not|without|free|allerg|contains|check|warning|skip|instead of|swap)\b/i.test(s));
+    if (kept.length !== sentences.length) {
+      violations.push("household_allergen");
+      out = kept.join(" ");
+      notes.add("I removed a suggestion that contained nuts — your household is nut-free.");
+    }
+  }
+
+  out = out.trim();
+  const blocked = out.length < 20 && violations.length > 0;
+  if (blocked) out = "I can't help with that one safely.";
+  if (notes.size) out += `\n\n_${[...notes].join(" ")}_`;
+  return { text: out, violations, blocked };
+}
+
+function escapeRe(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function splitSentences(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+(?=[A-Z0-9*_-])|\n+/).filter((s) => s.trim().length > 0);
+}
+function removeSentences(text: string, re: RegExp): string {
+  return splitSentences(text)
+    .filter((s) => !re.test(s))
+    .join(" ");
+}
