@@ -28,9 +28,10 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `content.test.ts` | Natural-language food parsing ("2 eggs and a slice of toast"). Exercise library links (`easier` and `harder` targets exist). Glossary and routines are complete. |
 | `peloton.test.ts` | Live client against recorded fixtures: login, token refresh, error mapping (passwords never appear in errors), workout paging, catalog browse and filtering, stack mutation. CSV parser on real-format exports. Fixture client labelling (`[DEMO]`, no URLs). |
 | `food-integrations.test.ts` | Open Food Facts and USDA response mapping, including missing nutrients and allergen tags. Recipe JSON-LD parsing. SSRF protections (private IPs, IPv6, redirects, ports, credentials, oversize bodies). Plain-text recipe parsing. |
+| `device.test.ts` | Coarse device labels for the signed-in devices list (no full user agent kept). Relative "last active" wording. |
 | `apple-health.test.ts` | Streaming `export.xml`/`export.zip` parsing: daily aggregation, unit conversion, sleep stages, Peloton de-duplication. JSON ingest in both the simple and the Health Auto Export formats; malformed payloads are rejected. |
 
-## Integration tests (`tests/integration/flows.test.ts`)
+## Integration tests (`tests/integration/`)
 
 Each test runs on a freshly migrated database.
 
@@ -52,6 +53,11 @@ Each test runs on a freshly migrated database.
   - Progress summaries.
   - Export excludes credentials.
   - Scoped deletion removes exactly the requested data.
+- **Sign-in sessions (`sessions.test.ts`).**
+  - A token works only while its session is active; ending it refuses the same token.
+  - Tampered tokens, unknown ids, tokens without an id and expired sessions are refused.
+  - The device list marks the current device, stores no full user agent, and "sign out of all other devices" keeps only this one.
+  - Sessions that ended over 30 days ago are pruned.
 
 ## End-to-end (`tests/e2e/app.spec.ts`)
 
@@ -67,6 +73,7 @@ This is a single serial journey through the production build. It runs on Chromiu
 8. "I have chest pain" produces the 911 message and pauses workouts.
 9. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
 10. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
+11. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
 
 ## Manual checks (need real accounts or devices)
 

@@ -151,3 +151,17 @@ test("progress and settings render; test notification; export excludes secrets",
   const body = await r.text();
   expect(body).not.toMatch(/scrypt:|APP_ENCRYPTION_KEY|"v1\.[A-Za-z0-9_-]+\./);
 });
+
+test("signing out ends the session on the server, not just in the browser", async ({ playwright, baseURL }) => {
+  await go("/settings");
+  await expect(page.getByRole("heading", { name: "Signed-in devices" })).toBeVisible();
+  await expect(page.getByText("This device", { exact: true })).toBeVisible();
+  const cookie = (await page.context().cookies()).find((c) => c.name === "coach_session");
+  expect(cookie?.value).toBeTruthy();
+  await page.getByRole("button", { name: "Sign out", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  // Replaying the old cookie from somewhere else must not work.
+  const replay = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { cookie: `coach_session=${cookie!.value}` } });
+  expect((await replay.get("/api/profile")).status()).toBe(401);
+  await replay.dispose();
+});

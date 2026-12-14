@@ -458,3 +458,37 @@ export function LogoutButton() {
     </button>
   );
 }
+
+export function SignedInDevices({ sessions }: { sessions: Array<{ id: string; device: string; lastSeen: string; current: boolean }> }) {
+  const { msg, busy, save } = useSave();
+  const others = sessions.filter((s) => !s.current);
+  return (
+    <div>
+      <ul className="divide-y divide-line text-[15px]" aria-label="Signed-in devices">
+        {sessions.map((s) => (
+          <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+            <div>
+              <p>
+                {s.device}
+                {s.current && <span className="ml-2 text-[13px] text-slate">This device</span>}
+              </p>
+              <p className="hint text-[13px]">Last active {s.lastSeen}</p>
+            </div>
+            {!s.current && (
+              <button className="btn-quiet" disabled={busy} aria-label={`Sign out ${s.device}`} onClick={() => save(() => api("/api/sessions", { body: { action: "end", id: s.id } }), "Signed out.")}>
+                Sign out
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 && (
+        <button className="btn-quiet mt-3" disabled={busy} onClick={() => save(() => api("/api/sessions", { body: { action: "end-others" } }), "Signed out of every other device.")}>
+          Sign out of all other devices
+        </button>
+      )}
+      {others.length === 0 && <p className="hint mt-2 text-[13px]">No other devices are signed in.</p>}
+      <Msg m={msg} />
+    </div>
+  );
+}

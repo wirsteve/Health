@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySessionToken, authBypassEnabled } from "@/server/session";
+import { SESSION_COOKIE, authBypassEnabled } from "@/server/session";
+import { activeSessionId } from "@/server/services/sessions";
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/health", "/api/ingest/health", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
 
@@ -17,7 +18,12 @@ export async function proxy(req: NextRequest) {
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
   if (authBypassEnabled()) return NextResponse.next();
 
-  const ok = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+  // The signed cookie must also match a session that hasn't been signed out. If the database
+  // can't be reached, fail closed.
+  const ok = await activeSessionId(req.cookies.get(SESSION_COOKIE)?.value).catch((e: unknown) => {
+    console.error("[proxy] session check failed:", e instanceof Error ? e.message : e);
+    return null;
+  });
   if (ok) return NextResponse.next();
 
   if (pathname.startsWith("/api/")) {

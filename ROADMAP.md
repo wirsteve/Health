@@ -55,7 +55,6 @@ These need the owner's accounts or devices and can't be done from the developmen
 ### Later
 
 - **Account and data hygiene.**
-  - Revocable sessions: a server-side session list, so logout invalidates the token.
   - Encryption-key rotation command.
   - Automated encrypted backups (pg_dump plus age or restic) with a restore test.
 - **Recipe import.** Pin the resolved address in recipe import (closes the DNS-rebinding gap in SECURITY.md).

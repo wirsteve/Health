@@ -549,3 +549,21 @@ export const auditLog = pgTable("audit_log", {
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// Sign-in sessions. The cookie is a signed token whose `jti` must match a row
+// here that is neither revoked nor expired, so signing out really ends it.
+// Only a coarse device label is kept (no IP address, no full user agent).
+// ---------------------------------------------------------------------------
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    device: text("device").notNull().default(""),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("sessions_expires_idx").on(t.expiresAt)],
+);

@@ -207,3 +207,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** The repository holds no name, age, height, weight or goal for any real person. Profile defaults are neutral (an empty name, age 40, 175 cm), and onboarding requires a name and a goal weight before it continues. Examples in tests, the demo seed and the glossary use made-up values.
 
 **Why.** The repository may be public, and anyone can read a public repository and its history. Personal values belong in the database, entered through onboarding, never in source. Applied migrations (`0000`) keep their old default because an applied migration must not be edited; anyone who wants that removed from history should make the repository private or rewrite its history deliberately.
+
+### D-025: Server-side sessions behind the signed cookie
+
+**Decision.** The cookie stays a signed HS256 token, and it now carries a random session id (`jti`). The proxy accepts it only if a `sessions` row with that id exists, isn't signed out and hasn't expired. Signing out marks the row ended. Settings → Signed-in devices lists active rows and can end them. A row keeps only a coarse device label, never an IP address or the full user agent. If the database can't be reached, the proxy refuses the request.
+
+**Why.** A stateless token stayed valid for 30 days after signing out, so a copied cookie could not be cancelled except by rotating `SESSION_SECRET`. One primary-key lookup per request is cheap for a single user. The signature is kept so random guesses are rejected before the database is touched.

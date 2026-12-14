@@ -10,7 +10,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 
 | Threat | Mitigation |
 |---|---|
-| Someone on the network opens the app | Passphrase login. Session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when served over HTTPS. The app binds to `127.0.0.1` and is meant to be reached through Tailscale or an HTTPS reverse proxy. |
+| Someone on the network opens the app | Passphrase login. Session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when served over HTTPS. Each sign-in creates a server-side session; signing out ends it on the server, and Settings → Signed-in devices can end any other device's session. The app binds to `127.0.0.1` and is meant to be reached through Tailscale or an HTTPS reverse proxy. |
 | Passphrase guessing | scrypt hash (N=16384, r=8, p=1, random salt) compared in constant time. Login is rate-limited to 8 attempts per IP and 30 overall per 15 minutes. Failures are audit-logged. |
 | Cross-site request forgery | `src/proxy.ts` rejects state-changing `/api/*` requests whose `Origin` is not this host. `SameSite=Lax` keeps the cookie off cross-site POSTs. |
 | Cross-site scripting, clickjacking | React escaping; CSP `default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`; `X-Frame-Options: DENY`; `nosniff`. |
@@ -28,7 +28,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | Secret | Where it lives | If it leaks |
 |---|---|---|
 | `APP_PASSPHRASE_HASH` | `.env` | Offline guessing becomes possible. Change the passphrase (`pnpm hash-passphrase`) |
-| `SESSION_SECRET` | `.env` | Sessions can be forged. Rotate it, which signs everyone out |
+| `SESSION_SECRET` | `.env` | Signatures can be forged, but a forged token still needs a live session id from the database. Rotate it, which signs everyone out |
 | `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. There is no automatic re-encryption tool yet: export, reset and re-enter. |
 | `POSTGRES_PASSWORD` | `.env` | Only reachable from the Compose network |
 | `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
@@ -61,12 +61,11 @@ Food product images from Open Food Facts load directly in the browser (CSP `img-
 
 These are accepted for a single-user deployment behind Tailscale or HTTPS. Revisit them before exposing the app more widely.
 
-1. **Stateless sessions.** A session token stays valid until it expires (30 days), even after logout. Rotating `SESSION_SECRET` revokes all of them.
-2. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
-3. **DNS rebinding in recipe import.** The address check and the connection do separate DNS lookups, so a hostile DNS server could race them. Fixing it means pinning the resolved address in a custom HTTP agent.
-4. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
-5. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
-6. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
+1. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
+2. **DNS rebinding in recipe import.** The address check and the connection do separate DNS lookups, so a hostile DNS server could race them. Fixing it means pinning the resolved address in a custom HTTP agent.
+3. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
+4. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
+5. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
 
 ## For contributors
 

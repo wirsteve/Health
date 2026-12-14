@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton } from "@/components/settings-sections";
+import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices } from "@/components/settings-sections";
 import { getProfile, getSafetyStatus, getPrivateHealth } from "@/server/services/profile";
 import { listIntegrationsPublic } from "@/server/services/integrations";
 import { pelotonStatus } from "@/server/services/peloton";
@@ -8,7 +8,15 @@ import { catalogStats } from "@/server/services/classes";
 import { listMemories } from "@/server/services/coach";
 import { listDecisions } from "@/server/services/decisions";
 import { vapidPublicKey } from "@/server/services/notify";
-import { fmtWeight } from "@/lib/format";
+import { fmtWeight, timeAgo } from "@/lib/format";
+import { listSessions } from "@/server/services/sessions";
+import { currentSessionId } from "@/server/current-session";
+
+async function devices() {
+  const now = Date.now();
+  const list = await listSessions(await currentSessionId());
+  return list.map((s) => ({ id: s.id, device: s.device, current: s.current, lastSeen: s.current ? "now" : timeAgo(s.lastSeenAt, now) }));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +48,7 @@ const EDIT_LINKS = [
 ];
 
 export default async function SettingsPage() {
-  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40)]);
+  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices()]);
   const ct = (profile.clinicianTargets ?? {}) as { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; note?: string };
   const meta = peloton.meta as { username?: string };
   const stats = catalog as { total?: number; count?: number };
@@ -132,6 +140,10 @@ export default async function SettingsPage() {
               ))}
             </ol>
           )}
+        </Section>
+
+        <Section id="devices" title="Signed-in devices">
+          <SignedInDevices sessions={sessions} />
         </Section>
 
         <Section id="privacy" title="Your data">

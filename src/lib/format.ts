@@ -37,3 +37,14 @@ export function zoneOf(intensity: string, kind?: string) {
 export function hourIn(timeZone: string, now = new Date()) {
   return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
 }
+
+/** "just now", "12 min ago", "3 h ago", "yesterday", "5 days ago". */
+export function timeAgo(iso: string, now: number): string {
+  const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (min < 2) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}

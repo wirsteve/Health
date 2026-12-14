@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **Signed-in devices.** Settings lists each signed-in device (a coarse label such as "Safari on iPhone" and when it was last active) and can sign out one device or all others.
+
+### Security
+
+- **Sessions are revocable.** Each sign-in creates a server-side session that the cookie must match. Signing out now ends the session on the server, so a copied cookie stops working. Sessions from before this change are refused; sign in again once after upgrading. Ended sessions are deleted after 30 days.
+
 ### Changed
 
 - **Profile defaults are generic.** The code no longer ships a name, age, height or goal for a specific person. Onboarding now asks for your first name and goal weight and checks your age (18 or older). Greetings drop the name when none is set. Migration `0002` changes the column defaults only; existing profiles keep their values.

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { verifyPassphrase } from "@/server/crypto";
-import { createSessionToken, sessionCookieOptions, SESSION_COOKIE } from "@/server/session";
+import { sessionCookieOptions, SESSION_COOKIE } from "@/server/session";
+import { startSession } from "@/server/services/sessions";
 import { rateLimit } from "@/server/rate-limit";
 import { audit } from "@/server/services/audit";
 
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That passphrase didn't match." }, { status: 401 });
   }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE, await createSessionToken(), sessionCookieOptions);
+  const session = await startSession(req.headers.get("user-agent"));
+  res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions);
   await audit("auth.login", {}).catch(() => undefined);
   return res;
 }
