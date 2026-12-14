@@ -46,6 +46,7 @@ Each test runs on a freshly migrated database.
   - Private health answers are encrypted at rest.
   - A check-in adjusts today's session.
   - Food logging updates the day's totals.
+  - With "Dumbbells" ticked and sizes set, strength sessions from level 3 use dumbbells and carry a weight guide; class choices limit the swaps; unticking "Dumbbells" returns to bodyweight.
 - **Peloton (fixture mode).**
   - Sync imports rides and matches them to planned sessions.
   - CSV import skips duplicates.
@@ -79,12 +80,12 @@ This is a single serial journey through the production build. It runs with an iP
 
 1. A wrong passphrase is rejected with a message; the right one opens onboarding.
 2. The API returns 401 without a session and 403 for cross-origin writes.
-3. The full onboarding wizard, including connecting Peloton, builds the first week.
+3. The full onboarding wizard, including choosing dumbbell sizes and connecting Peloton, builds the first week.
 4. The Peloton password appears nowhere in the export or integration data.
 5. Today: the check-in adapts the session; demo classes are labelled and have no "Open in Peloton" link.
 6. Nutrition: describe a meal, estimate it, add it.
 7. Coach: "15 minutes", "what is resistance" and similar questions get rule-based answers.
-8. "I have chest pain" produces the 911 message and pauses workouts.
+8. "I have chest pain" produces the stop-and-call-911 reply (the test waits for the reply itself, not the footer) and pauses workouts.
 9. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
 10. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
 11. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.

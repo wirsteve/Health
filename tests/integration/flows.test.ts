@@ -67,6 +67,34 @@ describe("onboarding → plan → nutrition", () => {
     expect(res.readiness?.status).toMatch(/yellow|red/);
   });
 
+  it("uses the profile's dumbbells and class choices once the level allows", async () => {
+    const { training, profile } = await svc();
+    const { getDb, schema } = await import("@/db/client");
+    const { eq } = await import("drizzle-orm");
+    const { weekStart } = await import("@/core/dates");
+    const before = await profile.getProfile();
+    const st = await training.getProgramState();
+    await getDb().update(schema.programState).set({ level: 5 }).where(eq(schema.programState.id, 1));
+    await profile.updateProfile({ equipment: [...before.equipment, "dumbbells"], trainingPrefs: { ...before.trainingPrefs, dumbbellsLb: [3, 30], pelotonExtras: ["walk"] } });
+    const t = await profile.today();
+    const rows = await training.regenerateWeek(weekStart(t), "test");
+    const future = rows.filter((r) => r.date >= t && r.status === "planned");
+    const strength = future.filter((r) => r.kind === "strength");
+    for (const r of strength) {
+      expect(r.title).toMatch(/^Dumbbell strength/);
+      expect((r.detail as { weightGuide?: string[] }).weightGuide?.join(" ")).toContain("30 lb");
+    }
+    const swaps = future.flatMap((r) => (r.detail as { swaps?: { classSearch?: { discipline: string } }[] }).swaps ?? []);
+    expect(swaps.every((o) => o.classSearch?.discipline === "walking")).toBe(true);
+    // Without the "Dumbbells" tick the sizes are ignored.
+    await profile.updateProfile({ equipment: before.equipment });
+    const plain = await training.regenerateWeek(weekStart(t), "test");
+    expect(plain.filter((r) => r.date >= t && r.kind === "strength").every((r) => r.title.startsWith("Bodyweight"))).toBe(true);
+    await profile.updateProfile({ trainingPrefs: before.trainingPrefs });
+    await getDb().update(schema.programState).set({ level: st.level }).where(eq(schema.programState.id, 1));
+    await training.regenerateWeek(weekStart(t), "test");
+  });
+
   it("symptom in a check-in pauses exercise; user must confirm to resume", async () => {
     const { training } = await svc();
     const r = await training.recordCheckin({ kind: "evening", notes: "felt chest pressure on the bike" });

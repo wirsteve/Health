@@ -6,6 +6,8 @@ import { Chips, Field, YesNo } from "@/components/ui/choice";
 import type { Profile, PrivateHealth } from "@/server/services/profile";
 import type { ScreeningResult } from "@/core/safety/screening";
 import { LB_PER_KG, CM_PER_IN } from "@/core/units";
+import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
+import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, value) => ({ value, label }));
 const STEPS = ["Welcome", "About you", "Your week", "Health check", "Health details", "Food & family", "Equipment", "Peloton", "Ready"] as const;
@@ -365,6 +367,30 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
               value={p.equipment}
               onChange={(v) => setP({ ...p, equipment: v })}
             />
+          </div>
+          {p.equipment.includes("dumbbells") && (
+            <div>
+              <p className="mb-2 text-[15px] font-medium">Which dumbbell pairs? (lb)</p>
+              <Chips
+                label="Dumbbell pairs in pounds"
+                multi
+                options={DUMBBELL_SIZES_LB.map((n) => ({ value: n as number, label: String(n) }))}
+                value={p.trainingPrefs.dumbbellsLb ?? []}
+                onChange={(v) => setP({ ...p, trainingPrefs: { ...p.trainingPrefs, dumbbellsLb: [...v].sort((x, y) => x - y) } })}
+              />
+              <p className="hint mt-1 text-[13px]">Strength days start using them after four weeks of learning the moves without weight.</p>
+            </div>
+          )}
+          <div>
+            <p className="mb-2 text-[15px] font-medium">Peloton classes besides the bike</p>
+            <Chips
+              label="Peloton classes besides the bike"
+              multi
+              options={PELOTON_EXTRAS.map((x) => ({ value: x.key, label: x.label }))}
+              value={p.trainingPrefs.pelotonExtras ?? ALL_EXTRAS}
+              onChange={(v) => setP({ ...p, trainingPrefs: { ...p.trainingPrefs, pelotonExtras: v as PelotonExtra[] } })}
+            />
+            <p className="hint mt-1 text-[13px]">These show up as swaps for easy rides, short add-ons and rest-day extras. They never change your targets.</p>
           </div>
           <Field label="Peloton instructors you like (optional)">
             <input className="field" value={p.trainingPrefs.favoriteInstructors.join(", ")} onChange={(e) => setP({ ...p, trainingPrefs: { ...p.trainingPrefs, favoriteInstructors: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} />

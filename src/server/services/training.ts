@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays, daysBetween, weekStart as mondayOf } from "@/core/dates";
 import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSearch } from "@/core/training/program";
+import { ALL_EXTRAS } from "@/core/training/variety";
 import { assessReadiness, applyReadiness, type Readiness, type ReadinessInput } from "@/core/training/readiness";
 import { evaluateProgression, returnFromBreak, type WeekStats } from "@/core/training/progression";
 import { rescheduleMissed } from "@/core/training/reschedule";
@@ -56,6 +57,11 @@ export async function ensureWeekPlan(date: string): Promise<PlannedRow[]> {
   return regenerateWeek(ws, "Weekly plan created");
 }
 
+/** The dumbbells the plan may use: only when "Dumbbells" is ticked and sizes are given. */
+export function gearOf(profile: { equipment: string[]; trainingPrefs: { dumbbellsLb?: number[] } }): { dumbbellsLb: number[] } | undefined {
+  return profile.equipment.includes("dumbbells") && profile.trainingPrefs.dumbbellsLb?.length ? { dumbbellsLb: profile.trainingPrefs.dumbbellsLb } : undefined;
+}
+
 /** (Re)generate the remaining days of a week. Completed sessions and past days are kept. */
 export async function regenerateWeek(ws: string, reason: string): Promise<PlannedRow[]> {
   const db = getDb();
@@ -78,6 +84,8 @@ export async function regenerateWeek(ws: string, reason: string): Promise<Planne
     deload,
     safetyHold: safety.hold,
     dislikedWorkouts: profile.trainingPrefs.dislikedWorkouts,
+    equipment: gearOf(profile),
+    extras: profile.trainingPrefs.pelotonExtras ?? ALL_EXTRAS,
   });
   const keepFrom = ws < t ? t : ws;
   await db.delete(schema.plannedWorkouts).where(and(gte(schema.plannedWorkouts.date, keepFrom), lte(schema.plannedWorkouts.date, we), eq(schema.plannedWorkouts.status, "planned")));

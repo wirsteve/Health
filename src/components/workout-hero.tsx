@@ -21,6 +21,33 @@ export interface SessionVM {
   detail: SessionDetail & { adjustmentNote?: string; swapNote?: string; originalTitle?: string; routineKey?: string };
   class: { id: string; title: string; instructor: string | null; durationMin: number; difficulty: number | null; url: string; verified: boolean; demo: boolean } | null;
   searchGuide: string | null;
+  /** Other Peloton classes at the same effort, and optional extras, with search steps. */
+  swaps?: OptionVM[];
+  addOns?: OptionVM[];
+}
+
+export interface OptionVM {
+  title: string;
+  description: string;
+  minutes: number;
+  guide: string | null;
+}
+
+function Options({ title, intro, list }: { title: string; intro?: string; list: OptionVM[] }) {
+  return (
+    <div>
+      <p className="font-semibold">{title}</p>
+      {intro && <p className="hint">{intro}</p>}
+      <ul className="mt-1 space-y-2">
+        {list.map((o) => (
+          <li key={o.title}>
+            <span className="font-medium">{o.title}.</span> <span className="hint">{o.description}</span>
+            {o.guide && <p className="hint mt-0.5 text-[14px]">{o.guide}</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 const DISCIPLINE: Record<string, string> = { ride: "cycling", strength: "strength", mobility: "stretching", yoga: "yoga", walk: "walking", meditation: "meditation" };
@@ -141,6 +168,18 @@ export function WorkoutHero({ s, primary = true }: { s: SessionVM; primary?: boo
             ) : null,
           )}
           {s.detail.pelotonTips && <p className="hint">{s.detail.pelotonTips}</p>}
+          {s.detail.weightGuide?.length ? (
+            <div>
+              <p className="font-semibold">Which weights to grab</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {s.detail.weightGuide.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {s.swaps?.length ? <Options title="Not feeling the bike? Swap it" intro="Same effort, different class. Mark this workout done afterwards; the minutes count the same." list={s.swaps} /> : null}
+          {s.addOns?.length ? <Options title={s.kind === "rest" ? "Optional on a rest day" : "Optional extras"} list={s.addOns} /> : null}
           {s.detail.routineKind && (s.kind === "strength" || s.kind === "mobility") && (
             <Link className="font-semibold text-spruce" href={`/training/session/${s.id}`}>
               Open the exercise guide

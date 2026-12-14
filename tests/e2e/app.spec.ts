@@ -90,6 +90,11 @@ test("onboarding wizard builds the first week", async () => {
   await next();
   await expect(page.getByRole("heading", { name: "Food & family" })).toBeVisible();
   await next();
+  await page.getByRole("group", { name: "Equipment" }).getByRole("button", { name: "Dumbbells" }).click();
+  const sizes = page.getByRole("group", { name: "Dumbbell pairs in pounds" });
+  await sizes.getByRole("button", { name: "3", exact: true }).click();
+  await sizes.getByRole("button", { name: "30", exact: true }).click();
+  await expect(sizes.getByRole("button", { name: "30", exact: true })).toHaveAttribute("aria-pressed", "true");
   await next(); // Equipment
   await expect(page.getByRole("heading", { name: "Peloton" })).toBeVisible();
   await page.getByLabel("Peloton email or username").fill("demo");

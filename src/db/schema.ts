@@ -110,6 +110,10 @@ export interface TrainingPrefs {
   musicGenres: string[];
   dislikedWorkouts: string[];
   explicitOk: boolean;
+  /** Dumbbell pairs owned, in pounds (training/equipment.ts). */
+  dumbbellsLb?: number[];
+  /** Peloton class types beyond cycling to offer (training/variety.ts). Unset means all. */
+  pelotonExtras?: Array<"yoga" | "walk" | "cardio" | "arms" | "meditation">;
 }
 export interface NotificationPrefs {
   morningTime: string;

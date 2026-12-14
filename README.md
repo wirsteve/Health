@@ -137,7 +137,7 @@ Anthropic API keys come from <https://console.anthropic.com>. Usage is billed by
 | Tab | Purpose |
 |---|---|
 | **Today** | Morning check-in, today's session (adjusted to how you feel), food so far, the coach's note |
-| **Training** | This week's plan with reschedule, shorten and swap actions; guided bodyweight sessions with a rest timer; logging and Peloton sync |
+| **Training** | This week's plan with reschedule, shorten and swap actions; guided strength sessions with a rest timer (with your dumbbells once you've picked their sizes in Settings → Equipment); swaps for easy rides and optional yoga, arms, walks or meditation; logging and Peloton sync |
 | **Nutrition** | Targets and what's left today; log food six ways; favorites and repeat; marking a day complete |
 | **Meals** | Week plan for the family, recipes, pantry, "use what I have", grocery list by department |
 | **Progress** | Trend weight vs. daily noise, adherence, like-for-like Peloton output, aerobic minutes vs. the guideline |

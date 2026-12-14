@@ -5,7 +5,7 @@ import { GLOSSARY } from "@/core/training/glossary";
 import { getLevel } from "@/core/training/levels";
 import { comparisonKey, familyLabel } from "@/core/analytics/progress";
 import { searchGuide } from "@/core/training/classes";
-import type { ClassSearch, SessionDetail } from "@/core/training/program";
+import type { ClassSearch, SessionDetail, ShortOption } from "@/core/training/program";
 import { applyGuardrails } from "@/core/safety/guardrails";
 import { getLlm } from "@/integrations/llm";
 import { getProfile, getSafetyStatus, today as todayDate } from "./profile";
@@ -63,7 +63,14 @@ export async function sessionView(p: PlannedRow) {
         }
       : null,
     searchGuide: search ? searchGuide(search) : null,
+    swaps: (detail.swaps ?? []).map(optionView),
+    addOns: (detail.addOns ?? []).map(optionView),
   };
+}
+
+/** A swap or add-on with its Peloton search steps written out (never a named class). */
+function optionView(o: ShortOption) {
+  return { title: o.title, description: o.description, minutes: o.minutes, guide: o.classSearch ? searchGuide(o.classSearch) : null };
 }
 
 /** Pick the next beginner concept to teach (gradually, by phase). */

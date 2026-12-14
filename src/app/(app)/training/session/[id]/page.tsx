@@ -8,14 +8,15 @@ import { RestTimer } from "@/components/rest-timer";
 import { routineForSession } from "@/core/training/routines";
 import { getExercise } from "@/core/training/exercises";
 import type { RoutineDef, RoutineBlock } from "@/core/types";
-import { getSafetyStatus } from "@/server/services/profile";
+import { getProfile, getSafetyStatus } from "@/server/services/profile";
+import { gearOf, getProgramState } from "@/server/services/training";
 
 export const dynamic = "force-dynamic";
 
 function dose(b: RoutineBlock) {
   const per = b.perSide ? " each side" : "";
   const work = b.reps ? `${b.reps} reps${per}` : b.seconds ? `${b.seconds} s${per}` : "";
-  return b.sets > 1 ? `${b.sets} sets × ${work}` : work;
+  return (b.sets > 1 ? `${b.sets} sets × ${work}` : work) + (b.load ? `, ${b.load}` : "");
 }
 
 function Routine({ r, label }: { r: RoutineDef; label: string }) {
@@ -83,7 +84,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const s = (await sessionView(row)) as unknown as SessionVM;
   const safety = await getSafetyStatus();
   const d = s.detail as SessionVM["detail"] & { routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" };
-  const r = routineForSession({ kind: s.kind, minutes: s.minutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant });
+  const [profile, st] = await Promise.all([getProfile(), getProgramState()]);
+  const r = routineForSession({ kind: s.kind, minutes: s.minutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
 
   return (
     <div className="space-y-5 pt-4">
