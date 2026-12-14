@@ -35,7 +35,7 @@ jobs:
 
       - name: Refuse committed secrets or personal data
         run: |
-          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|(^|/)(data|private|backups|exports|uploads)/|export\.xml$|\.sql\.gz$|\.dump$' | grep -v '^\.env\.example$' || true)
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|(^|/)(data|private|backups|exports|uploads)/|export\.xml$|\.sql\.gz$|\.dump$' | grep -v -e '^\.env\.example$' -e '^tests/fixtures/' || true)
           if [ -n "$bad" ]; then echo "These files must not be committed:"; echo "$bad"; exit 1; fi
 
       - uses: pnpm/action-setup@v4

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE HealthData [
+<!-- HealthKit Export Version: 14 -->
+<!ELEMENT HealthData (ExportDate,Me,(Record|Correlation|Workout|ActivitySummary|ClinicalRecord|Audiogram|VisionPrescription)*)>
+<!ATTLIST HealthData
+  locale CDATA #REQUIRED
+>
+<!ELEMENT ExportDate EMPTY>
+<!ATTLIST ExportDate
+  value CDATA #REQUIRED
+>
+<!ELEMENT Record ((MetadataEntry|HeartRateVariabilityMetadataList)*)>
+<!ATTLIST Record
+  type          CDATA #REQUIRED
+  unit          CDATA #IMPLIED
+  value         CDATA #IMPLIED
+  sourceName    CDATA #REQUIRED
+  startDate     CDATA #REQUIRED
+  endDate       CDATA #REQUIRED
+>
+]>
+<HealthData locale="en_US">
+ <ExportDate value="2024-01-20 09:00:00 -0500"/>
+ <Me HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexMale"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="lb" creationDate="2023-12-31 07:00:00 -0500" startDate="2023-12-31 07:00:00 -0500" endDate="2023-12-31 07:00:00 -0500" value="224"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="lb" creationDate="2024-01-15 19:00:00 -0500" startDate="2024-01-15 19:00:00 -0500" endDate="2024-01-15 19:00:00 -0500" value="223"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Smart Scale" unit="lb" creationDate="2024-01-15 07:01:00 -0500" startDate="2024-01-15 07:01:00 -0500" endDate="2024-01-15 07:01:00 -0500" value="220">
+  <MetadataEntry key="HKWasUserEntered" value="0"/>
+ </Record>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Smart Scale" unit="kg" startDate="2024-01-16 06:50:00 -0500" endDate="2024-01-16 06:50:00 -0500" value="99.5"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="kg" startDate="2024-01-17 06:50:00 -0500" endDate="2024-01-17 06:50:00 -0500" value="5"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Apple Watch" unit="count/min" startDate="2024-01-15 00:05:00 -0500" endDate="2024-01-15 23:55:00 -0500" value="60"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Apple Watch" unit="count/min" startDate="2024-01-15 12:05:00 -0500" endDate="2024-01-15 23:55:00 -0500" value="62"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Apple Watch" unit="count/min" startDate="2024-01-16 00:05:00 -0500" endDate="2024-01-16 23:55:00 -0500" value="400"/>
+ <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Apple Watch" unit="ms" startDate="2024-01-15 03:00:00 -0500" endDate="2024-01-15 03:01:00 -0500" value="45">
+  <HeartRateVariabilityMetadataList>
+   <InstantaneousBeatsPerMinute bpm="58" time="3:00:01.00 AM"/>
+  </HeartRateVariabilityMetadataList>
+ </Record>
+ <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Apple Watch" unit="ms" startDate="2024-01-15 05:00:00 -0500" endDate="2024-01-15 05:01:00 -0500" value="55"/>
+ <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Apple Watch" unit="count/min" startDate="2024-01-15 09:00:00 -0500" endDate="2024-01-15 09:00:00 -0500" value="88"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="2024-01-15 08:00:00 -0500" endDate="2024-01-15 09:00:00 -0500" value="3000"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="2024-01-15 12:00:00 -0500" endDate="2024-01-15 13:00:00 -0500" value="2000"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Apple Watch" unit="count" startDate="2024-01-15 08:00:00 -0500" endDate="2024-01-15 09:00:00 -0500" value="4000"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Apple Watch" unit="count" startDate="2024-01-15 12:00:00 -0500" endDate="2024-01-15 13:00:00 -0500" value="2500"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="2024-01-16 10:00:00 -0500" endDate="2024-01-16 11:00:00 -0500" value="8000"/>
+ <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="Apple Watch" unit="kcal" startDate="2024-01-15 08:00:00 -0500" endDate="2024-01-15 09:00:00 -0500" value="300"/>
+ <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="Apple Watch" unit="kcal" startDate="2024-01-15 17:00:00 -0500" endDate="2024-01-15 18:00:00 -0500" value="150"/>
+ <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="iPhone" unit="kcal" startDate="2024-01-15 08:00:00 -0500" endDate="2024-01-15 09:00:00 -0500" value="200"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-15 22:30:00 -0500" endDate="2024-01-16 06:45:00 -0500" value="HKCategoryValueSleepAnalysisInBed"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-15 23:00:00 -0500" endDate="2024-01-16 01:00:00 -0500" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-16 01:00:00 -0500" endDate="2024-01-16 02:00:00 -0500" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-16 01:30:00 -0500" endDate="2024-01-16 03:00:00 -0500" value="HKCategoryValueSleepAnalysisAsleepREM"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-16 03:00:00 -0500" endDate="2024-01-16 03:30:00 -0500" value="HKCategoryValueSleepAnalysisAwake"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2024-01-16 03:30:00 -0500" endDate="2024-01-16 06:30:00 -0500" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Sleep App" startDate="2024-01-15 23:30:00 -0500" endDate="2024-01-16 06:00:00 -0500" value="HKCategoryValueSleepAnalysisAsleepUnspecified"/>
+ <Workout workoutActivityType="HKWorkoutActivityTypeCycling" duration="30" durationUnit="min" totalDistance="10" totalDistanceUnit="mi" totalEnergyBurned="250" totalEnergyBurnedUnit="kcal" sourceName="Peloton" sourceVersion="1" creationDate="2024-01-15 18:35:00 -0500" startDate="2024-01-15 18:00:00 -0500" endDate="2024-01-15 18:30:00 -0500">
+  <MetadataEntry key="HKIndoorWorkout" value="1"/>
+ </Workout>
+ <Workout workoutActivityType="HKWorkoutActivityTypeTraditionalStrengthTraining" duration="25.5" durationUnit="min" sourceName="Apple Watch" startDate="2024-01-16 17:00:00 -0500" endDate="2024-01-16 17:25:30 -0500">
+  <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2024-01-16 17:00:00 -0500" duration="10" durationUnit="min"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" startDate="2024-01-16 17:00:00 -0500" endDate="2024-01-16 17:25:30 -0500" sum="150.4" unit="kcal"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierBasalEnergyBurned" startDate="2024-01-16 17:00:00 -0500" endDate="2024-01-16 17:25:30 -0500" sum="40" unit="kcal"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" startDate="2024-01-16 17:00:00 -0500" endDate="2024-01-16 17:25:30 -0500" average="110.2" minimum="80" maximum="140" unit="count/min"/>
+ </Workout>
+ <Workout workoutActivityType="HKWorkoutActivityTypeWalking" duration="40" durationUnit="min" sourceName="Apple Watch" startDate="2024-01-17 12:00:00 -0500" endDate="2024-01-17 12:40:00 -0500">
+  <WorkoutStatistics type="HKQuantityTypeIdentifierDistanceWalkingRunning" sum="3.2" unit="km"/>
+  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" sum="502" unit="kJ"/>
+ </Workout>
+ <Workout workoutActivityType="HKWorkoutActivityTypeSwimming" duration="20" durationUnit="min" sourceName="Apple Watch" startDate="2024-01-18 07:00:00 -0500" endDate="2024-01-18 07:20:00 -0500"/>
+ <ActivitySummary dateComponents="2024-01-15" activeEnergyBurned="450" activeEnergyBurnedGoal="500" activeEnergyBurnedUnit="Cal"/>
+</HealthData>
