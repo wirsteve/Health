@@ -31,7 +31,14 @@ test.beforeAll(async ({ browser }) => {
     console.log(`[pageerror] ${e.message}\n${e.stack ?? ""}`);
   });
   page.on("requestfailed", (r) => console.log(`[requestfailed] ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
-  page.on("console", (m) => m.type() === "error" && console.log(`[console] ${m.text()}`));
+  page.on("console", (m) => (m.type() === "error" || m.text().startsWith("[diag]")) && console.log(`[console] ${m.text()}`));
+  page.on("response", (r) => {
+    if (r.url().includes("_rsc=") || r.status() >= 400) console.log(`[response] ${r.status()} ${r.request().method()} ${r.url()}`);
+  });
+  // Diagnostics for the WebKit run: when the service worker takes control of the page.
+  await page.addInitScript(() => {
+    navigator.serviceWorker?.addEventListener("controllerchange", () => console.log("[diag] service worker took control"));
+  });
 });
 
 test("rejects a wrong passphrase and accepts the right one", async () => {

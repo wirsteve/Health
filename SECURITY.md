@@ -58,6 +58,10 @@ Food product images from Open Food Facts load directly in the browser (CSP `img-
 - **Delete.** Removes data by scope: food, training, health, coach, or everything. You must type `DELETE` to confirm. Deletions are audit-logged, without the deleted content.
 - **Audit log.** Records logins, failed logins, safety holds, imports, permission and credential changes, exports and deletions. It never records secrets or health details.
 
+## Dependency advisories
+
+- **CVE-2026-44575 (Next.js).** Prefetch-specific route variants could bypass authorization done in middleware or a proxy, in Next.js 15.2.0 up to 15.5.16 and 16.x before 16.2.5. This app uses a newer, fixed release and also checks the session in `src/proxy.ts` for every matched path, prefetch requests included. Keep Next.js updated.
+
 ## Known gaps
 
 These are accepted for a single-user deployment behind Tailscale or HTTPS. Revisit them before exposing the app more widely.
