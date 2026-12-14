@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A phone-sized personal trainer for a complete beginner with a desk job and an indoor bike. Today opens with a bike-console readout of the workout (minutes, effort out of 10, resistance) and the rest of the day as a short checklist: a check-in, the class to find, desk breaks, one food habit and one idea to learn. Strength days use your own dumbbells once you have learned the moves, and easy rides can be swapped for Peloton outdoor walks or low-impact cardio, with optional yoga, arms and meditation classes. A food tab builds one small eating habit at a time instead of a diet. It imports Apple Health and Peloton workout files and can add workouts and desk-break reminders to Google Calendar.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+<!--APP-HEAD-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -128,7 +129,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px;margin:0}
 .btn{font:700 17px/1 Barlow,sans-serif;border:0;border-radius:14px;padding:0 20px;min-height:52px;background:var(--acc);color:var(--on-acc);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
 .btn.ghost{background:var(--soft);color:var(--ink)}
 .btn.wide{width:100%}.btn.danger{background:var(--alert);color:var(--bg)}
-.row{display:flex;gap:10px}.row .btn{flex:1}
+.row{display:flex;gap:10px;margin:6px 0 10px}.row .btn,.row .file{flex:1;margin:0}
 .link{background:none;border:0;padding:8px 0;min-height:44px;font:600 16px Barlow,sans-serif;color:var(--acc-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .link.danger{color:var(--alert)}
 .file{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:var(--soft);font-weight:700;cursor:pointer;margin:6px 0 10px;position:relative}

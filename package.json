@@ -28,7 +28,8 @@
     "hash-passphrase": "tsx scripts/hash-passphrase.ts",
     "gen-keys": "tsx scripts/gen-keys.ts",
     "rotate-key": "tsx scripts/rotate-key.ts",
-    "pocket:build": "node scripts/build-pocket.mjs"
+    "pocket:build": "node scripts/build-pocket.mjs",
+    "app:build": "node scripts/build-pocket.mjs --app"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

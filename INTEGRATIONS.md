@@ -89,7 +89,11 @@ The file is streamed and parsed on the server and then discarded. Only these are
 
 The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, under Progress → Connect your data. It uses the same parser: the file is read on the device and never uploaded. It keeps daily numbers from the last 120 days and workouts. This is how the page reaches MyFitnessPal: in MyFitnessPal, allow it to write nutrition to Apple Health, then export. The import is manual; it is not live sync.
 
-### Google Calendar (pocket page only)
+### Phone calendar (installed phone app)
+
+**Status:** implemented and unit tested. Not yet tested on a real iPhone. The installed app has no connector, so "Add this week to my calendar" and "Remind me on work days" write an iCalendar file (`src/pocket/ics.ts`) on the phone: one event per remaining workout this week with a 15-minute alert, or three repeating weekday desk-break events marked free with an alert at the start. On iPhone the file opens straight into the calendar's **Add All** sheet; elsewhere it downloads. Each event has a stable id, so adding the week again after it changes updates calendars that honour ids. Others may show a duplicate.
+
+### Google Calendar (pocket page as a claude.ai artifact)
 
 **Status:** implemented, not yet tested end to end. As a claude.ai artifact, the Week tab's "Add this week to Google Calendar" button calls the viewer's own Google Calendar connector (`create_event` only). It creates one event per workout at the time set in Setup, with a 15-minute reminder. claude.ai asks the viewer to connect and approve; the page never sees a Google credential. Events it added are remembered, so pressing the button again doesn't duplicate them. It cannot edit or delete events. On Today, "Remind me on work days" creates three repeating weekday events (10:30, 13:30, 15:30, three minutes each, marked free so they don't block meetings) with a pop-up at the start, once.
 

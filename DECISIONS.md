@@ -273,3 +273,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** On the pocket page an imported outdoor walk or cardio class completes that day's easy ride when the ride offered it as a swap. Logs with no planned slot (extra walks, meditation, arms add-ons, yoga on a rest day) are kept in the history but never count toward the week's completed minutes.
 
 **Why.** A swap is the same minutes at the same effort, so doing it is doing the plan. Extras are optional by design; letting them count would let a week of short meditation classes stand in for missed rides and push a level-up the body hasn't earned. The server already counted only planned sessions.
+
+### D-036: Ship the coach as an installable web app, not an App Store app
+
+**Decision.** The pocket coach also builds as a standalone web app (`pnpm app:build`) published with GitHub Pages: a manifest and icon for Add to Home Screen, a service worker for offline use, local storage on the phone, a backup file, and calendar files for reminders. The claude.ai artifact build is unchanged.
+
+**Why.** The owner wants something that behaves like an app on their phone, not a page inside Claude, with as little setup as possible. A Home Screen web app needs no developer account, App Store review or yearly fee, and no server or database, and it updates when they next open it online. Push notifications on iPhone would need a server to send them, so reminders go through the phone's own calendar instead. Live Peloton sync also needs a server (Peloton's API can't be called from a web page), so imports stay file-based here; the full self-hosted app remains the route to automatic sync. Data that never leaves the phone is lost with the phone, so the app offers a backup file and says so on the You tab.

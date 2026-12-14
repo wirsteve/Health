@@ -4,7 +4,9 @@
  * full app (src/core) in the browser. Built by scripts/build-pocket.mjs.
  *
  * Saved data: the viewer's private db subtree when the page is served as a
- * claude.ai artifact, with a copy in this browser's localStorage.
+ * claude.ai artifact, with a copy in this browser's localStorage. Installed
+ * from the web (scripts/build-pocket.mjs --app) it keeps everything on the
+ * phone, offers backups, and writes calendar files instead of using a connector.
  */
 import { addDays, weekStart, WEEKDAY_NAMES } from "@/core/dates";
 import type { ISODate } from "@/core/types";
@@ -25,10 +27,11 @@ import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
 import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
 import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import { toIcs, type CalEvent } from "./ics";
 import type { ShortOption } from "@/core/training/program";
 import {
   EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
-  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -41,8 +44,15 @@ import {
     new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
+  // ---------------------------------------------------------------- mode
+  /** True inside claude.ai, where storage and Google Calendar come from Claude. False in the installed app. */
+  const IN_CLAUDE = typeof (window as unknown as { claude?: { use?: unknown } }).claude?.use === "function";
+  const INSTALLED = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
   // ---------------------------------------------------------------- storage
   const LS_KEY = "pocket-trainer-v1";
+  const HINT_KEY = "pocket-install-hint-hidden";
   type Db = {
     collection(p: string): { onSnapshot(next: (s: { docs: { id: string; data(): Record<string, unknown> | undefined }[]; metadata: { fromCache: boolean } }) => void, err?: (e: unknown) => void): () => void };
     doc(p: string): { set(d: Record<string, unknown>): Promise<void> };
@@ -50,7 +60,8 @@ import {
   let db: Db | null = null;
   let uid: string | null = null;
   let remoteReady = false;
-  let storeNote = "Saved in this browser only.";
+  const PHONE_NOTE = "Saved on this phone only. Download a backup now and then, so a new phone can pick up where you left off.";
+  let storeNote = IN_CLAUDE ? "Saved in this browser only." : PHONE_NOTE;
   const written = new Map<string, string>();
 
   function readLocal(): PocketState {
@@ -315,6 +326,7 @@ import {
   }
 
   let breakNote = "";
+  let breakHtml = "";
   function deskBreakItem(date: ISODate): string {
     if (date !== today()) return "";
     const db = deskBreaksFor(S, date);
@@ -327,7 +339,7 @@ import {
       body: `<p>Get up for two or three minutes every hour or two. No change of clothes, no sweat.</p><div class="exlist">${ideas}</div>
         ${db.done ? `<p><button class="link" data-act="break-undo">Take one off</button></p>` : ""}
         ${S.breakReminders ? "" : `<button class="btn ghost" data-act="break-cal">Remind me on work days</button>`}
-        ${breakNote ? `<p class="small" role="status">${esc(breakNote)}</p>` : ""}`,
+        ${breakNote ? `<p class="small" role="status">${esc(breakNote)}</p>` : breakHtml ? `<p class="small" role="status">${breakHtml}</p>` : ""}`,
       quick: `<button class="quick" data-act="break-add" aria-label="I took a break">+1</button>`,
     });
   }
@@ -383,6 +395,8 @@ import {
 
   // ---------------------------------------------------------------- connections
   let calNote = "";
+  /** Status with a link in it (built from escaped parts), for the installed app's calendar file. */
+  let calHtml = "";
   let importNote = "";
   function connectSection(): string {
     const wk = healthWeek(S, today());
@@ -405,8 +419,8 @@ import {
       <h4>Peloton</h4>
       <p>On a computer, open your Peloton profile, go to Workouts and choose <b>Download workouts</b>. Then pick that file here. If Peloton already shares with Apple Health, you can skip this.</p>
       <label class="file">Choose Peloton CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
-      <h4>Google Calendar</h4>
-      <p>From the Week tab, put your workouts on your calendar with a reminder 15 minutes before. Set your usual time in Setup.</p>
+      <h4>${IN_CLAUDE ? "Google Calendar" : "Calendar reminders"}</h4>
+      <p>From the Week tab, put your workouts on your ${IN_CLAUDE ? "" : "phone's "}calendar with a reminder 15 minutes before. Set your usual time in Setup.</p>
       <h4>MyFitnessPal</h4>
       <p class="small">In MyFitnessPal, open its connected apps (usually More, then Apps &amp; Devices), choose Apple Health and allow it to write nutrition. Menu names change between versions. Once it's on, your daily food totals come in with the Apple Health file. If nothing shows up, check in the Health app that MyFitnessPal is allowed to write data.</p></section>`;
   }
@@ -431,6 +445,47 @@ import {
     };
     return msg[code ?? ""] ?? "Couldn't add everything to your calendar. Check it before trying again, so nothing is added twice.";
   }
+  /** Hand a file to the phone: the share sheet where it can take files, else a download. Must run inside a tap. */
+  function saveFile(name: string, type: string, text: string, share: boolean): string {
+    const file = new File([text], name, { type });
+    const nav = navigator as Navigator & { canShare?(d: ShareData): boolean };
+    if (share && nav.share && nav.canShare?.({ files: [file] })) {
+      nav.share({ files: [file], title: name }).catch(() => undefined);
+      return "";
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    // On iPhone a calendar file opens straight into "Add all"; elsewhere it downloads.
+    if (!(IS_IOS && type === "text/calendar")) a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    return url;
+  }
+  const fileLink = (url: string, label: string) => (url ? ` <a href="${url}" target="_blank" rel="noopener">${esc(label)}</a>` : "");
+
+  /** The installed app has no calendar connector: write a calendar file the phone adds in one tap. */
+  function calendarFileForWeek() {
+    const now = isoLocal(new Date()).slice(0, 16);
+    const events: CalEvent[] = weekEvents(S, weekStart(sel), today()).filter((e) => e.start > now).map((e) => ({ uid: `${e.key}@ride-coach`, start: e.start, minutes: e.minutes, summary: e.title, description: e.description, alarmMinutes: 15 }));
+    if (!events.length) { calNote = "Nothing left to add this week."; render(); return; }
+    const url = saveFile(`workouts-${weekStart(sel)}.ics`, "text/calendar", toIcs(events, new Date()), false);
+    calHtml = `${esc(`${plural(events.length, "workout")} in the calendar file, each with a reminder 15 minutes before. Tap Add All when your calendar asks. If the week changes, add it again.`)}${fileLink(url, "Open the file again")}`;
+    calNote = "";
+    render();
+  }
+  function calendarFileForBreaks() {
+    let first = today();
+    while (!DESK_DAYS.includes(new Date(`${first}T12:00:00`).getDay())) first = addDays(first, 1);
+    const ideas = deskBreaksFor(S, first)?.breaks.map((b) => `${b.title}: ${b.moves.map((m) => `${m.label}, ${m.dose}`).join("; ")}`).join("\n") ?? "";
+    const events: CalEvent[] = DESK_BREAK_TIMES.map((t) => ({ uid: `desk-break-${t.replace(":", "")}@ride-coach`, start: `${first}T${t}`, minutes: 3, summary: "Desk break: stand up and move, 3 min", description: `Two or three minutes of light movement. Ideas:\n${ideas}`, alarmMinutes: 0, rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", free: true }));
+    const url = saveFile("desk-breaks.ics", "text/calendar", toIcs(events, new Date()), false);
+    breakHtml = `${esc(`Reminders at ${DESK_BREAK_TIMES.join(", ")} on work days. Tap Add All when your calendar asks. They repeat and don't block your calendar.`)}${fileLink(url, "Open the file again")}`;
+    breakNote = "";
+    update({ ...S, breakReminders: true });
+  }
+
   const isoLocal = (t: Date) => `${localDate(t)}T${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:00`;
 
   /** Three repeating weekday reminders, created once. They don't block time on the calendar. */
@@ -524,9 +579,28 @@ import {
       ${cue && sel === today() ? `<p class="plan">${esc(cue.plan)}</p>` : ""}</section>`;
   }
 
+  /** Captured on Android Chrome so the hint can offer a one-tap install. */
+  let installPrompt: (Event & { prompt(): Promise<void> }) | null = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e as Event & { prompt(): Promise<void> }; render(); });
+  window.addEventListener("appinstalled", () => { installPrompt = null; try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ignore */ } render(); });
+
+  /** Opened in a browser tab rather than from the Home Screen: say how to install it. */
+  function installHint(first = false): string {
+    if (IN_CLAUDE || INSTALLED) return "";
+    try { if (!first && localStorage.getItem(HINT_KEY)) return ""; } catch { /* ignore */ }
+    const how = installPrompt
+      ? `<button class="btn wide" data-act="install">Add to Home Screen</button>`
+      : IS_IOS
+        ? `<p>In Safari, tap the Share button (the square with an arrow), then <b>Add to Home Screen</b>. Open the coach from that icon from now on, so your plan stays put.</p>`
+        : `<p>Open your browser's menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`;
+    // iPhone keeps a Home Screen app's storage apart from Safari's, so a plan made here wouldn't follow the icon.
+    const why = first && IS_IOS ? `<p class="small mute">Do this before you set up: your iPhone keeps the Home Screen app's data separate from Safari's.</p>` : "";
+    return `<section class="card install"><h3>${first ? "First, put the coach on your Home Screen" : "Put the coach on your Home Screen"}</h3>${how}${why}${first ? "" : `<button class="link" data-act="hint-hide">Hide this</button>`}</section>`;
+  }
+
   function todayView(): string {
     if (!S.setup) return setupView();
-    const out: string[] = [consoleHtml()];
+    const out: string[] = [consoleHtml(), installHint()];
     if (sel !== today()) out.push(`<p><button class="link" data-act="back">Back to today</button></p>`);
     if (isOnHold(S) && S.safety) {
       out.push(`<section class="card"><h3>What the check found</h3>${S.safety.reasons.map((r) => `<p>${esc(r)}</p>`).join("")}
@@ -578,9 +652,10 @@ import {
       <p class="small"><b>${st.completedMinutes}</b> of ${st.plannedMinutes} planned minutes</p>
       <div class="days">${rows}</div>
       ${plan.notes.map((n) => `<p class="small mute">${esc(n)}</p>`).join("")}
-      ${ws >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to Google Calendar</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : ""}` : ""}`;
+      ${ws >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to ${IN_CLAUDE ? "Google Calendar" : "my calendar"}</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : calHtml ? `<p class="small" role="status">${calHtml}</p>` : ""}` : ""}`;
   }
 
+  let backupHtml = "";
   function youView(): string {
     if (!S.setup) return setupView();
     const cur = S.weeks[weekStart(today())]?.level ?? S.setup.startLevel;
@@ -600,6 +675,8 @@ import {
       ${connectSection()}
       <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan and safety check</summary>${setupForm()}</details></section>
       <section class="card"><h3>Your data</h3><p class="small">${esc(storeNote)}</p>
+        ${IN_CLAUDE ? "" : `<div class="row"><button class="btn ghost" data-act="backup">Download a backup</button><label class="file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label></div>
+        ${backupHtml ? `<p class="small" role="status">${backupHtml}</p>` : ""}`}
         <button class="link danger" data-act="reset">Start over and erase everything</button><div id="reset-confirm"></div></section>`;
   }
 
@@ -659,7 +736,7 @@ import {
   function setupView(): string {
     return `<p class="kicker">Ride coach</p><h1>Let's build your plan</h1>
       <p class="lede">Pick your days and answer a short safety check. Then each day this tells you which Peloton class to take, and how hard to go.</p>
-      ${setupForm()}`;
+      ${installHint(true)}${setupForm()}`;
   }
 
   function render() {
@@ -775,6 +852,20 @@ import {
       update(logDeskBreak(S, today(), 1));
     } else if (act === "break-undo") {
       update(logDeskBreak(S, today(), -1));
+    } else if (act === "break-cal" && !IN_CLAUDE) {
+      calendarFileForBreaks();
+    } else if (act === "calendar" && !IN_CLAUDE) {
+      calendarFileForWeek();
+    } else if (act === "backup") {
+      const url = saveFile(`ride-coach-backup-${today()}.json`, "application/json", backupOf(S, new Date()), true);
+      backupHtml = url ? `${esc("Backup saved to your downloads.")}${fileLink(url, "Open it")}` : esc("Pick where to keep the backup, such as Files or iCloud Drive.");
+      render();
+    } else if (act === "install" && installPrompt) {
+      void installPrompt.prompt();
+      installPrompt = null;
+    } else if (act === "hint-hide") {
+      try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ignore */ }
+      render();
     } else if (act === "break-cal") {
       breakNote = "Adding reminders…";
       render();
@@ -784,7 +875,7 @@ import {
       render();
       void addWeekToCalendar();
     } else if (act === "reset") {
-      $("#reset-confirm").innerHTML = `<p>This erases your plan, check-ins and logs on every device.</p><button class="btn danger" data-act="reset-yes">Erase everything</button> <button class="link" data-act="reset-no">Keep my data</button>`;
+      $("#reset-confirm").innerHTML = `<p>This erases your plan, check-ins and logs${IN_CLAUDE ? " on every device" : " on this phone"}.</p><button class="btn danger" data-act="reset-yes">Erase everything</button> <button class="link" data-act="reset-no">Keep my data</button>`;
     } else if (act === "reset-no") {
       $("#reset-confirm").innerHTML = "";
     } else if (act === "reset-yes") {
@@ -801,6 +892,14 @@ import {
   document.addEventListener("change", async (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id === "health" && t.files?.[0]) { void importHealthFile(t.files[0]); return; }
+    if (t.id === "restore" && t.files?.[0]) {
+      const restored = parseBackup(await t.files[0].text());
+      if (!restored) { backupHtml = esc("That isn't a backup from this app, so nothing changed."); render(); return; }
+      backupHtml = "";
+      sel = today();
+      update(restored, "Backup restored.");
+      return;
+    }
     if (t.id === "su-cue") {
       const cue = getCue(t.value);
       const time = document.getElementById("su-time") as HTMLInputElement | null;
@@ -844,5 +943,6 @@ import {
   }
 
   render();
-  void connect();
+  if (IN_CLAUDE) void connect();
+  else void navigator.storage?.persist?.().catch(() => false);
 }

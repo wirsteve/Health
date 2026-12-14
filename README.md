@@ -14,13 +14,18 @@ What it does:
 
 It is **not** a medical device and does not diagnose, prescribe or adjust medication.
 
-> **Just want the daily workout on your phone?** The [pocket ride coach](#pocket-ride-coach-no-server) is a single web page that needs no server.
+> **Just want the daily workout on your phone?** Install the [phone app](#phone-app-no-server). It needs no server, account or sign-in, and your data stays on the phone.
 
 > **Status.** Personal project, version 0.1. See [What is and isn't verified](#what-is-and-isnt-verified) before you rely on any integration.
 
-## Pocket ride coach (no server)
+## Phone app (no server)
 
-`src/pocket/` builds one self-contained HTML page that runs the same training rules in the browser. It is written for someone who has never worked out:
+`src/pocket/` builds the coach as one self-contained page that runs the same training rules on the phone. The same code ships two ways:
+
+- **Installable phone app** (`pnpm app:build`, published by `.github/workflows/app.yml` to GitHub Pages at `https://<owner>.github.io/<repo>/`). On iPhone, open the link in Safari, tap Share, then **Add to Home Screen**. Do this before setting up: iPhone keeps a Home Screen app's data apart from Safari's. It opens full screen from its own icon, works with no signal, keeps everything on the phone, offers a backup file to move to a new phone, and adds workouts and desk-break reminders to the phone's own calendar through a calendar file (tap **Add All**).
+- **claude.ai artifact** (`pnpm pocket:build`). It saves to the artifact's private storage and uses the Google Calendar connector.
+
+It is written for someone who has never worked out:
 
 - **Layout:** four tabs along the bottom (Today, Week, Food, You). Today opens with the workout as a bike-console readout (minutes, effort out of 10, resistance), and everything else for the day is a checklist row that opens in place.
 - **Today:** the Peloton class to take, as step-by-step filters for the Peloton app, plus an effort meter and bodyweight strength and stretching routines. It also has a morning check-in and logging.
@@ -33,13 +38,14 @@ It is **not** a medical device and does not diagnose, prescribe or adjust medica
 - **Food:** one small eating habit at a time, such as water with every meal or swapping one sugary drink. It has no calorie counting and no diet overhaul. You keep a habit once you've done it on 10 of the last 14 days, then add the next one.
 - **You:** progress, plan and safety-check settings, and imports for Apple Health's `export.zip` and the Peloton CSV. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
 
-It does not do the AI coach, meal planning or notifications.
+It does not do the AI coach or meal planning. Its reminders are calendar alerts, not push notifications.
 
 ```bash
-pnpm pocket:build        # writes dist/pocket/index.html
+pnpm app:build           # writes dist/app/ (page, manifest, service worker, icons)
+pnpm pocket:build        # writes dist/pocket/index.html for claude.ai
 ```
 
-Host the file anywhere static, or publish it as a claude.ai artifact. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Imports are files you pick, not live sync: a browser page can't sign in to Peloton, MyFitnessPal or Apple Health. For automatic sync, run the full app. The page never shows a specific class, because it can't reach Peloton's catalog. The calendar button uses the viewer's own Google Calendar connector on claude.ai, and it asks before adding anything.
+To publish the phone app, turn on GitHub Pages once: the repository's Settings → Pages → Source: **GitHub Actions**. Each push to the default branch that touches the app then redeploys it; the phone picks up the new version the next time it opens the app online. Any static host works too: serve `dist/app/` over HTTPS. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Imports are files you pick, not live sync: a browser page can't sign in to Peloton, MyFitnessPal or Apple Health. For automatic sync, run the full app. The page never shows a specific class, because it can't reach Peloton's catalog. The calendar button uses the viewer's own Google Calendar connector on claude.ai, and it asks before adding anything.
 
 ## Quick start (Docker)
 
@@ -222,6 +228,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
 | Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
 | Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar buttons (workouts and desk-break reminders); a full-size export on a real iPhone. |
+| Installable phone app | Calendar file, backup and restore covered by unit tests. Checked in Chromium at iPhone size from a local web server: manifest, setup, calendar file contents, backup, restore (and refusing a wrong file), and reopening offline through the service worker. **Not yet tested:** Add to Home Screen and opening the calendar file on a real iPhone (Safari isn't available here); the Pages deploy, which waits for Pages to be turned on. |
 
 [INTEGRATIONS.md](INTEGRATIONS.md) has the details and the fallback for each.
 

@@ -14,6 +14,8 @@ import type { HealthImportResult, PelotonWorkoutRecord } from "@/integrations/ty
 import { getHabit, habitProgress, nextHabit, HABITS, type HabitProgress } from "@/core/nutrition/habits";
 import { DESK_BREAK_GOAL, breaksForDay, type DeskBreak } from "@/core/training/desk-breaks";
 import { ALL_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import { searchGuide } from "@/core/training/classes";
+import { getCue } from "@/core/training/adherence";
 
 export interface Setup {
   /** 0 = Sunday … 6 = Saturday */
@@ -446,4 +448,69 @@ export function logDeskBreak(s: PocketState, date: ISODate, delta: 1 | -1): Pock
   for (const [d, n] of Object.entries(s.breaks ?? {})) if (d >= from) breaks[d] = n;
   breaks[date] = Math.max(0, Math.min(12, (breaks[date] ?? 0) + delta));
   return { ...s, breaks };
+}
+
+// ---------------------------------------------------------------- calendar
+
+export interface PlannedEvent {
+  /** The session's log key (date#slot). */
+  key: string;
+  /** Local start, YYYY-MM-DDTHH:MM. */
+  start: string;
+  minutes: number;
+  title: string;
+  description: string;
+}
+
+/**
+ * The week's workouts from `from` on, back to back from the usual workout time.
+ * Rest days, zero-minute sessions and a safety hold give no events.
+ */
+export function weekEvents(s: PocketState, ws: ISODate, from: ISODate): PlannedEvent[] {
+  if (!s.setup || isOnHold(s)) return [];
+  const [h, m] = (s.setup.workoutTime || "18:00").split(":").map(Number) as [number, number];
+  const cue = getCue(s.setup.cue);
+  const out: PlannedEvent[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i);
+    if (d < from) continue;
+    let at = h * 60 + m;
+    for (const x of sessionsFor(s, d)) {
+      if (x.kind === "rest" || x.targetMinutes === 0) continue;
+      const steps = x.classSearch ? searchGuide(x.classSearch) : "";
+      out.push({
+        key: logKey(d, x.slot),
+        start: `${d}T${String(Math.floor(at / 60) % 24).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`,
+        minutes: x.targetMinutes,
+        title: `${x.title}, ${x.targetMinutes} min`,
+        description: [cue ? `Your plan: ${cue.plan}` : "", `How hard: ${x.detail.howHard}${/[.!?]$/.test(x.detail.howHard) ? "" : "."}`, steps].filter(Boolean).join("\n\n"),
+      });
+      at += x.targetMinutes;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- backup
+
+export const BACKUP_KIND = "pocket-coach-backup";
+
+/** Everything needed to restore on another phone, as one JSON document. */
+export function backupOf(s: PocketState, at: Date): string {
+  return JSON.stringify({ kind: BACKUP_KIND, savedAt: at.toISOString(), state: s });
+}
+
+/**
+ * Read a backup made by backupOf. Returns null for anything else, so a wrong
+ * file can't wipe the plan. Unknown fields are kept; missing maps start empty.
+ */
+export function parseBackup(text: string): PocketState | null {
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { return null; }
+  const b = body as { kind?: unknown; state?: Partial<PocketState> } | null;
+  if (!b || b.kind !== BACKUP_KIND || !b.state || typeof b.state !== "object") return null;
+  const st = b.state;
+  const isMap = (v: unknown) => v === undefined || (typeof v === "object" && v !== null && !Array.isArray(v));
+  if (st.v !== 1 || !isMap(st.weeks) || !isMap(st.checkins) || !isMap(st.logs) || !isMap(st.health) || !isMap(st.breaks)) return null;
+  return { ...EMPTY_STATE, ...st, weeks: st.weeks ?? {}, checkins: st.checkins ?? {}, logs: st.logs ?? {} } as PocketState;
 }

@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- An installable phone app: `pnpm app:build` turns the pocket coach into a home-screen web app with its own icon, offline support, a backup and restore file, and calendar files for workouts and desk-break reminders (the phone's own calendar, no connector needed). `.github/workflows/app.yml` publishes it to GitHub Pages once Pages is turned on.
+
 - Dumbbells in the pocket page: setup asks which pairs you own, and from level 3 strength days use dumbbell strength classes and swap dumbbell moves into the routine, naming which pair to hold. A guide translates an instructor's light, medium and heavy into your own weights.
 - The server app uses the same dumbbell and class-choice rules: Settings → Equipment asks for dumbbell sizes (when "Dumbbells" is ticked) and Peloton class types; changing them rebuilds the rest of the week. Workout cards show the weight guide, swaps and extras, and the exercise guide names the dumbbell for each move.
 - Peloton classes beyond the bike: opt-in swaps for easy rides (outdoor walk, low-impact cardio), a 5-minute arms class after rides, beginner yoga on every other stretching day, and optional walks, meditation or yoga on rest days.

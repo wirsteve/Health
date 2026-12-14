@@ -1,0 +1,76 @@
+name: Phone app
+
+# Builds the installable phone app (pnpm app:build) and publishes it with
+# GitHub Pages. It is a static page: plans and logs stay on the phone, and
+# nothing here holds secrets. Publishing needs Pages turned on once, in the
+# repository's Settings → Pages → Source: GitHub Actions; until then the
+# build still runs and the deploy is skipped with a notice.
+
+on:
+  push:
+    paths:
+      - "src/core/**"
+      - "src/pocket/**"
+      - "src/integrations/**"
+      - "scripts/build-pocket.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm app:build
+      - name: Publish only from the default branch, once Pages is on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref_name }}" != "${{ github.event.repository.default_branch }}" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is off. Turn it on in Settings → Pages → Source: GitHub Actions, then re-run this workflow."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.publish == 'true'
+        with:
+          path: dist/app
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
