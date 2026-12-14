@@ -204,3 +204,12 @@ describe("class recommendations", () => {
     expect(pelotonClassUrl("cycling", "abc123")).toBe("https://members.onepeloton.com/classes/cycling?modal=classDetailsModal&classId=abc123");
   });
 });
+
+describe("searchGuide difficulty wording", () => {
+  it("leaves out the difficulty sentence when any difficulty is fine", async () => {
+    const { searchGuide } = await import("@/core/training/classes");
+    const g = searchGuide({ discipline: "stretching", durationMin: 5, classTypes: ["Full Body"], excludedClassTypes: [], maxDifficulty: 10 });
+    expect(g).not.toMatch(/difficulty/);
+    expect(searchGuide({ discipline: "cycling", durationMin: 20, classTypes: ["Low Impact"], excludedClassTypes: [], maxDifficulty: 6.5 })).toMatch(/about 7 or lower/);
+  });
+});

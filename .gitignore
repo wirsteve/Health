@@ -30,3 +30,6 @@ public/vendor/
 *.partial
 backup-key*.txt
 /*.sql
+
+# built pocket trainer page (pnpm pocket:build)
+dist/

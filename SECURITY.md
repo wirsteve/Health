@@ -50,6 +50,8 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 | Recipe sites | When you import a recipe URL | A GET request to that URL |
 | Your push service (Apple) and webhook | Notifications | Short notification text. Keep the webhook on a host you control. |
 
+The pocket ride coach page (`src/pocket/`) has no server. When it runs as a claude.ai artifact, it saves your setup, the safety-check result (not your answers), check-ins and workout logs to the viewer's private area of the artifact's storage on claude.ai. Elsewhere it uses the browser's local storage. A Peloton CSV you pick is read in the browser. Only the date, type, minutes and title of each workout are kept.
+
 Food product images from Open Food Facts load directly in the browser (CSP `img-src https:`). That reveals your IP address to their image host.
 
 ## Data control

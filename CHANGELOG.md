@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **Pocket ride coach.** `pnpm pocket:build` makes one phone-sized page that tells you today's Peloton workout, adjusts it from a morning check-in, logs what you did and reviews each week with the same core rules as the app. Peloton history imports from the website's CSV. No server needed.
 - **Dark mode.** The app follows the device's light or dark setting. Dark colors are chosen steps, not an inversion, and the chart colors were re-validated for contrast and colour-blind separation on the dark surface.
 - **WebKit in CI.** The end-to-end journey also runs in WebKit, Safari's engine, with the iPhone 13 profile.
 - **Encrypted backups.** `scripts/backup.sh` streams `pg_dump` into age (public-key encryption, no plaintext on disk) with 30-day retention; `scripts/restore.sh` checks or restores a backup. CI runs a backup-and-restore round trip and compares row counts.
@@ -19,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- **Class search steps** no longer ask for "difficulty about 10.0 or lower" when any difficulty is fine (stretching).
 - **Coach, short on time.** If today's workout already fits the minutes you have, the coach now says so instead of offering a shorter swap. The swap message no longer repeats itself.
 - **Coach formatting.** Bold and italic in answers render as formatting instead of showing `**` and `_` (text only; nothing else is interpreted).
 - **Coach scrolling.** The newest answer is no longer hidden behind the message box.

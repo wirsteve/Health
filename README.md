@@ -14,7 +14,19 @@ What it does:
 
 It is **not** a medical device and does not diagnose, prescribe or adjust medication.
 
+> **Just want the daily workout on your phone?** The [pocket ride coach](#pocket-ride-coach-no-server) is a single web page that needs no server.
+
 > **Status.** Personal project, version 0.1. See [What is and isn't verified](#what-is-and-isnt-verified) before you rely on any integration.
+
+## Pocket ride coach (no server)
+
+`src/pocket/` builds one self-contained HTML page that runs the same training rules in the browser: today's Peloton class (as step-by-step filters for the Peloton app), an effort meter, bodyweight strength and stretching routines, a morning check-in, logging, and the weekly level-up review. It does not do nutrition, the AI coach or notifications.
+
+```bash
+pnpm pocket:build        # writes dist/pocket/index.html
+```
+
+Host the file anywhere static, or publish it as a claude.ai artifact. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Peloton history comes in through the CSV from the Peloton website. It never shows a specific class, because a browser page can't reach Peloton's catalog.
 
 ## Quick start (Docker)
 
@@ -196,6 +208,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
 | Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
+| Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage. Saving to artifact storage is not yet exercised by a test. |
 
 [INTEGRATIONS.md](INTEGRATIONS.md) has the details and the fallback for each.
 

@@ -231,3 +231,10 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** There is no in-app theme switch. The tokens in `globals.css` get dark values under `prefers-color-scheme: dark`, so every component that uses tokens adapts. Accents get lighter in dark mode, with dark text on them (`--color-on-accent`). Chart series use the same blue and orange slots, stepped for the dark card surface (`#338ced`, `#e76624`) and checked with the dataviz palette validator: both clear 3:1 against the surface, and the pair stays well separated for colour-blind readers. The status-bar colour follows the mode.
 
 **Why.** On an iPhone the system setting is the natural control, and a second switch would just be one more setting to manage. Re-checking the chart colors keeps the weight and activity charts readable at night, not just inverted.
+
+### D-029: A serverless pocket page built from `src/core`
+
+**Decision.** `src/pocket/` bundles the core training rules into one HTML file with esbuild. The page keeps only state (setup, the safety result, week levels, check-ins and logs). Plans, readiness, progression and the safety hold all come from `src/core`, so the page and the app can't disagree. The safety check stores the outcome and its reasons, not the answers. Saved data goes to the viewer's private `data/users/<id>/` subtree when the page runs as a claude.ai artifact: one main document plus one per month, and only documents that changed are written. A copy is kept in local storage.
+
+**Why.** The owner wanted a free phone page that names today's workout without running a server. Reusing core keeps the tested rules in one place. A browser page can't call the Peloton API (no credentials, and the host's content policy blocks it), so it gives the class filters instead of a class. That keeps the "never fabricate a class" rule. Workout history comes from Peloton's own CSV export.
+

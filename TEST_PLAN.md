@@ -31,6 +31,7 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `inline-markup.test.ts` | Chat formatting: `**bold**` and `_italic_` become runs of plain text; snake_case, stray asterisks and HTML stay literal text. |
 | `device.test.ts` | Coarse device labels for the signed-in devices list (no full user agent kept). Relative "last active" wording. |
 | `pinned-fetch.test.ts` | The recipe-import fetcher against a local server: it connects only to addresses its own lookup approved, refuses private or mixed answers before connecting, decompresses gzip and doesn't follow redirects. A simulated DNS-rebinding host (public at check time, loopback at connect time) is blocked. |
+| `pocket.test.ts` | Pocket ride coach state: the first week starts at the chosen level; two complete, comfortable weeks level up and hard weeks hold; a two-week gap eases back in; a clinician hold turns every session into rest until cleared; recommended clearance caps intensity; a low check-in swaps a ride for mobility; week stats; Peloton CSV rows fill the matching planned ride and never import twice. |
 | `apple-health.test.ts` | Streaming `export.xml`/`export.zip` parsing: daily aggregation, unit conversion, sleep stages, Peloton de-duplication. JSON ingest in both the simple and the Health Auto Export formats; malformed payloads are rejected. |
 
 ## Integration tests (`tests/integration/`)
