@@ -93,11 +93,11 @@ export function applyGuardrails(text: string, ctx: GuardrailContext = {}): Guard
   if (excluded.includes("peanut") || excluded.includes("tree_nut")) {
     const nutRe = new RegExp(`\\b(${NUT_TERMS.map(escapeRe).join("|")})\\b`, "i");
     // Allow sentences that are clearly warnings ("avoid", "no", "nut-free", "contains").
-    const sentences = splitSentences(out);
-    const kept = sentences.filter((s) => !nutRe.test(s) || /\b(avoid|no|not|without|free|allerg|contains|check|warning|skip|instead of|swap)\b/i.test(s));
-    if (kept.length !== sentences.length) {
+    const isWarning = (s: string) => /\b(avoid|no|not|without|free|allerg|contains|check|warning|skip|instead of|swap)\b/i.test(s);
+    const filtered = filterSentences(out, (s) => !nutRe.test(s) || isWarning(s));
+    if (filtered.removed > 0) {
       violations.push("household_allergen");
-      out = kept.join(" ");
+      out = filtered.text;
       notes.add("I removed a suggestion that contained nuts — your household is nut-free.");
     }
   }
@@ -112,11 +112,28 @@ export function applyGuardrails(text: string, ctx: GuardrailContext = {}): Guard
 function escapeRe(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-function splitSentences(text: string): string[] {
-  return text.split(/(?<=[.!?])\s+(?=[A-Z0-9*_-])|\n+/).filter((s) => s.trim().length > 0);
+/** Split one line into sentences. */
+function splitSentences(line: string): string[] {
+  return line.split(/(?<=[.!?])\s+(?=[A-Z0-9*_-])/).filter((s) => s.trim().length > 0);
+}
+/** Keep sentences for which `keep` is true, preserving line breaks (lists, paragraphs). */
+function filterSentences(text: string, keep: (s: string) => boolean): { text: string; removed: number } {
+  let removed = 0;
+  const lines = text.split("\n").map((line) => {
+    if (!line.trim()) return line;
+    const sentences = splitSentences(line);
+    const kept = sentences.filter((s) => {
+      const k = keep(s);
+      if (!k) removed++;
+      return k;
+    });
+    if (kept.length === sentences.length) return line;
+    const lead = line.match(/^\s*([-*]|\d+\.)\s+/)?.[0] ?? "";
+    const body = kept.join(" ").trim();
+    return body ? (body.startsWith(lead.trim()) || !lead ? body : lead + body) : null;
+  });
+  return { text: lines.filter((l): l is string => l !== null).join("\n").replace(/\n{3,}/g, "\n\n"), removed };
 }
 function removeSentences(text: string, re: RegExp): string {
-  return splitSentences(text)
-    .filter((s) => !re.test(s))
-    .join(" ");
+  return filterSentences(text, (s) => !re.test(s)).text;
 }

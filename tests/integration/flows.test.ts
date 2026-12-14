@@ -1,0 +1,221 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setTestEnv, resetDb } from "./helpers";
+
+setTestEnv();
+
+const svc = async () => ({
+  profile: await import("@/server/services/profile"),
+  training: await import("@/server/services/training"),
+  nutrition: await import("@/server/services/nutrition"),
+  meals: await import("@/server/services/meals"),
+  peloton: await import("@/server/services/peloton"),
+  briefings: await import("@/server/services/briefings"),
+  coach: await import("@/server/services/coach"),
+  privacy: await import("@/server/services/privacy"),
+  analytics: await import("@/server/services/analytics"),
+  integrations: await import("@/server/services/integrations"),
+});
+
+beforeAll(async () => {
+  await resetDb();
+});
+afterAll(async () => {
+  const { closeDb } = await import("@/db/client");
+  await closeDb();
+});
+
+describe("onboarding → plan → nutrition", () => {
+  it("encrypts private health info and derives safety status", async () => {
+    const { profile } = await svc();
+    await profile.updateProfile({ goalWeightKg: 77.1, startWeightKg: null });
+    const ph = { ...profile.EMPTY_PRIVATE_HEALTH, medications: "example med", screening: { ...profile.EMPTY_PRIVATE_HEALTH.screening, jointProblems: ["knee"] } };
+    const res = await profile.savePrivateHealth(ph);
+    expect(res.level).toBe("proceed_with_constraints");
+    const { getDb, schema } = await import("@/db/client");
+    const raw = (await getDb().select().from(schema.privateHealth))[0]!;
+    expect(raw.payloadEnc.startsWith("v1.")).toBe(true);
+    expect(raw.payloadEnc).not.toContain("example med");
+    const back = await profile.getPrivateHealth();
+    expect(back?.data.medications).toBe("example med");
+    const safety = await profile.getSafetyStatus();
+    expect(safety.hold).toBe(false);
+    expect(safety.constraints.limitations).toContain("knee_pain");
+  });
+
+  it("symptom in screening puts training on hold until clearance", async () => {
+    const { profile, training } = await svc();
+    const ph = (await profile.getPrivateHealth())!.data;
+    await profile.savePrivateHealth({ ...ph, screening: { ...ph.screening, chestPainWithExertion: true } });
+    expect((await profile.getSafetyStatus()).hold).toBe(true);
+    const t = await profile.today();
+    const week = await training.regenerateWeek(training.rowToSession ? (await import("@/core/dates")).weekStart(t) : t, "test");
+    expect(week.filter((w) => w.date >= t).every((w) => w.kind === "rest" || w.status !== "planned")).toBe(true);
+    await profile.setClearanceObtained(true);
+    expect((await profile.getSafetyStatus()).hold).toBe(false);
+    await profile.savePrivateHealth({ ...ph, screening: { ...ph.screening, chestPainWithExertion: false } });
+  });
+
+  it("generates a week plan and adjusts for poor readiness", async () => {
+    const { training, profile } = await svc();
+    const t = await profile.today();
+    const { weekStart } = await import("@/core/dates");
+    await training.regenerateWeek(weekStart(t), "test");
+    const week = await training.getWeek(t);
+    expect(week.sessions.length).toBeGreaterThanOrEqual(7);
+    expect(week.sessions.some((s) => s.kind === "ride")).toBe(true);
+    const res = await training.recordCheckin({ kind: "morning", sleepHours: 4, sleepQuality: 1, energy: 1, soreness: 8, stress: 5 });
+    expect(res.readiness?.status).toMatch(/yellow|red/);
+  });
+
+  it("symptom in a check-in pauses exercise; user must confirm to resume", async () => {
+    const { training } = await svc();
+    const r = await training.recordCheckin({ kind: "evening", notes: "felt chest pressure on the bike" });
+    expect(r.safetyMessage).toMatch(/911|emergency|stop/i);
+    expect((await training.getProgramState()).safetyHold).toBe(true);
+    const no = await training.clearSymptomHold({ symptomsResolved: true, sawClinicianOrNotNeeded: false });
+    expect(no.cleared).toBe(false);
+    const yes = await training.clearSymptomHold({ symptomsResolved: true, sawClinicianOrNotNeeded: true });
+    expect(yes.cleared).toBe(true);
+  });
+
+  it("sets nutrition targets from weight and logs natural-language food", async () => {
+    const { nutrition } = await svc();
+    expect(await nutrition.currentTargets()).toBeNull();
+    await nutrition.addWeight({ weightKg: 95 });
+    const t = await nutrition.currentTargets();
+    expect(t!.calories).toBeGreaterThanOrEqual(1500);
+    expect(t!.calories).toBeLessThan(2600);
+    const p = nutrition.previewText("two slices of pepperoni pizza and a glass of milk");
+    await nutrition.logFoodItems({ meal: "dinner", method: "text", items: p.items });
+    const day = await nutrition.daySummary();
+    expect(day.logs).toHaveLength(2);
+    expect(day.totals.estimatedShare).toBe(1);
+    expect(day.advice.join(" ")).not.toMatch(/burn (it|that) off/i);
+  });
+});
+
+describe("Peloton (fixture mode)", () => {
+  it("connects, syncs workouts, caches demo catalog labelled as non-verified", async () => {
+    const { peloton, training, profile, briefings } = await svc();
+    const c = await peloton.connectWithPassword("demo", "demo-password");
+    expect(c.ok).toBe(true);
+    const s = await peloton.syncWorkouts();
+    expect(s.ok).toBe(true);
+    if (s.ok) expect(s.imported).toBeGreaterThan(5);
+    const again = await peloton.syncWorkouts();
+    if (again.ok) expect(again.imported).toBe(0);
+    const cat = await peloton.refreshCatalog();
+    expect(cat.count).toBeGreaterThan(10);
+    const t = await profile.today();
+    const sessions = await Promise.all((await training.getPlanForDate(t)).map(briefings.sessionView));
+    for (const s of sessions) if (s.class) expect(s.class.verified).toBe(false);
+    // Password is never stored
+    const { getDb, schema } = await import("@/db/client");
+    const row = (await getDb().select().from(schema.integrations))[0]!;
+    expect(row.credentialsEnc).not.toContain("demo-password");
+    const { decryptJson } = await import("@/server/crypto");
+    expect(JSON.stringify(decryptJson(row.credentialsEnc!))).not.toContain("demo-password");
+  });
+
+  it("refuses to push a stack without permission", async () => {
+    const { peloton } = await svc();
+    const r = await peloton.pushStack();
+    expect(r.ok).toBe(false);
+  });
+
+  it("imports the Peloton CSV fallback without duplicates", async () => {
+    const { peloton } = await svc();
+    const fs = await import("node:fs");
+    const csv = fs.readFileSync("tests/fixtures/peloton/workouts_sample.csv", "utf8");
+    const a = await peloton.importCsv(csv);
+    expect(a.imported).toBeGreaterThan(0);
+    const b = await peloton.importCsv(csv);
+    expect(b.imported).toBe(0);
+  });
+});
+
+describe("meals", () => {
+  it("plans a nut-free week with a grouped grocery list", async () => {
+    const { meals } = await svc();
+    const n = await meals.seedRecipes();
+    expect(n).toBeGreaterThan(20);
+    const plan = await meals.generateWeekMealPlan(undefined, { force: true });
+    expect(plan.days).toHaveLength(7);
+    expect(plan.notes.join(" ")).toMatch(/no calorie targets/i);
+    const g = await meals.getGroceryList(plan.weekStart);
+    expect(g.total).toBeGreaterThan(5);
+    expect(g.groups[0]!.label).toBeTruthy();
+    for (const grp of g.groups) for (const i of grp.items) expect(i.name.toLowerCase()).not.toMatch(/peanut|almond|cashew|walnut|pecan/);
+  });
+
+  it("use-what-I-have ranks recipes by pantry coverage", async () => {
+    const { meals } = await svc();
+    await meals.addPantryItem({ name: "eggs" });
+    await meals.addPantryItem({ name: "spinach" });
+    const r = await meals.useWhatIHave(5);
+    expect(r.length).toBeGreaterThan(0);
+  });
+});
+
+describe("coach (rules only, no LLM)", () => {
+  it("answers the core questions deterministically", async () => {
+    const { coach } = await svc();
+    expect((await coach.chat("I only have 15 minutes today")).intent).toBe("short_on_time");
+    expect((await coach.chat("my legs are sore")).text).toMatch(/DOMS|normal/);
+    expect((await coach.chat("what is resistance?")).text.toLowerCase()).toContain("resistance");
+    expect((await coach.chat("can I have pizza tonight?")).text).toMatch(/kcal|off-limits/);
+    expect((await coach.chat("we're going to a restaurant")).text).toMatch(/nut|allergy/i);
+    expect((await coach.chat("I missed 3 workouts")).text).toMatch(/no guilt|happens/i);
+    expect((await coach.chat("why isn't my weight decreasing?")).text.length).toBeGreaterThan(20);
+    expect((await coach.chat("am I getting in better shape?")).text.length).toBeGreaterThan(20);
+  });
+
+  it("routes emergency symptoms to safety without other advice", async () => {
+    const { coach, training } = await svc();
+    const r = await coach.chat("I have chest pain and my left arm feels numb");
+    expect(r.source).toBe("safety");
+    expect(r.text).toMatch(/911/);
+    expect((await training.getProgramState()).safetyHold).toBe(true);
+    await training.clearSymptomHold({ symptomsResolved: true, sawClinicianOrNotNeeded: true });
+  });
+
+  it("remembers preferences", async () => {
+    const { coach } = await svc();
+    await coach.chat("remember that I don't like mushrooms");
+    const m = await coach.listMemories();
+    expect(m.some((x) => x.content.includes("mushrooms") && x.kind === "food_dislike")).toBe(true);
+  });
+});
+
+describe("briefings, analytics, privacy", () => {
+  it("builds morning, evening and weekly briefings", async () => {
+    const { briefings, profile } = await svc();
+    await profile.updateProfile({ onboardingCompletedAt: new Date() });
+    const m = await briefings.morningBriefing();
+    expect(m.objective).toBeTruthy();
+    expect(Array.isArray(m.workouts)).toBe(true);
+    const e = await briefings.eveningReview();
+    expect(e.lines).toBeTruthy();
+    const w = await briefings.weeklyBriefing();
+    expect((w.nextWeek as unknown[]).length).toBeGreaterThan(0);
+    expect(w.groceryItems).toBeGreaterThan(0);
+  });
+
+  it("progress overview works with imported data", async () => {
+    const { analytics } = await svc();
+    const p = await analytics.progressOverview();
+    expect(p.workoutCount).toBeGreaterThan(0);
+    expect(p.verdict.length).toBeGreaterThan(0);
+  });
+
+  it("exports without credentials and deletes on request", async () => {
+    const { privacy } = await svc();
+    const ex = await privacy.exportAll();
+    expect(JSON.stringify(ex)).not.toMatch(/credentials_enc|credentialsEnc|accessToken/);
+    await privacy.deleteData("nutrition");
+    const { getDb, schema } = await import("@/db/client");
+    expect(await getDb().select().from(schema.foodLogs)).toHaveLength(0);
+    await privacy.deleteData("everything");
+    expect(await getDb().select().from(schema.workouts)).toHaveLength(0);
+  });
+});
