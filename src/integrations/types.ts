@@ -135,9 +135,12 @@ export interface ImportedRecipe {
 // ---------------------------------------------------------------------------
 // Apple Health
 // ---------------------------------------------------------------------------
+/** Daily food totals another app (such as MyFitnessPal) wrote to Apple Health. */
+export type DietKind = "diet_kcal" | "diet_protein_g" | "diet_carbs_g" | "diet_fat_g" | "diet_fiber_g";
+
 export interface HealthImportResult {
   weights: Array<{ date: string; weightKg: number }>;
-  metrics: Array<{ date: string; kind: "resting_hr" | "hrv_sdnn" | "sleep_hours" | "steps" | "active_kcal"; value: number }>;
+  metrics: Array<{ date: string; kind: "resting_hr" | "hrv_sdnn" | "sleep_hours" | "steps" | "active_kcal" | DietKind; value: number }>;
   workouts: Array<{ externalId: string; startedAt: Date; durationSec: number; discipline: string; caloriesEst: number | null; distanceKm: number | null; avgHr: number | null; sourceName: string | null }>;
   stats: { recordsSeen: number; recordsUsed: number; skipped: number };
 }

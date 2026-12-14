@@ -182,7 +182,7 @@ export const healthMetrics = pgTable(
   {
     id: serial("id").primaryKey(),
     date: date("date").notNull(),
-    kind: text("kind").notNull(), // resting_hr | hrv_sdnn | sleep_hours | steps | active_kcal
+    kind: text("kind").notNull(), // resting_hr | hrv_sdnn | sleep_hours | steps | active_kcal | diet_kcal | diet_protein_g | diet_carbs_g | diet_fat_g | diet_fiber_g
     value: real("value").notNull(),
     source: text("source").notNull().default("apple_health"),
     createdAt: createdAt(),

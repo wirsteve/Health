@@ -4,9 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- The Apple Health JSON ingest (`normalizeIngest`) moved to `src/integrations/apple-health-ingest.ts`, so the browser bundle of the export parser leaves out zod.
+
 ### Added
 
 - **Pocket ride coach.** `pnpm pocket:build` makes one phone-sized page that tells you today's Peloton workout, adjusts it from a morning check-in, logs what you did and reviews each week with the same core rules as the app. Peloton history imports from the website's CSV. No server needed.
+- **Pocket page for beginners.** The pocket page now has a first-ride guide to setting up the bike and a daily one-minute lesson. A Food tab coaches one small eating habit at a time (`src/core/nutrition/habits.ts`, cited); there is no calorie counting and no idea uses peanuts or tree nuts. It imports Apple Health's `export.zip` in the browser, and the Week tab can add workouts to Google Calendar through the viewer's claude.ai connector. Sleep and resting heart rate from Apple Health prefill the morning check-in. A workout that arrives from both Peloton and Apple Health is counted once.
+- **Food totals from Apple Health.** The export parser reads dietary energy, protein, carbohydrate, fat and fibre (for example from MyFitnessPal) as daily `diet_*` metrics. It sums within each app and takes the larger app total, so two apps don't double count. The parser also accepts an async stream, so the same code runs in the browser.
 - **Dark mode.** The app follows the device's light or dark setting. Dark colors are chosen steps, not an inversion, and the chart colors were re-validated for contrast and colour-blind separation on the dark surface.
 - **WebKit in CI.** The end-to-end journey also runs in WebKit, Safari's engine, with the iPhone 13 profile.
 - **Encrypted backups.** `scripts/backup.sh` streams `pg_dump` into age (public-key encryption, no plaintext on disk) with 30-day retention; `scripts/restore.sh` checks or restores a backup. CI runs a backup-and-restore round trip and compares row counts.

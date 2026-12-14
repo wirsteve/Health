@@ -12,13 +12,27 @@
 import { createHash } from "node:crypto";
 import sax from "sax";
 import { Unzip, UnzipInflate } from "fflate";
-import { z } from "zod";
-import type { HealthImportResult } from "./types";
+import type { DietKind, HealthImportResult } from "./types";
 
 type MetricKind = HealthImportResult["metrics"][number]["kind"];
 type Workout = HealthImportResult["workouts"][number];
+type SumKind = "steps" | "active_kcal" | DietKind;
 
-const LB_TO_KG = 0.45359237;
+/** Apple Health dietary types (written by MyFitnessPal, Lose It!, Cronometer, ...). */
+const DIET_TYPES: Record<string, DietKind> = {
+  HKQuantityTypeIdentifierDietaryEnergyConsumed: "diet_kcal",
+  HKQuantityTypeIdentifierDietaryProtein: "diet_protein_g",
+  HKQuantityTypeIdentifierDietaryCarbohydrates: "diet_carbs_g",
+  HKQuantityTypeIdentifierDietaryFatTotal: "diet_fat_g",
+  HKQuantityTypeIdentifierDietaryFiber: "diet_fiber_g",
+};
+
+function toGrams(value: number, unit: string | undefined): number {
+  const u = (unit ?? "g").toLowerCase();
+  return u === "g" ? value : u === "mg" ? value / 1000 : u === "kg" ? value * 1000 : u === "oz" ? value * 28.349523125 : NaN;
+}
+
+export const LB_TO_KG = 0.45359237;
 const KJ_PER_KCAL = 4.184;
 const MAX_ELEMENTS = 5_000_000;
 const MAX_ATTR_LEN = 2048;
@@ -32,6 +46,8 @@ export const RANGES = {
   sleepHours: [0, 16],
   steps: [0, 100_000],
   activeKcal: [0, 10_000],
+  dietKcal: [0, 15_000],
+  dietGrams: [0, 2_000],
 } as const satisfies Record<string, readonly [number, number]>;
 
 const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
@@ -59,7 +75,7 @@ export function parseAppleDate(s: string | undefined | null): { date: string; ms
 // ---------------------------------------------------------------------------
 // Aggregation shared by the XML importer and JSON ingest
 // ---------------------------------------------------------------------------
-class DailyAggregator {
+export class DailyAggregator {
   private weights = new Map<string, { ms: number; kg: number }>();
   private averages = new Map<string, { sum: number; n: number }>(); // `${kind}|${date}`
   private sourceSums = new Map<string, Map<string, number>>(); // `${kind}|${date}` -> source -> sum
@@ -84,7 +100,7 @@ class DailyAggregator {
     return true;
   }
 
-  addSourceSum(kind: "steps" | "active_kcal", date: string, source: string, value: number): boolean {
+  addSourceSum(kind: SumKind, date: string, source: string, value: number): boolean {
     if (!Number.isFinite(value) || value < 0) return false;
     const k = `${kind}|${date}`;
     let bySource = this.sourceSums.get(k);
@@ -153,14 +169,15 @@ class DailyAggregator {
       metrics.push({ date, kind, value: round(sum / n, 1) });
     }
     for (const [k, bySource] of this.sourceSums) {
-      const [kind, date] = k.split("|") as ["steps" | "active_kcal", string];
+      const [kind, date] = k.split("|") as [SumKind, string];
+      // Each source keeps its own total; the largest wins, so phone + watch (or two food apps) never double up.
       const max = Math.max(...bySource.values());
-      const range = kind === "steps" ? RANGES.steps : RANGES.activeKcal;
+      const range = kind === "steps" ? RANGES.steps : kind === "active_kcal" ? RANGES.activeKcal : kind === "diet_kcal" ? RANGES.dietKcal : RANGES.dietGrams;
       if (!inRange(max, range)) {
         stats.skipped += 1;
         continue;
       }
-      metrics.push({ date, kind, value: Math.round(max) });
+      metrics.push({ date, kind, value: kind.endsWith("_g") ? round(max, 1) : Math.round(max) });
     }
     for (const [date, hours] of this.sleepByDate()) {
       if (!inRange(hours, RANGES.sleepHours)) {
@@ -192,7 +209,7 @@ const DISCIPLINES: Record<string, string> = {
   HKWorkoutActivityTypeMindAndBody: "meditation",
 };
 
-function toKcal(value: number, unit: string | undefined): number {
+export function toKcal(value: number, unit: string | undefined): number {
   return unit && /kj/i.test(unit) ? value / KJ_PER_KCAL : value; // "kcal" | "Cal"
 }
 
@@ -403,6 +420,15 @@ class ExportXmlHandler {
       case "HKQuantityTypeIdentifierActiveEnergyBurned":
         if (start && this.keep(start.ms)) used = this.agg.addSourceSum("active_kcal", start.date, source, toKcal(value, a.unit));
         break;
+      case "HKQuantityTypeIdentifierDietaryEnergyConsumed":
+        if (start && this.keep(start.ms)) used = this.agg.addSourceSum("diet_kcal", start.date, source, toKcal(value, a.unit));
+        break;
+      case "HKQuantityTypeIdentifierDietaryProtein":
+      case "HKQuantityTypeIdentifierDietaryCarbohydrates":
+      case "HKQuantityTypeIdentifierDietaryFatTotal":
+      case "HKQuantityTypeIdentifierDietaryFiber":
+        if (start && this.keep(start.ms)) used = this.agg.addSourceSum(DIET_TYPES[type]!, start.date, source, toGrams(value, a.unit));
+        break;
       case "HKCategoryTypeIdentifierSleepAnalysis": {
         if (!SLEEP_ASLEEP.test(a.value ?? "")) {
           relevant = false; // InBed / Awake
@@ -420,14 +446,18 @@ class ExportXmlHandler {
   }
 }
 
-async function* chunksOf(input: Buffer | NodeJS.ReadableStream): AsyncGenerator<Uint8Array> {
-  if (Buffer.isBuffer(input) || input instanceof Uint8Array) {
+/** Anything the importer can read: a whole file, a Node stream, or (in a browser) chunks from File.stream(). */
+export type HealthExportInput = Uint8Array | NodeJS.ReadableStream | AsyncIterable<Uint8Array | string>;
+
+// No `Buffer` here, so the importer also runs in a browser (the pocket page).
+async function* chunksOf(input: HealthExportInput): AsyncGenerator<Uint8Array> {
+  if (input instanceof Uint8Array) {
     const CHUNK = 1 << 20;
     for (let i = 0; i < input.length; i += CHUNK) yield input.subarray(i, i + CHUNK);
     return;
   }
-  for await (const c of input as AsyncIterable<Buffer | string>) {
-    yield typeof c === "string" ? Buffer.from(c, "utf8") : c;
+  for await (const c of input as AsyncIterable<Uint8Array | string>) {
+    yield typeof c === "string" ? new TextEncoder().encode(c) : c;
   }
 }
 
@@ -437,7 +467,7 @@ async function* chunksOf(input: Buffer | NodeJS.ReadableStream): AsyncGenerator<
  * `skipped` relevant ones rejected (bad value, out of range, before `since`).
  */
 export async function importAppleHealthExport(
-  input: Buffer | NodeJS.ReadableStream,
+  input: HealthExportInput,
   opts: { isZip?: boolean; since?: Date } = {},
 ): Promise<HealthImportResult> {
   const handler = new ExportXmlHandler(opts.since);
@@ -489,115 +519,4 @@ export async function importAppleHealthExport(
     handler.end();
   }
   return handler.agg.result(handler.stats);
-}
-
-// ---------------------------------------------------------------------------
-// JSON push ingest (Shortcuts / Health Auto Export)
-// ---------------------------------------------------------------------------
-const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}/, "date must start with YYYY-MM-DD");
-const Point = z.object({ date: DateStr, value: z.number().finite() });
-
-const SimpleIngestSchema = z
-  .object({
-    weights: z.array(z.object({ date: DateStr, value: z.number().finite(), unit: z.enum(["lb", "kg"]) })).max(100_000).optional(),
-    restingHeartRate: z.array(Point).max(100_000).optional(),
-    sleepHours: z.array(Point).max(100_000).optional(),
-    steps: z.array(Point).max(100_000).optional(),
-    hrv: z.array(Point).max(100_000).optional(),
-    activeEnergy: z.array(Point).max(100_000).optional(),
-  })
-  .refine((o) => Object.values(o).some((v) => v !== undefined), { message: "payload has no recognised metrics" });
-
-const HaeDatum = z.looseObject({
-  date: DateStr,
-  qty: z.number().finite().optional(),
-  totalSleep: z.number().finite().optional(),
-  asleep: z.number().finite().optional(),
-  value: z.string().optional(),
-  source: z.string().optional(),
-});
-
-const HaeIngestSchema = z.looseObject({
-  data: z.looseObject({
-    metrics: z.array(
-      z.looseObject({
-        name: z.string(),
-        units: z.string().optional(),
-        data: z.array(HaeDatum).max(500_000),
-      }),
-    ),
-  }),
-});
-
-export const HealthIngestSchema = z.union([HaeIngestSchema, SimpleIngestSchema]);
-export type HealthIngestPayload = z.infer<typeof HealthIngestSchema>;
-
-function weightToKg(value: number, unit: string | undefined): number {
-  const u = (unit ?? "kg").toLowerCase();
-  if (u === "lb" || u === "lbs") return value * LB_TO_KG;
-  if (u === "g") return value / 1000;
-  return value;
-}
-
-/** Validate and normalise a pushed JSON payload. Throws a ZodError when the shape is wrong. */
-export function normalizeIngest(payload: unknown): HealthImportResult {
-  const parsed = HealthIngestSchema.parse(payload);
-  const agg = new DailyAggregator();
-  const stats = { recordsSeen: 0, recordsUsed: 0, skipped: 0 };
-  const take = (ok: boolean) => {
-    stats.recordsSeen += 1;
-    if (ok) stats.recordsUsed += 1;
-    else stats.skipped += 1;
-  };
-  const dateOf = (s: string) => s.slice(0, 10);
-  const msOf = (s: string) => {
-    const ms = parseAppleDate(s)?.ms ?? Date.parse(s);
-    return Number.isFinite(ms) ? ms : 0;
-  };
-
-  if ("data" in parsed) {
-    for (const metric of parsed.data.metrics) {
-      const units = metric.units;
-      for (const d of metric.data) {
-        const date = dateOf(d.date);
-        switch (metric.name) {
-          case "weight_body_mass":
-            take(d.qty != null && agg.addWeight(date, msOf(d.date), weightToKg(d.qty, units)));
-            break;
-          case "resting_heart_rate":
-            take(d.qty != null && agg.addAverage("resting_hr", date, d.qty));
-            break;
-          case "heart_rate_variability":
-            take(d.qty != null && agg.addAverage("hrv_sdnn", date, d.qty));
-            break;
-          case "step_count":
-            take(d.qty != null && agg.addSourceSum("steps", date, "ingest", d.qty));
-            break;
-          case "active_energy":
-            take(d.qty != null && agg.addSourceSum("active_kcal", date, "ingest", toKcal(d.qty, units)));
-            break;
-          case "sleep_analysis": {
-            if (d.value && /awake|in ?bed/i.test(d.value)) {
-              take(false);
-              break;
-            }
-            const hours = d.totalSleep ?? d.asleep ?? d.qty;
-            const factor = units && /^min/i.test(units) ? 1 / 60 : 1;
-            take(hours != null && agg.addSleepHours(date, hours * factor));
-            break;
-          }
-          default:
-            break; // other metrics are ignored, not counted
-        }
-      }
-    }
-  } else {
-    for (const w of parsed.weights ?? []) take(agg.addWeight(dateOf(w.date), msOf(w.date), weightToKg(w.value, w.unit)));
-    for (const p of parsed.restingHeartRate ?? []) take(agg.addAverage("resting_hr", dateOf(p.date), p.value));
-    for (const p of parsed.hrv ?? []) take(agg.addAverage("hrv_sdnn", dateOf(p.date), p.value));
-    for (const p of parsed.steps ?? []) take(agg.addSourceSum("steps", dateOf(p.date), "ingest", p.value));
-    for (const p of parsed.activeEnergy ?? []) take(agg.addSourceSum("active_kcal", dateOf(p.date), "ingest", p.value));
-    for (const p of parsed.sleepHours ?? []) take(agg.addSleepHours(dateOf(p.date), p.value));
-  }
-  return agg.result(stats);
 }

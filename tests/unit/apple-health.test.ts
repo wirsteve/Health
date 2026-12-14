@@ -3,12 +3,55 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { zipSync, strToU8 } from "fflate";
-import { importAppleHealthExport, normalizeIngest, HealthIngestSchema, parseAppleDate } from "@/integrations/apple-health";
+import { importAppleHealthExport, parseAppleDate } from "@/integrations/apple-health";
+import { normalizeIngest, HealthIngestSchema } from "@/integrations/apple-health-ingest";
 import type { HealthImportResult } from "@/integrations/types";
 
 const FIX = path.resolve(import.meta.dirname, "../fixtures/apple-health");
 const xml = readFileSync(path.join(FIX, "export.xml"));
 const metric = (r: HealthImportResult, kind: string, date: string) => r.metrics.find((m) => m.kind === kind && m.date === date)?.value;
+
+describe("Apple Health dietary totals (from food apps such as MyFitnessPal)", () => {
+  const rec = (type: string, source: string, unit: string, value: number, at = "2024-03-01 12:00:00 -0500") =>
+    `<Record type="HKQuantityTypeIdentifierDietary${type}" sourceName="${source}" unit="${unit}" startDate="${at}" endDate="${at}" value="${value}"/>`;
+  const doc = (...rows: string[]) => `<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n${rows.join("\n")}\n</HealthData>`;
+
+  it("sums each source's entries per day, takes the larger source and converts units", async () => {
+    const r = await importAppleHealthExport(
+      Buffer.from(
+        doc(
+          rec("EnergyConsumed", "MyFitnessPal", "kcal", 600),
+          rec("EnergyConsumed", "MyFitnessPal", "kcal", 900, "2024-03-01 19:00:00 -0500"),
+          rec("EnergyConsumed", "Other App", "kJ", 4184), // 1000 kcal, smaller than 1500
+          rec("Protein", "MyFitnessPal", "g", 40),
+          rec("Protein", "MyFitnessPal", "g", 45.25),
+          rec("Fiber", "MyFitnessPal", "mg", 12500),
+          rec("Carbohydrates", "MyFitnessPal", "g", 180),
+          rec("FatTotal", "MyFitnessPal", "g", 70),
+        ),
+      ),
+    );
+    expect(metric(r, "diet_kcal", "2024-03-01")).toBe(1500);
+    expect(metric(r, "diet_protein_g", "2024-03-01")).toBe(85.3);
+    expect(metric(r, "diet_fiber_g", "2024-03-01")).toBe(12.5);
+    expect(metric(r, "diet_carbs_g", "2024-03-01")).toBe(180);
+    expect(metric(r, "diet_fat_g", "2024-03-01")).toBe(70);
+  });
+
+  it("drops impossible totals and unknown units", async () => {
+    const r = await importAppleHealthExport(Buffer.from(doc(rec("EnergyConsumed", "App", "kcal", 40000), rec("Protein", "App", "furlong", 50))));
+    expect(r.metrics.filter((m) => m.kind.startsWith("diet_"))).toEqual([]);
+  });
+
+  it("reads an async stream of chunks, as the browser does", async () => {
+    const text = doc(rec("EnergyConsumed", "MyFitnessPal", "kcal", 2100));
+    async function* chunks() {
+      for (let i = 0; i < text.length; i += 7) yield new TextEncoder().encode(text.slice(i, i + 7));
+    }
+    const r = await importAppleHealthExport(chunks());
+    expect(metric(r, "diet_kcal", "2024-03-01")).toBe(2100);
+  });
+});
 
 describe("Apple Health export.xml import", () => {
   it("parses dates as written", () => {

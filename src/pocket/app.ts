@@ -18,8 +18,12 @@ import { EMPTY_SCREENING, evaluateScreening, type ScreeningAnswers } from "@/cor
 import { SYMPTOM_CODES } from "@/core/safety/symptoms";
 import { parsePelotonCsv } from "@/integrations/peloton/csv";
 import type { RoutineDef } from "@/core/types";
+import { getGlossaryEntry } from "@/core/training/glossary";
+import { HABITS, HABIT_WINDOW_DAYS, getHabit } from "@/core/nutrition/habits";
+import { importAppleHealthExport } from "@/integrations/apple-health";
 import {
-  EMPTY_STATE, ensureWeek, importPelotonRecords, isOnHold, localDate, logKey, planFor, rpeRange, sessionsFor, weekStats,
+  EMPTY_HABITS, EMPTY_STATE, ensureWeek, habitView, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -58,28 +62,33 @@ import {
   /** Split the state into one main document and one document per month. */
   function docsOf(s: PocketState): Map<string, Record<string, unknown>> {
     const out = new Map<string, Record<string, unknown>>();
-    out.set("main", { v: 1, setup: s.setup, safety: s.safety, weeks: s.weeks });
+    out.set("main", { v: 1, setup: s.setup, safety: s.safety, weeks: s.weeks, habits: s.habits ?? null, calendar: s.calendar ?? {}, introDone: s.introDone ?? false });
     const month = (m: string) => {
       const id = `m-${m}`;
-      if (!out.has(id)) out.set(id, { checkins: {}, logs: {} });
-      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown> };
+      if (!out.has(id)) out.set(id, { checkins: {}, logs: {}, health: {} });
+      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown>; health: Record<string, unknown> };
     };
+    for (const [d, h] of Object.entries(s.health ?? {})) month(d.slice(0, 7)).health[d] = h;
     for (const [d, c] of Object.entries(s.checkins)) month(d.slice(0, 7)).checkins[d] = c;
     for (const [k, l] of Object.entries(s.logs)) month(l.date.slice(0, 7)).logs[k] = l;
     return out;
   }
 
   function mergeRemote(local: PocketState, docs: { id: string; data(): Record<string, unknown> | undefined }[]): PocketState {
-    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs } };
+    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs }, health: { ...local.health }, calendar: { ...local.calendar } };
     for (const d of docs) {
       const body = d.data() ?? {};
       if (d.id === "main") {
         if (body.setup) s.setup = body.setup as PocketState["setup"];
         if (body.safety) s.safety = body.safety as PocketState["safety"];
         Object.assign(s.weeks, body.weeks ?? {});
+        if (body.habits) s.habits = body.habits as PocketState["habits"];
+        Object.assign(s.calendar!, body.calendar ?? {});
+        if (body.introDone) s.introDone = true;
       } else if (d.id.startsWith("m-")) {
         Object.assign(s.checkins, body.checkins ?? {});
         Object.assign(s.logs, body.logs ?? {});
+        Object.assign(s.health!, body.health ?? {});
       }
     }
     return s;
@@ -130,7 +139,8 @@ import {
 
   // ---------------------------------------------------------------- state
   let S: PocketState = ensureWeek(readLocal(), today());
-  let view = (location.hash.slice(1) || "today") as "today" | "week" | "progress" | "setup";
+  type View = "today" | "week" | "food" | "progress" | "setup";
+  let view = (location.hash.slice(1) || "today") as View;
   let sel: ISODate = today();
   let flash = "";
 
@@ -228,17 +238,168 @@ import {
         ${r.reasons.length ? `<p class="small">Based on: ${esc(r.reasons.join(", "))}.</p>` : ""}
         <button class="link" data-act="recheck">Redo check-in</button></section>`;
     }
+    const hint = healthHints(S, date);
     const energy = [1, 2, 3, 4, 5].map((n) => `<label class="pill"><input type="radio" name="energy" value="${n}"${n === 3 ? " checked" : ""}><span>${["Drained", "Low", "OK", "Good", "Great"][n - 1]}</span></label>`).join("");
     const symptoms = SYMPTOM_CODES.map((c) => `<label class="pill"><input type="checkbox" name="sym" value="${c.id}"><span>${esc(c.label)}</span></label>`).join("");
     return `<section class="card"><h3>Quick check-in</h3><p class="mute">Ten seconds. Your answers adjust today's workout.</p>
       <form id="checkin">
-        <label>Hours of sleep <input id="ci-sleep" name="sleep" type="number" inputmode="decimal" step="0.5" min="0" max="14" value="7"></label>
+        <label>Hours of sleep <input id="ci-sleep" name="sleep" type="number" inputmode="decimal" step="0.5" min="0" max="14" value="${hint.sleepHours != null ? Math.round(hint.sleepHours * 2) / 2 : 7}"></label>
+        ${hint.sleepHours != null ? `<p class="small mute">Filled in from Apple Health.${hint.restingHr != null && hint.restingHrBaseline != null ? ` Resting heart rate ${Math.round(hint.restingHr)} (your usual is about ${Math.round(hint.restingHrBaseline)}) is included too.` : ""}</p>` : ""}
         <fieldset><legend>Energy</legend><div class="pills">${energy}</div></fieldset>
         <label><span>Muscle soreness: <output id="ci-sore-out">2</output> out of 10</span><input id="ci-sore" name="sore" type="range" min="0" max="10" value="2"></label>
         <label class="chk"><input id="ci-pain" name="pain" type="checkbox"> Joint or sharp pain</label>
         <fieldset><legend>Anything like this today?</legend><div class="pills">${symptoms}</div></fieldset>
         <button class="btn">Get today's plan</button>
       </form></section>`;
+  }
+
+  // ---------------------------------------------------------------- beginner coaching
+  function firstRideCard(): string {
+    if (S.introDone) return "";
+    const items = [
+      ["Set the seat height", "Stand next to the bike and raise the seat to about hip height. On the bike, your knee should still be a little bent when the pedal is at the bottom."],
+      ["Set the seat forward or back", "With the pedals level, your front knee should sit roughly above the pedal."],
+      ["Handlebars high to start", "Put them level with the seat or a bit higher. It's easier on your back while you get used to riding."],
+      ["Shoes", "The Bike+ pedals take cycling shoes with Delta cleats. Clip in toe first, then press down with your heel. To get out, turn your heel outward."],
+      ["How to stop", "Press the resistance knob down. That's the brake. Turning it left makes pedaling lighter."],
+      ["Have ready", "A water bottle, a small towel and a fan if you have one. Padded bike shorts help; a sore seat for the first two weeks is normal."],
+      ["During the class", "Ignore the leaderboard and use less resistance than the instructor says whenever you need to. You should be able to talk the whole ride."],
+    ];
+    return `<section class="card"><h3>Before your first ride</h3><p class="mute">Ten minutes of setup makes every ride more comfortable.</p>
+      <ol class="steps">${items.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join("")}</ol>
+      <button class="btn ghost" data-act="intro-done">Got it, hide this</button></section>`;
+  }
+
+  /** One beginner idea a day, in an order that matches the first weeks of training. */
+  const LESSONS = ["talk_test", "resistance", "cadence", "rpe", "warm_up", "cool_down", "low_impact_ride", "leaderboard", "rest_day", "doms", "form", "reps_sets_rest", "reps_in_reserve", "consistency_over_intensity", "class_difficulty", "output", "core", "protein", "fiber", "progressive_overload"];
+  function learnCard(date: ISODate): string {
+    const first = Object.keys(S.weeks).sort()[0] ?? date;
+    const n = Math.max(0, Math.round((Date.parse(date) - Date.parse(first)) / 86_400_000));
+    const g = getGlossaryEntry(LESSONS[n % LESSONS.length]!);
+    if (!g) return "";
+    return `<section class="card"><details class="learn"><summary><span class="mute small">Learn one thing today</span><b>${esc(g.term)}</b><span>${esc(g.short)}</span></summary>
+      <p>${esc(g.explanation)}</p>${g.whyItMatters ? `<p class="mute">${esc(g.whyItMatters)}</p>` : ""}</details></section>`;
+  }
+
+  function habitMini(date: ISODate): string {
+    if (date !== today()) return "";
+    const hv = habitView(S, date);
+    if (!hv) return `<section class="card"><h3>Eat a little better, one habit at a time</h3><p>No diet. Pick one small change and practise it for two weeks.</p><a class="btn ghost" href="#food">Choose a habit</a></section>`;
+    return `<section class="card habit"><div class="head"><h3>Today's habit</h3><a href="#food" class="small">Details</a></div>
+      <p><b>${esc(hv.habit.title)}.</b> ${esc(hv.habit.action)}</p>
+      <button class="btn${hv.doneToday ? "" : " ghost"}" data-act="habit-toggle" aria-pressed="${hv.doneToday}">${hv.doneToday ? "Done today" : "I did it today"}</button></section>`;
+  }
+
+  // ---------------------------------------------------------------- food
+  function dots(done: string[], startedOn: string): string {
+    const days = Array.from({ length: HABIT_WINDOW_DAYS }, (_, i) => addDays(startedOn, i));
+    return `<div class="dots" role="img" aria-label="${done.length} days done">${days.map((d) => `<i class="${done.includes(d) ? "on" : d > today() ? "later" : ""}" title="${esc(fmtDay(d, { month: "short", day: "numeric" }))}"></i>`).join("")}</div>`;
+  }
+
+  function foodView(): string {
+    const h = S.habits ?? EMPTY_HABITS;
+    const hv = habitView(S, today());
+    const out: string[] = [];
+    if (!hv) {
+      out.push(`<section class="card"><h3>One small change at a time</h3>
+        <p>You don't need a new diet. Pick one easy habit, do it most days for two weeks, and keep it. Then add the next one. Small changes that last beat big ones that don't.</p>
+        <p class="mute small">The first one on the list is the easiest place to start.</p></section>`);
+      out.push(HABITS.filter((x) => !h.kept.includes(x.key)).map((x) => `<section class="card"><h3>${esc(x.title)}</h3><p>${esc(x.action)}</p><p class="mute">${esc(x.why)}</p><button class="btn ghost" data-act="habit-start" data-key="${x.key}">Start this one</button></section>`).join(""));
+    } else {
+      const p = hv.progress;
+      out.push(`<section class="card habit"><p class="mute small">Your habit for now</p><h3>${esc(hv.habit.title)}</h3><p><b>${esc(hv.habit.action)}</b></p><p>${esc(hv.habit.why)}</p>
+        <h4>Easy ways to do it</h4><ul>${hv.habit.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
+        <button class="btn wide${hv.doneToday ? "" : " ghost"}" data-act="habit-toggle" aria-pressed="${hv.doneToday}">${hv.doneToday ? "Done today" : "I did it today"}</button>
+        ${dots(h.done, h.startedOn!)}<p class="small">${p.windowDays < HABIT_WINDOW_DAYS ? `Done ${plural(p.doneInWindow, "day")} so far.` : `Done ${p.doneInWindow} of the last ${HABIT_WINDOW_DAYS} days.`} ${esc(p.message)}</p>
+        ${p.ready ? `<button class="btn" data-act="habit-keep">Keep it and add the next habit</button>` : ""}
+        <details class="short"><summary>Pick a different habit</summary>${HABITS.filter((x) => x.key !== hv.habit.key && !h.kept.includes(x.key)).map((x) => `<div class="logged"><span>${esc(x.title)}</span><button class="link" data-act="habit-swap" data-key="${x.key}">Switch</button></div>`).join("")}</details></section>`);
+    }
+    if (h.kept.length) out.push(`<section class="card"><h3>Habits you're keeping</h3><ul>${h.kept.map((k) => `<li>${esc(getHabit(k)?.title ?? k)}</li>`).join("")}</ul></section>`);
+    const wk = healthWeek(S, today());
+    if (wk.kcal) {
+      const line = (label: string, v: { avg: number; days: number } | undefined, unit: string) => (v ? `<div><b>${Math.round(v.avg)}</b><span>${esc(label)} (${unit})</span></div>` : "");
+      out.push(`<section class="card"><h3>From your food app</h3><p class="mute small">Daily averages over the ${wk.kcal.days} days you logged in the last week, from MyFitnessPal or another app through Apple Health. These are estimates and just for awareness; the habits above matter more than the numbers.</p>
+        <div class="figs">${line("calories", wk.kcal, "kcal")}${line("protein", wk.protein, "g")}${line("fiber", wk.fiber, "g")}</div></section>`);
+    }
+    out.push(`<p class="small mute">None of these ideas use peanuts or tree nuts. Still read every label, since recipes and products change. These habits are for you; the kids just eat the family meal.</p>`);
+    return out.join("");
+  }
+
+  // ---------------------------------------------------------------- connections
+  let calNote = "";
+  let importNote = "";
+  function connectSection(): string {
+    const wk = healthWeek(S, today());
+    const days = Object.keys(S.health ?? {}).length;
+    const facts = [
+      wk.steps && `${Math.round(wk.steps.avg).toLocaleString()} steps a day`,
+      wk.sleep && `${wk.sleep.avg.toFixed(1)} hours of sleep`,
+      wk.rhr && `resting heart rate ${Math.round(wk.rhr.avg)}`,
+      wk.kg && `${(wk.kg.avg * 2.20462).toFixed(1)} lb`,
+    ].filter(Boolean);
+    return `<section class="card" id="connect"><h3>Connect your data</h3>
+      <p>A page like this can't log in to other apps, so you bring your data in as files. Each import adds only what's new.</p>
+      <h4>Apple Health</h4>
+      <p>This one file brings in what Peloton, MyFitnessPal, your Apple Watch, a smart scale and most fitness apps share with Health: workouts, sleep, resting heart rate, steps, weight and food totals.</p>
+      <ol class="steps"><li>On your iPhone, open the Health app and tap your picture at the top right.</li><li>Tap Export All Health Data, then Save to Files.</li><li>Pick that export.zip here. It can take a minute or two.</li></ol>
+      <label class="file">Choose Apple Health export<input id="health" type="file" accept=".zip,.xml,application/zip,text/xml"></label>
+      <p class="small mute" id="health-status" role="status">${esc(importNote)}${days ? ` ${days} days of Apple Health data on file.` : ""}</p>
+      ${facts.length ? `<p class="small">Last 7 days: ${esc(facts.join(", "))}.</p>` : ""}
+      <p class="small mute">The file is read on this device. Only daily totals from the last ${120} days and your workouts are kept.</p>
+      <h4>Peloton</h4>
+      <p>On a computer, open your Peloton profile, go to Workouts and choose <b>Download workouts</b>. Then pick that file here. If Peloton already shares with Apple Health, you can skip this.</p>
+      <label class="file">Choose Peloton CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+      <h4>Google Calendar</h4>
+      <p>From the Week tab, put your workouts on your calendar with a reminder 15 minutes before. Set your usual time in Setup.</p>
+      <h4>MyFitnessPal</h4>
+      <p class="small">In MyFitnessPal, open its connected apps (usually More, then Apps &amp; Devices), choose Apple Health and allow it to write nutrition. Menu names change between versions. Once it's on, your daily food totals come in with the Apple Health file. If nothing shows up, check in the Health app that MyFitnessPal is allowed to write data.</p></section>`;
+  }
+
+  async function addWeekToCalendar() {
+    const c = (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude;
+    const mcp = c?.use ? ((await c.use("mcp")) as { callTool(s: string, t: string, i: unknown): Promise<unknown> } | null) : null;
+    if (!mcp) { calNote = "Calendar reminders work when this page is open in Claude with Google Calendar connected."; render(); return; }
+    const ws = weekStart(sel);
+    const time = S.setup?.workoutTime || "18:00";
+    const cal = { ...(S.calendar ?? {}) };
+    let added = 0;
+    for (const d of Array.from({ length: 7 }, (_, i) => addDays(ws, i))) {
+      if (d < today()) continue;
+      let start = new Date(`${d}T${time}:00`);
+      for (const x of sessionsFor(S, d)) {
+        if (x.kind === "rest" || x.targetMinutes === 0) continue;
+        const key = logKey(d, x.slot);
+        const end = new Date(start.getTime() + x.targetMinutes * 60_000);
+        if (cal[key]) { start = end; continue; }
+        const iso = (t: Date) => `${localDate(t)}T${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:00`;
+        const steps = x.classSearch ? searchGuide(x.classSearch) : "";
+        try {
+          await mcp.callTool("Google Calendar", "create_event", {
+            summary: `${x.title}, ${x.targetMinutes} min`,
+            startTime: iso(start),
+            endTime: iso(end),
+            description: `${x.detail.howHard} ${steps}`.trim(),
+            overrideReminders: [{ method: "popup", minutes: 15 }],
+          });
+          cal[key] = true;
+          added++;
+        } catch (e) {
+          const code = (e as { code?: string }).code;
+          const msg: Record<string, string> = {
+            server_not_connected: "Google Calendar isn't connected. Add it in claude.ai Settings → Connectors, then try again.",
+            needs_reauth: "Reconnect Google Calendar in claude.ai Settings → Connectors, then try again.",
+            approval_required: "Calendar access needs your OK. Tap the button again and allow it when Claude asks.",
+            not_in_manifest: "Google Calendar is turned off for this page. Turn it back on from the page's connector settings in Claude.",
+          };
+          calNote = (msg[code ?? ""] ?? "Couldn't add everything to your calendar. Check it before trying again, so nothing is added twice.") + (added ? ` ${plural(added, "workout")} added before that.` : "");
+          update({ ...S, calendar: cal });
+          return;
+        }
+        start = end;
+      }
+    }
+    calNote = added ? `Added ${plural(added, "workout")} to Google Calendar, with a reminder 15 minutes before each.` : "This week's workouts are already on your calendar.";
+    update({ ...S, calendar: cal });
   }
 
   // ---------------------------------------------------------------- views
@@ -266,8 +427,11 @@ import {
     }
     const sessions = sessionsFor(S, sel);
     const training = sessions.some((s) => s.kind !== "rest");
+    if (training && sel === today()) out.push(firstRideCard());
     if (training || S.checkins[sel]) out.push(checkinCard(sel));
     for (const s of sessions) out.push(sessionCard(sel, s));
+    out.push(habitMini(sel));
+    if (sel === today()) out.push(learnCard(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
     if (extras.length) out.push(`<section class="card"><h3>Also done</h3>${extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}: ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("")}</section>`);
     const rec = S.weeks[weekStart(sel)];
@@ -298,6 +462,7 @@ import {
       ${plan.notes.map((n) => `<p class="small">${esc(n)}</p>`).join("")}</section>
       <div class="days">${rows}</div>
       <p class="row"><button class="link" data-act="prevweek">Previous week</button><button class="link" data-act="nextweek">Next week</button></p>
+      ${weekStart(sel) >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to Google Calendar</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : ""}` : ""}
       <p class="small mute">Tap a day to see its workout or log one you did.</p>`;
   }
 
@@ -316,10 +481,7 @@ import {
       <section class="card"><h3>Minutes each week</h3><p class="small"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars || `<p class="mute">Your weeks show up here.</p>`}</section>
       <section class="card"><h3>Your year, level by level</h3><p class="mute">You move up when two or three weeks in a row felt manageable and nothing hurt. The calendar is only a rough guide.</p><ol class="ladder">${ladder}</ol></section>
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
-      <section class="card"><h3>Bring in your Peloton history</h3>
-        <p>On a computer, open your Peloton profile, go to Workouts and choose <b>Download workouts</b>. Then pick that file here. Rides you did fill in the matching day of your plan.</p>
-        <label class="file">Choose Peloton CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
-        <p class="small mute">The file is read on this device. Only the date, type, minutes and class title of each workout are kept.</p></section>`;
+      ${connectSection()}`;
   }
 
   const SAFETY_QS: [keyof ScreeningAnswers, string][] = [
@@ -356,6 +518,7 @@ import {
         <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
         <label>Time on a normal day ${sel("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label>
         <label>Time on a busy day ${sel("busy", [10, 15, 20], st.busyDayMinutes)}</label>
+        <label>Usual workout time, for calendar reminders <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label>
         ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
           <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
           <label class="chk"><input type="radio" name="start" value="3"> I already ride 2–3 times a week</label></fieldset>`}
@@ -376,14 +539,14 @@ import {
   function render() {
     $("#hero").innerHTML = hero();
     document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${view}` ? "page" : "false"));
-    const body = view === "week" ? weekView() : view === "progress" ? progressView() : view === "setup" ? setupView() : todayView();
+    const body = view === "week" ? weekView() : view === "food" ? (S.setup ? foodView() : setupView()) : view === "progress" ? progressView() : view === "setup" ? setupView() : todayView();
     $("#view").innerHTML = (flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "") + body;
     $("#date").textContent = fmtDay(today());
   }
 
   // ---------------------------------------------------------------- events
   window.addEventListener("hashchange", () => {
-    view = (location.hash.slice(1) || "today") as typeof view;
+    view = (location.hash.slice(1) || "today") as View;
     flash = "";
     render();
     window.scrollTo(0, 0);
@@ -403,7 +566,10 @@ import {
     const fd = new FormData(f);
     const submitter = (e as SubmitEvent).submitter as HTMLButtonElement | null;
     if (f.id === "checkin") {
+      const hint = healthHints(S, sel);
       const ci = {
+        restingHr: hint.restingHr,
+        restingHrBaseline: hint.restingHrBaseline,
         sleepHours: Number(fd.get("sleep")) || null,
         energy: Number(fd.get("energy")) || null,
         soreness: Number(fd.get("sore")),
@@ -433,7 +599,7 @@ import {
       for (const [k] of SAFETY_QS) (answers as unknown as Record<string, boolean>)[k] = qs.has(k);
       answers.bloodPressureMedication = false;
       const res = evaluateScreening(answers);
-      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1) };
+      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00" };
       const first = !S.setup;
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
       if (first || res.level === "stop_and_see_clinician") location.hash = "today";
@@ -465,6 +631,20 @@ import {
     } else if (act === "prevweek" || act === "nextweek") {
       sel = addDays(weekStart(sel), act === "prevweek" ? -7 : 7);
       render();
+    } else if (act === "intro-done") {
+      update({ ...S, introDone: true });
+    } else if (act === "habit-toggle") {
+      update(toggleHabitToday(S, today()));
+    } else if (act === "habit-start") {
+      update(startHabit(S, b.dataset.key!, today()), "Started. Tick it off each day you do it.");
+    } else if (act === "habit-swap") {
+      update(swapHabit(S, b.dataset.key!, today()), "Switched. The old one is there whenever you want it.");
+    } else if (act === "habit-keep") {
+      update(keepHabit(S, today()), "Kept. Here's your next small habit.");
+    } else if (act === "calendar") {
+      calNote = "Adding to your calendar…";
+      render();
+      void addWeekToCalendar();
     } else if (act === "reset") {
       $("#reset-confirm").innerHTML = `<p>This erases your plan, check-ins and logs on every device.</p><button class="btn danger" data-act="reset-yes">Erase everything</button> <button class="link" data-act="reset-no">Keep my data</button>`;
     } else if (act === "reset-no") {
@@ -482,6 +662,7 @@ import {
 
   document.addEventListener("change", async (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.id === "health" && t.files?.[0]) { void importHealthFile(t.files[0]); return; }
     if (t.id !== "csv" || !t.files?.[0]) return;
     const text = await t.files[0].text();
     const { records, errors } = parsePelotonCsv(text);
@@ -489,6 +670,34 @@ import {
     const r = importPelotonRecords(S, records);
     update(r.state, r.added ? `Added ${plural(r.added, "workout")} from Peloton, ${r.matched} matched to your plan.` : "Those workouts were already here.");
   });
+
+  async function importHealthFile(file: File) {
+    const status = () => document.getElementById("health-status");
+    const mb = (n: number) => (n / 1048576).toFixed(0);
+    let read = 0;
+    let last = 0;
+    async function* chunks(): AsyncGenerator<Uint8Array> {
+      const reader = file.stream().getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        read += value.length;
+        if (read - last > 4 * 1048576) { last = read; const el = status(); if (el) el.textContent = `Reading ${mb(read)} of ${mb(file.size)} MB…`; }
+        yield value;
+      }
+    }
+    try {
+      const since = new Date(Date.now() - 120 * 86_400_000);
+      const result = await importAppleHealthExport(chunks(), { since });
+      const r = importHealth(S, result, today());
+      importNote = `Imported ${plural(r.days, "day")} of numbers and ${plural(r.added, "new workout")} (${r.matched} matched to your plan).`;
+      update(r.state, importNote);
+    } catch (e) {
+      importNote = `That file couldn't be read: ${(e as Error).message}. Pick the export.zip the Health app made.`;
+      flash = importNote;
+      render();
+    }
+  }
 
   render();
   void connect();

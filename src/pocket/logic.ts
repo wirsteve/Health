@@ -10,7 +10,8 @@ import { generateWeekPlan, planForDate, type PlannedSession, type WeekPlan } fro
 import { evaluateProgression, returnFromBreak, type WeekStats } from "@/core/training/progression";
 import { applyReadiness, assessReadiness, type ReadinessInput, type ReadinessStatus } from "@/core/training/readiness";
 import type { ExerciseConstraints, ScreeningResult } from "@/core/safety/screening";
-import type { PelotonWorkoutRecord } from "@/integrations/types";
+import type { HealthImportResult, PelotonWorkoutRecord } from "@/integrations/types";
+import { getHabit, habitProgress, nextHabit, HABITS, type HabitProgress } from "@/core/nutrition/habits";
 
 export interface Setup {
   /** 0 = Sunday … 6 = Saturday */
@@ -19,6 +20,8 @@ export interface Setup {
   typicalMinutes: number;
   busyDayMinutes: number;
   startLevel: number;
+  /** Usual workout time, "HH:MM", for calendar reminders. */
+  workoutTime?: string;
 }
 
 /** Only the outcome of the safety questions is kept, never the answers. */
@@ -50,9 +53,31 @@ export interface LogEntry {
   minutes: number;
   rpe: number | null;
   pain: boolean;
-  source: "manual" | "peloton_csv";
+  source: "manual" | "peloton_csv" | "apple_health";
   /** Peloton CSV row id, so a re-import never doubles up. */
   ext?: string;
+}
+
+/** One day of numbers from Apple Health. Food totals come from whichever app wrote them (e.g. MyFitnessPal). */
+export interface HealthDay {
+  sleep?: number;
+  rhr?: number;
+  steps?: number;
+  kg?: number;
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  fiber?: number;
+}
+
+export interface HabitState {
+  current: string | null;
+  startedOn: ISODate | null;
+  kept: string[];
+  skipped: string[];
+  /** Days the current habit was done. */
+  done: ISODate[];
 }
 
 export interface PocketState {
@@ -63,6 +88,12 @@ export interface PocketState {
   checkins: Record<ISODate, CheckIn>;
   /** Keyed by `${date}#${slot}` for planned sessions, `x-<id>` for extras. */
   logs: Record<string, LogEntry>;
+  health?: Record<ISODate, HealthDay>;
+  habits?: HabitState;
+  /** Weeks already put on the calendar. */
+  calendar?: Record<ISODate, boolean>;
+  /** The first-ride guide was dismissed. */
+  introDone?: boolean;
 }
 
 export const EMPTY_STATE: PocketState = { v: 1, setup: null, safety: null, weeks: {}, checkins: {}, logs: {} };
@@ -196,24 +227,38 @@ export function localDate(d: Date): ISODate {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+export interface WorkoutIn {
+  externalId: string;
+  startedAt: Date;
+  durationSec: number;
+  discipline: string;
+  title: string | null;
+}
+
+const KIND_TITLE: Partial<Record<WorkoutKind, string>> = { ride: "Ride", strength: "Strength workout", mobility: "Stretching", walk: "Walk", meditation: "Meditation" };
+
 /**
- * Turn rows from Peloton's "Download Workouts" CSV into log entries. A workout
- * fills an open planned session of the same kind on the same day; anything
- * else is kept as an extra. Rows already imported are skipped.
+ * Turn finished workouts (Peloton CSV rows or Apple Health workouts) into log
+ * entries. A workout fills an open planned session of the same kind on the
+ * same day; anything else is kept as an extra. A row already imported, or the
+ * same workout arriving from the other source (same day, kind and length
+ * within 3 minutes), is skipped.
  */
-export function importPelotonRecords(s: PocketState, records: PelotonWorkoutRecord[]): { state: PocketState; added: number; matched: number } {
+export function importWorkouts(s: PocketState, records: WorkoutIn[], source: LogEntry["source"]): { state: PocketState; added: number; matched: number } {
   const logs = { ...s.logs };
   let added = 0;
   let matched = 0;
   for (const r of records) {
     const xKey = `x-${r.externalId}`;
     if (logs[xKey] || Object.values(logs).some((l) => l.ext === r.externalId)) continue;
-    const kind = KIND_BY_DISCIPLINE[r.discipline] ?? "ride";
+    const kind = KIND_BY_DISCIPLINE[r.discipline];
+    if (!kind) continue;
     const date = localDate(r.startedAt);
     const minutes = Math.max(1, Math.round(r.durationSec / 60));
-    const title = r.title ?? (kind === "ride" ? "Ride" : "Workout");
+    if (Object.values(logs).some((l) => l.status === "done" && l.source !== "manual" && l.source !== source && l.date === date && l.kind === kind && Math.abs(l.minutes - minutes) <= 3)) continue;
+    const title = r.title ?? KIND_TITLE[kind] ?? "Workout";
     const open = sessionsFor(s, date).find((p) => p.kind === kind && !logs[logKey(date, p.slot)]);
-    const entry: LogEntry = { date, slot: open ? open.slot : null, kind, title, status: "done", minutes, rpe: null, pain: false, source: "peloton_csv", ext: r.externalId };
+    const entry: LogEntry = { date, slot: open ? open.slot : null, kind, title, status: "done", minutes, rpe: null, pain: false, source, ext: r.externalId };
     if (open) {
       logs[logKey(date, open.slot)] = entry;
       matched++;
@@ -221,6 +266,99 @@ export function importPelotonRecords(s: PocketState, records: PelotonWorkoutReco
     added++;
   }
   return { state: { ...s, logs }, added, matched };
+}
+
+export function importPelotonRecords(s: PocketState, records: PelotonWorkoutRecord[]) {
+  return importWorkouts(s, records, "peloton_csv");
+}
+
+/** Days of Apple Health numbers kept on the page. */
+export const HEALTH_KEEP_DAYS = 120;
+
+const METRIC_FIELD: Record<HealthImportResult["metrics"][number]["kind"], keyof HealthDay | null> = {
+  sleep_hours: "sleep", resting_hr: "rhr", steps: "steps", active_kcal: null, hrv_sdnn: null,
+  diet_kcal: "kcal", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber",
+};
+
+/** Merge an Apple Health import: daily numbers for the last 120 days, and workouts into the log. */
+export function importHealth(s: PocketState, r: HealthImportResult, today: ISODate): { state: PocketState; days: number; added: number; matched: number } {
+  const from = addDays(today, -HEALTH_KEEP_DAYS);
+  const health: Record<ISODate, HealthDay> = {};
+  for (const [d, v] of Object.entries(s.health ?? {})) if (d >= from) health[d] = { ...v };
+  const touched = new Set<string>();
+  const day = (d: string) => (health[d] ??= {});
+  for (const m of r.metrics) {
+    const f = METRIC_FIELD[m.kind];
+    if (!f || m.date < from || m.date > today) continue;
+    day(m.date)[f] = m.value;
+    touched.add(m.date);
+  }
+  for (const w of r.weights) {
+    if (w.date < from || w.date > today) continue;
+    day(w.date).kg = Math.round(w.weightKg * 10) / 10;
+    touched.add(w.date);
+  }
+  const recent = r.workouts.filter((w) => localDate(w.startedAt) >= from);
+  const wk = importWorkouts({ ...s, health }, recent.map((w) => ({ ...w, title: null })), "apple_health");
+  return { state: wk.state, days: touched.size, added: wk.added, matched: wk.matched };
+}
+
+/** Last night's sleep and this morning's resting heart rate, with a 30-day baseline, to prefill the check-in. */
+export function healthHints(s: PocketState, date: ISODate): { sleepHours: number | null; restingHr: number | null; restingHrBaseline: number | null } {
+  const h = s.health ?? {};
+  const prior = Array.from({ length: 30 }, (_, i) => h[addDays(date, -(i + 1))]?.rhr).filter((n): n is number => n != null).sort((a, b) => a - b);
+  const baseline = prior.length >= 7 ? prior[Math.floor(prior.length / 2)]! : null;
+  return { sleepHours: h[date]?.sleep ?? null, restingHr: h[date]?.rhr ?? null, restingHrBaseline: baseline };
+}
+
+/** Seven-day averages from Apple Health, over the days that have a value. */
+export function healthWeek(s: PocketState, end: ISODate): Partial<Record<keyof HealthDay, { avg: number; days: number }>> {
+  const out: Partial<Record<keyof HealthDay, { avg: number; days: number }>> = {};
+  const keys: (keyof HealthDay)[] = ["sleep", "rhr", "steps", "kg", "kcal", "protein", "fiber"];
+  for (const k of keys) {
+    const vals = Array.from({ length: 7 }, (_, i) => s.health?.[addDays(end, -i)]?.[k]).filter((n): n is number => n != null);
+    if (vals.length) out[k] = { avg: vals.reduce((a, n) => a + n, 0) / vals.length, days: vals.length };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- habits
+
+export const EMPTY_HABITS: HabitState = { current: null, startedOn: null, kept: [], skipped: [], done: [] };
+
+export function habitView(s: PocketState, today: ISODate): { habit: (typeof HABITS)[number]; progress: HabitProgress; doneToday: boolean } | null {
+  const h = s.habits ?? EMPTY_HABITS;
+  const habit = h.current ? getHabit(h.current) : undefined;
+  if (!habit || !h.startedOn) return null;
+  return { habit, progress: habitProgress(h.done, h.startedOn, today), doneToday: h.done.includes(today) };
+}
+
+export function startHabit(s: PocketState, key: string, today: ISODate): PocketState {
+  const h = s.habits ?? EMPTY_HABITS;
+  return { ...s, habits: { ...h, current: key, startedOn: today, done: [] } };
+}
+
+export function toggleHabitToday(s: PocketState, today: ISODate): PocketState {
+  const h = s.habits ?? EMPTY_HABITS;
+  if (!h.current) return s;
+  const done = h.done.includes(today) ? h.done.filter((d) => d !== today) : [...h.done, today].filter((d) => d >= addDays(today, -60)).sort();
+  return { ...s, habits: { ...h, done } };
+}
+
+/** Keep the current habit and start the next one. */
+export function keepHabit(s: PocketState, today: ISODate): PocketState {
+  const h = s.habits ?? EMPTY_HABITS;
+  if (!h.current) return s;
+  const kept = [...new Set([...h.kept, h.current])];
+  const next = nextHabit(kept, h.skipped);
+  return { ...s, habits: { ...h, kept, current: next?.key ?? null, startedOn: next ? today : null, done: [] } };
+}
+
+/** Put the current habit aside for now and start another. */
+export function swapHabit(s: PocketState, toKey: string, today: ISODate): PocketState {
+  const h = s.habits ?? EMPTY_HABITS;
+  const skipped = h.current && h.current !== toKey ? [...new Set([...h.skipped, h.current])] : h.skipped;
+  return startHabit({ ...s, habits: { ...h, skipped: skipped.filter((k) => k !== toKey) } }, toKey, today);
 }
 
 /** "3–4 out of 10" → [3, 4]; "—" → null. */

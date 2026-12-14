@@ -19,7 +19,10 @@ const result = await build({
   minify: true,
   write: false,
   legalComments: "none",
-  alias: { "@": path.join(root, "src") },
+  alias: { "@": path.join(root, "src"), "node:crypto": path.join(root, "src/pocket/shims/node-crypto.ts") },
+  // sax only uses Node streams in a code path the importer never calls.
+  external: ["stream", "string_decoder"],
+  platform: "browser",
   tsconfig: path.join(root, "tsconfig.json"),
 });
 // `<` inside the inline script must never close it.

@@ -1,6 +1,7 @@
 import { getDb, schema } from "@/db/client";
 import type { HealthImportResult } from "@/integrations/types";
-import { importAppleHealthExport, normalizeIngest } from "@/integrations/apple-health";
+import { importAppleHealthExport } from "@/integrations/apple-health";
+import { normalizeIngest } from "@/integrations/apple-health-ingest";
 import { matchWorkouts } from "./training";
 import { audit } from "./audit";
 

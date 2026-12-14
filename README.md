@@ -20,13 +20,21 @@ It is **not** a medical device and does not diagnose, prescribe or adjust medica
 
 ## Pocket ride coach (no server)
 
-`src/pocket/` builds one self-contained HTML page that runs the same training rules in the browser: today's Peloton class (as step-by-step filters for the Peloton app), an effort meter, bodyweight strength and stretching routines, a morning check-in, logging, and the weekly level-up review. It does not do nutrition, the AI coach or notifications.
+`src/pocket/` builds one self-contained HTML page that runs the same training rules in the browser. It is written for someone who has never worked out:
+
+- **Today:** the Peloton class to take, as step-by-step filters for the Peloton app, plus an effort meter and bodyweight strength and stretching routines. It also has a morning check-in and logging.
+- **For beginners:** a first-ride guide to setting up the bike, and one short lesson a day from the glossary.
+- **Week:** the weekly level-up review. A button adds the week's workouts to Google Calendar with a reminder.
+- **Food:** one small eating habit at a time, such as water with every meal or swapping one sugary drink. It has no calorie counting and no diet overhaul. You keep a habit once you've done it on 10 of the last 14 days, then add the next one.
+- **Progress:** imports for Apple Health's `export.zip` and the Peloton CSV. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
+
+It does not do the AI coach, meal planning or notifications.
 
 ```bash
 pnpm pocket:build        # writes dist/pocket/index.html
 ```
 
-Host the file anywhere static, or publish it as a claude.ai artifact. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Peloton history comes in through the CSV from the Peloton website. It never shows a specific class, because a browser page can't reach Peloton's catalog.
+Host the file anywhere static, or publish it as a claude.ai artifact. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Imports are files you pick, not live sync: a browser page can't sign in to Peloton, MyFitnessPal or Apple Health. For automatic sync, run the full app. The page never shows a specific class, because it can't reach Peloton's catalog. The calendar button uses the viewer's own Google Calendar connector on claude.ai, and it asks before adding anything.
 
 ## Quick start (Docker)
 
@@ -208,7 +216,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
 | Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
-| Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage. Saving to artifact storage is not yet exercised by a test. |
+| Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar button; a full-size export on a real iPhone. |
 
 [INTEGRATIONS.md](INTEGRATIONS.md) has the details and the fallback for each.
 

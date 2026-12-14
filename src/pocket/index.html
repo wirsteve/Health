@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pocket ride coach</title>
-<meta name="claude:search" content="A phone-sized personal training plan for an indoor bike. Each day it shows one workout with its length, an effort meter and step-by-step filters for finding a matching class, plus bodyweight strength and stretching routines. You check in, log what you did, and the plan levels up or eases off week by week, like a coach's clipboard or a training calendar app.">
+<meta name="claude:search" content="A phone-sized personal trainer for a complete beginner on an indoor bike. Each day it shows one workout with an effort meter and step-by-step class filters, bodyweight routines, a bike setup guide and one fitness idea to learn. A food tab builds one small eating habit at a time instead of a diet. It imports Apple Health and Peloton workout files and can add workouts to Google Calendar, like a coach's clipboard or habit tracker.">
 <meta name="theme-color" content="#2336e6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +25,7 @@ header{background:var(--band);color:var(--on-band);padding-top:max(14px,env(safe
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 #date{font-size:14px;opacity:.85}
 nav{display:flex;gap:4px;background:rgb(255 255 255 / .12);border-radius:999px;padding:3px}
-nav a{color:var(--on-band);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;min-height:36px;display:flex;align-items:center}
+nav a{color:var(--on-band);text-decoration:none;font-size:14px;font-weight:600;padding:8px 10px;border-radius:999px;min-height:36px;display:flex;align-items:center}
 nav a[aria-current=page]{background:var(--on-band);color:var(--band)}
 #hero{padding-top:28px}
 .kicker{margin:0 0 4px;font-weight:600;opacity:.85}
@@ -110,6 +110,15 @@ i.key.done{background:var(--acc)}i.key.plan{background:var(--line)}
 .file{display:inline-flex;align-items:center;justify-content:center;background:var(--acc);color:var(--on-acc);border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer;margin-bottom:10px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.dots{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin:14px 0 6px}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--acc)}.dots i.later{background:transparent;border:1px dashed var(--line)}
+details.learn summary{display:grid;gap:2px;cursor:pointer;list-style:none}
+details.learn summary::-webkit-details-marker{display:none}
+details.learn summary b{font-size:19px}
+details.learn[open] summary{margin-bottom:10px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+input[type=time]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
 footer{padding-block:8px max(28px,env(safe-area-inset-bottom));font-size:14px;color:var(--mute)}
 @media (prefers-reduced-motion:no-preference){.meter i.on{transition:background .2s}}
 </style>
@@ -117,7 +126,7 @@ footer{padding-block:8px max(28px,env(safe-area-inset-bottom));font-size:14px;co
 <body>
 <header><div class="wrap">
   <div class="top"><span id="date"></span>
-    <nav aria-label="Sections"><a href="#today">Today</a><a href="#week">Week</a><a href="#progress">Progress</a><a href="#setup">Setup</a></nav></div>
+    <nav aria-label="Sections"><a href="#today">Today</a><a href="#week">Week</a><a href="#food">Food</a><a href="#progress">Progress</a><a href="#setup">Setup</a></nav></div>
   <div id="hero"><h1>Loading your plan</h1></div>
 </div></header>
 <main class="wrap" id="view"></main>

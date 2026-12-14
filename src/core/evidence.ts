@@ -173,6 +173,48 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Turicchi J, O'Driscoll R, Finlayson G, et al. Weekly, seasonal and holiday body weight fluctuation patterns among individuals engaged in a European multi-centre behavioural weight loss maintenance intervention. PLoS One. 2020;15(4):e0232152.",
     usedFor: "Day-to-day weight changes are mostly noise; use trend weight and multi-week windows.",
   },
+  lally2010: {
+    id: "lally2010",
+    short: "How habits form in real life (Lally 2010)",
+    citation: "Lally P, van Jaarsveld CHM, Potts HWW, Wardle J. How are habits formed: Modelling habit formation in the real world. European Journal of Social Psychology. 2010;40(6):998-1009.",
+    usedFor: "Small daily actions repeated in the same context become automatic over weeks; missing a day now and then doesn't undo the habit.",
+  },
+  gardner2012: {
+    id: "gardner2012",
+    short: "Making health habitual (Gardner 2012)",
+    citation: "Gardner B, Lally P, Wardle J. Making health habitual: the psychology of 'habit-formation' and general practice. British Journal of General Practice. 2012;62(605):664-666.",
+    usedFor: "Start with one small change tied to a daily cue; build habits one at a time instead of overhauling the whole diet.",
+  },
+  dennis2010: {
+    id: "dennis2010",
+    short: "Water before meals (Dennis 2010)",
+    citation: "Dennis EA, Dengo AL, Comber DL, et al. Water consumption increases weight loss during a hypocaloric diet intervention in middle-aged and older adults. Obesity. 2010;18(2):300-307.",
+    usedFor: "A glass of water before meals is a simple, low-effort habit that helped adults eat a little less.",
+  },
+  malik2013: {
+    id: "malik2013",
+    short: "Sugar-sweetened drinks and weight gain (Malik 2013)",
+    citation: "Malik VS, Pan A, Willett WC, Hu FB. Sugar-sweetened beverages and weight gain in children and adults: a systematic review and meta-analysis. American Journal of Clinical Nutrition. 2013;98(4):1084-1102.",
+    usedFor: "Swapping sugary drinks for water or unsweetened drinks is one of the easiest changes with a real effect.",
+  },
+  ohkuma2015: {
+    id: "ohkuma2015",
+    short: "Eating speed and body weight (Ohkuma 2015)",
+    citation: "Ohkuma T, Hirakawa Y, Nakamura U, et al. Association between eating rate and obesity: a systematic review and meta-analysis. International Journal of Obesity. 2015;39(11):1589-1596.",
+    usedFor: "Eating more slowly is linked with lower body weight; slowing down is a habit that needs no food changes.",
+  },
+  rolls2005: {
+    id: "rolls2005",
+    short: "Portion size and energy density (Ello-Martin, Ledikwe, Rolls 2005)",
+    citation: "Ello-Martin JA, Ledikwe JH, Rolls BJ. The influence of food portion size and energy density on energy intake: implications for weight management. American Journal of Clinical Nutrition. 2005;82(1 Suppl):236S-241S.",
+    usedFor: "Filling more of the plate with vegetables and fruit lets you eat a satisfying amount for fewer calories.",
+  },
+  leidy2015: {
+    id: "leidy2015",
+    short: "Protein and appetite (Leidy 2015)",
+    citation: "Leidy HJ, Clifton PM, Astrup A, et al. The role of protein in weight loss and maintenance. American Journal of Clinical Nutrition. 2015;101(6):1320S-1329S.",
+    usedFor: "Including protein at meals, breakfast especially, helps with fullness while losing weight.",
+  },
   fdaAllergens: {
     id: "fdaAllergens",
     short: "FDA food allergen labeling (FALCPA, FASTER Act) & guidance",

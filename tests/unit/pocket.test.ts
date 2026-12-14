@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { addDays } from "@/core/dates";
-import { EMPTY_STATE, ensureWeek, importPelotonRecords, isOnHold, logKey, planFor, rpeRange, sessionsFor, weekStats, type PocketState } from "@/pocket/logic";
-import type { PelotonWorkoutRecord } from "@/integrations/types";
+import {
+  EMPTY_STATE, ensureWeek, habitView, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, logKey, planFor, rpeRange, sessionsFor,
+  startHabit, swapHabit, toggleHabitToday, weekStats, type PocketState,
+} from "@/pocket/logic";
+import { HABITS } from "@/core/nutrition/habits";
+import type { HealthImportResult, PelotonWorkoutRecord } from "@/integrations/types";
 
 const SETUP = { days: [1, 2, 3, 4, 6], restDay: 0, typicalMinutes: 20, busyDayMinutes: 10, startLevel: 1 };
 const W1 = "2026-12-07"; // a Monday
@@ -120,5 +124,99 @@ describe("rpeRange", () => {
     expect(rpeRange("3–4 out of 10")).toEqual([3, 4]);
     expect(rpeRange("6–7 out of 10 for short efforts")).toEqual([6, 7]);
     expect(rpeRange("—")).toBeNull();
+  });
+});
+
+const TODAY = "2026-12-10"; // a Thursday in week W1
+const noon = (date: string) => new Date(`${date}T12:00:00`);
+function healthResult(over: Partial<HealthImportResult> = {}): HealthImportResult {
+  return { weights: [], metrics: [], workouts: [], stats: { recordsSeen: 0, recordsUsed: 0, skipped: 0 }, ...over } as HealthImportResult;
+}
+const ahRide = (date: string, minutes: number, id = `ah-${date}`) =>
+  ({ externalId: id, startedAt: noon(date), durationSec: minutes * 60, discipline: "cycling", sourceName: "Peloton", caloriesEst: null, distanceKm: null, avgHr: null }) as unknown as HealthImportResult["workouts"][number];
+
+describe("pocket Apple Health import", () => {
+  it("keeps the last 120 days of daily numbers and ignores the future", () => {
+    const s = ensureWeek(fresh(), TODAY);
+    const r = healthResult({
+      metrics: [
+        { kind: "sleep_hours", date: TODAY, value: 6.5 },
+        { kind: "diet_kcal", date: TODAY, value: 2100 },
+        { kind: "diet_protein_g", date: TODAY, value: 95.5 },
+        { kind: "active_kcal", date: TODAY, value: 400 }, // not kept on the page
+        { kind: "steps", date: addDays(TODAY, -200), value: 9000 },
+        { kind: "steps", date: addDays(TODAY, 1), value: 9000 },
+      ],
+      weights: [{ date: TODAY, weightKg: 99.79 }],
+    } as Partial<HealthImportResult>);
+    const out = importHealth(s, r, TODAY);
+    expect(out.days).toBe(1);
+    expect(out.state.health).toEqual({ [TODAY]: { sleep: 6.5, kcal: 2100, protein: 95.5, kg: 99.8 } });
+  });
+
+  it("fills a planned ride from an Apple Health workout, once", () => {
+    const s = ensureWeek(fresh(), TODAY);
+    const ride = planFor(s, W1)!.sessions.find((x) => x.kind === "ride" && x.date <= TODAY);
+    expect(ride).toBeDefined();
+    const first = importHealth(s, healthResult({ workouts: [ahRide(ride!.date, ride!.targetMinutes)] }), TODAY);
+    expect(first).toMatchObject({ added: 1, matched: 1 });
+    expect(first.state.logs[logKey(ride!.date, ride!.slot)]).toMatchObject({ status: "done", source: "apple_health", kind: "ride" });
+    const again = importHealth(first.state, healthResult({ workouts: [ahRide(ride!.date, ride!.targetMinutes)] }), TODAY);
+    expect(again.added).toBe(0);
+  });
+
+  it("doesn't count the same ride twice when it comes from both Peloton and Apple Health", () => {
+    const s = ensureWeek(fresh(), TODAY);
+    const viaCsv = importPelotonRecords(s, [record(`${TODAY}T12:00:00`, "cycling", 20)]).state;
+    const both = importHealth(viaCsv, healthResult({ workouts: [ahRide(TODAY, 21)] }), TODAY);
+    expect(both.added).toBe(0);
+    const different = importHealth(viaCsv, healthResult({ workouts: [ahRide(TODAY, 45, "ah-long")] }), TODAY);
+    expect(different.added).toBe(1);
+  });
+
+  it("prefills the check-in with sleep, resting heart rate and a 30-day baseline", () => {
+    let s = fresh();
+    s = { ...s, health: { [TODAY]: { sleep: 5.5, rhr: 66 } } };
+    expect(healthHints(s, TODAY)).toEqual({ sleepHours: 5.5, restingHr: 66, restingHrBaseline: null });
+    const health = { ...s.health };
+    [58, 60, 59, 61, 57, 60, 62].forEach((rhr, i) => (health[addDays(TODAY, -(i + 1))] = { rhr }));
+    s = { ...s, health };
+    expect(healthHints(s, TODAY).restingHrBaseline).toBe(60);
+    expect(healthHints(s, addDays(TODAY, 1))).toMatchObject({ sleepHours: null, restingHr: null });
+  });
+
+  it("averages the last seven days over the days that have a value", () => {
+    const s = { ...fresh(), health: { [TODAY]: { steps: 8000 }, [addDays(TODAY, -2)]: { steps: 4000 }, [addDays(TODAY, -9)]: { steps: 1 } } };
+    expect(healthWeek(s, TODAY).steps).toEqual({ avg: 6000, days: 2 });
+    expect(healthWeek(s, TODAY).sleep).toBeUndefined();
+  });
+});
+
+describe("pocket eating habits", () => {
+  it("starts, ticks off and unticks today", () => {
+    let s = startHabit(fresh(), HABITS[0]!.key, TODAY);
+    expect(habitView(s, TODAY)).toMatchObject({ doneToday: false, progress: { windowDays: 1 } });
+    s = toggleHabitToday(s, TODAY);
+    expect(habitView(s, TODAY)).toMatchObject({ doneToday: true, progress: { doneInWindow: 1 } });
+    s = toggleHabitToday(s, TODAY);
+    expect(habitView(s, TODAY)?.doneToday).toBe(false);
+  });
+
+  it("does nothing to tick off before a habit is chosen", () => {
+    const s = fresh();
+    expect(toggleHabitToday(s, TODAY)).toBe(s);
+    expect(habitView(s, TODAY)).toBeNull();
+  });
+
+  it("keeps a habit and moves on to the next one", () => {
+    const s = keepHabit(startHabit(fresh(), HABITS[0]!.key, TODAY), TODAY);
+    expect(s.habits).toMatchObject({ kept: [HABITS[0]!.key], current: HABITS[1]!.key, startedOn: TODAY, done: [] });
+  });
+
+  it("swaps to another habit and remembers the one set aside", () => {
+    const s = swapHabit(startHabit(fresh(), HABITS[0]!.key, TODAY), HABITS[3]!.key, TODAY);
+    expect(s.habits).toMatchObject({ current: HABITS[3]!.key, skipped: [HABITS[0]!.key] });
+    const back = swapHabit(s, HABITS[0]!.key, TODAY);
+    expect(back.habits).toMatchObject({ current: HABITS[0]!.key, skipped: [HABITS[3]!.key] });
   });
 });

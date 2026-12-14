@@ -46,6 +46,20 @@ The app uses these sources to set conservative defaults for a healthy beginner. 
 | **Water** about 3.7 L total per day for men, about 80% of it from drinks. Thirst and urine color are the practical guides. | `targets.ts` | NASEM DRIs for water (2005) |
 | **No crash diets, detoxes, fasting protocols or supplements.** The coach declines and explains. | `guardrails.ts`, coach intents | AHA/ACC/TOS 2013 |
 
+## Eating habits (pocket page)
+
+| Rule | Where | Source |
+|---|---|---|
+| **One habit at a time, kept when done most days.** A habit is kept once it was done on 10 of the last 14 days, and only then is the next one added. Missing a day doesn't reset anything. | `core/nutrition/habits.ts` (`habitProgress`) | Lally 2010; Gardner 2012 |
+| **Water with meals.** A glass of water before meals helps you feel full. | `habits.ts` | Dennis 2010; NASEM water DRIs (2005) |
+| **Swap one sugary drink.** | `habits.ts` | Malik 2013; AHA added-sugar statement (Johnson 2009) |
+| **Protein at breakfast.** | `habits.ts` | Leidy 2015; ISSN (Jäger 2017) |
+| **Half the plate vegetables, fruit or vegetables daily.** Lower energy density, more volume. | `habits.ts` | Ello-Martin, Ledikwe & Rolls 2005; DGA |
+| **Eat more slowly.** | `habits.ts` | Ohkuma 2015 |
+| **Plan snacks, close the kitchen after dinner.** Make the easy choice the default. | `habits.ts` | Gardner 2012 |
+| **Whole grains, cook one more meal at home.** | `habits.ts` | DGA; AHA 2021 dietary guidance |
+| No calorie counting, no banned foods, nothing for the children to track. Every idea leaves out peanuts and tree nuts, and tests check this against the guardrail list. | `habits.ts`, `tests/unit/habits.test.ts` | Household rule; AGENTS.md |
+
 ## Food allergy (household: peanuts and tree nuts)
 
 | Rule | Where | Source |

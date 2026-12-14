@@ -84,7 +84,14 @@ The file is streamed and parsed on the server and then discarded. Only these are
 - resting heart rate and HRV
 - sleep hours
 - steps and active energy
+- daily food totals (energy, protein, carbohydrate, fat, fibre) that a food app such as MyFitnessPal wrote to Health; the larger app total wins each day
 - non-Peloton workouts (Peloton rides are de-duplicated)
+
+The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, under Progress → Connect your data. It uses the same parser: the file is read on the device and never uploaded. It keeps daily numbers from the last 120 days and workouts. This is how the page reaches MyFitnessPal: in MyFitnessPal, allow it to write nutrition to Apple Health, then export. The import is manual; it is not live sync.
+
+### Google Calendar (pocket page only)
+
+**Status:** implemented, not yet tested end to end. As a claude.ai artifact, the Week tab's "Add this week to Google Calendar" button calls the viewer's own Google Calendar connector (`create_event` only). It creates one event per workout at the time set in Setup, with a 15-minute reminder. claude.ai asks the viewer to connect and approve; the page never sees a Google credential. Events it added are remembered, so pressing the button again doesn't duplicate them. It cannot edit or delete events.
 
 ### Automatic daily push (iOS Shortcut)
 
