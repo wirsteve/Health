@@ -6,6 +6,8 @@ import { addDays, weekday, dateRange } from "../dates";
 import { getLevel, INTENSITY_GUIDE, type LevelDef, type RideSpec } from "./levels";
 import type { ExerciseConstraints } from "../safety/screening";
 import { roundTo } from "../units";
+import { heavyPair, lightPair, weightCallGuide, WEIGHTS_FROM_LEVEL, type HomeEquipment } from "./equipment";
+import { ARMS_FROM_LEVEL, type PelotonExtra } from "./variety";
 
 export type PelotonDiscipline = "cycling" | "strength" | "stretching" | "yoga" | "walking" | "meditation" | "cardio";
 
@@ -17,6 +19,8 @@ export interface ClassSearch {
   maxDifficulty: number;
   /** Strength/bodyweight sessions must need no equipment. */
   noEquipment?: boolean;
+  /** One plain sentence added to the search steps, for choices the filters can't express. */
+  hint?: string;
 }
 
 export interface ShortOption {
@@ -39,6 +43,12 @@ export interface SessionDetail {
   routineVariant?: "A" | "B";
   shortOptions: ShortOption[];
   combinedWith?: string;
+  /** Other Peloton classes that can replace this session at the same effort. */
+  swaps?: ShortOption[];
+  /** Optional extras next to this session (or on a rest day). Never required, never counted toward targets. */
+  addOns?: ShortOption[];
+  /** Which of the user's dumbbells to grab when the instructor calls light, medium or heavy. */
+  weightGuide?: string[];
 }
 
 export interface PlannedSession {
@@ -70,6 +80,16 @@ export interface WeekPlanInput {
   deload?: boolean;
   safetyHold?: boolean;
   dislikedWorkouts?: string[];
+  /** Dumbbells the user owns. Without them strength stays bodyweight. */
+  equipment?: HomeEquipment;
+  /** Peloton class types beyond the bike the user wants offered. */
+  extras?: PelotonExtra[];
+}
+
+interface Extras {
+  extras: Set<PelotonExtra>;
+  equipment?: HomeEquipment;
+  limits: Set<string>;
 }
 
 export interface WeekPlan {
@@ -87,7 +107,42 @@ function capIntensity(i: Intensity, constraints?: ExerciseConstraints): Intensit
   return i;
 }
 
-function rideSession(date: ISODate, spec: RideSpec, level: LevelDef, opts: { deload: boolean; constraints?: ExerciseConstraints }): PlannedSession {
+/** Peloton class lengths are in 5-minute steps; walks start at 10. */
+const classLength = (minutes: number, min = 5) => Math.max(min, roundTo(minutes, 5));
+
+function rideSwaps(minutes: number, level: LevelDef, x: Extras): ShortOption[] {
+  const out: ShortOption[] = [];
+  if (x.extras.has("walk")) {
+    out.push({
+      minutes,
+      title: `${minutes}-minute outdoor walk`,
+      description: "Same easy effort, outside: breathing a little faster, still able to talk.",
+      classSearch: { discipline: "walking", durationMin: classLength(minutes, 10), classTypes: [], excludedClassTypes: [], maxDifficulty: 10, hint: "Pick an outdoor walk. They are audio only, so all you need is your phone and earbuds." },
+    });
+  }
+  if (x.extras.has("cardio") && !["knee_pain", "ankle_pain", "balance_issues"].some((l) => x.limits.has(l))) {
+    out.push({
+      minutes,
+      title: `${minutes}-minute low-impact cardio`,
+      description: "Moves on the floor with no jumping, at the same easy effort.",
+      classSearch: { discipline: "cardio", durationMin: classLength(minutes), classTypes: ["Low Impact", "Beginner"], excludedClassTypes: ["HIIT", "Tabata"], maxDifficulty: Math.min(level.maxClassDifficulty, 6.5) },
+    });
+  }
+  return out;
+}
+
+function rideAddOns(level: LevelDef, x: Extras): ShortOption[] {
+  const light = lightPair(x.equipment);
+  if (!x.extras.has("arms") || !light || level.level < ARMS_FROM_LEVEL || x.limits.has("shoulder_pain")) return [];
+  return [{
+    minutes: 5,
+    title: "Optional: 5 minutes of arms",
+    description: `Right after the ride, stand beside the bike with your ${light} lb dumbbells. Skip it if your arms or shoulders are sore.`,
+    classSearch: { discipline: "strength", durationMin: 5, classTypes: ["Arms & Light Weights"], excludedClassTypes: [], maxDifficulty: level.maxClassDifficulty },
+  }];
+}
+
+function rideSession(date: ISODate, spec: RideSpec, level: LevelDef, opts: { deload: boolean; constraints?: ExerciseConstraints; x: Extras }): PlannedSession {
   const intensity = capIntensity(opts.deload && spec.intensity === "moderate_plus" ? "moderate" : spec.intensity, opts.constraints);
   const minutes = opts.deload ? Math.max(10, roundTo(spec.minutes * 0.7, 5)) : spec.minutes;
   const guide = INTENSITY_GUIDE[intensity];
@@ -120,6 +175,8 @@ function rideSession(date: ISODate, spec: RideSpec, level: LevelDef, opts: { del
       ],
       cooldown: ["Pedal easily for 2–3 minutes at the end.", "Then do the 5-minute post-ride stretch."],
       routineKind: "cooldown",
+      ...(intensity === "easy" || intensity === "recovery" ? { swaps: rideSwaps(minutes, level, opts.x) } : {}),
+      addOns: rideAddOns(level, opts.x),
       shortOptions: [
         { minutes: 10, title: "10-minute easy ride", description: "Short on time? A 10-minute low-impact ride still counts.", classSearch: { discipline: "cycling", durationMin: 10, classTypes: ["Low Impact", "Recovery"], excludedClassTypes: level.excludedClassTypes, maxDifficulty: 6.5 } },
         ...(minutes > 20 ? [{ minutes: 20, title: "20-minute version", description: "Same effort, shorter class.", classSearch: { discipline: "cycling" as const, durationMin: 20, classTypes: classTypes.length ? classTypes : ["Low Impact"], excludedClassTypes: level.excludedClassTypes, maxDifficulty: level.maxClassDifficulty } }] : []),
@@ -129,8 +186,34 @@ function rideSession(date: ISODate, spec: RideSpec, level: LevelDef, opts: { del
   };
 }
 
-function strengthSession(date: ISODate, level: LevelDef, variant: "A" | "B", opts: { deload: boolean; constraints?: ExerciseConstraints }): PlannedSession {
+function strengthSession(date: ISODate, level: LevelDef, variant: "A" | "B", opts: { deload: boolean; constraints?: ExerciseConstraints; x: Extras }): PlannedSession {
   const minutes = opts.deload ? Math.max(7, roundTo(level.strength.minutes * 0.7, 1)) : level.strength.minutes;
+  const durationMin = minutes <= 12 ? 10 : minutes <= 17 ? 15 : 20;
+  const heavy = heavyPair(opts.x.equipment);
+  const weights = heavy !== null && level.level >= WEIGHTS_FROM_LEVEL;
+  const base = bodyweightStrength(date, level, variant, minutes, durationMin, opts);
+  if (!weights) return base;
+  return {
+    ...base,
+    title: `Dumbbell strength ${variant}`,
+    classSearch: {
+      discipline: "strength",
+      durationMin,
+      classTypes: ["Beginner", variant === "A" ? "Lower Body" : "Upper Body", "Full Body"],
+      excludedClassTypes: ["Kettlebells", "Barre", "Strength for Runners"],
+      maxDifficulty: level.maxClassDifficulty - 0.5,
+    },
+    detail: {
+      ...base.detail,
+      howHard: "Moderate. Stop each set when you could still do 2–3 more good reps, with or without weights.",
+      pelotonTips: "Choose a beginner strength class with dumbbells, or follow the routine below. The list above says which of your dumbbells to grab when the instructor calls a weight.",
+      weightGuide: weightCallGuide(opts.x.equipment) ?? undefined,
+    },
+    rationale: `${base.rationale} You've had four weeks to learn the moves without weight, so your dumbbells come in now, one move at a time.`,
+  };
+}
+
+function bodyweightStrength(date: ISODate, level: LevelDef, variant: "A" | "B", minutes: number, durationMin: number, opts: { deload: boolean }): PlannedSession {
   return {
     date,
     slot: 1,
@@ -141,7 +224,7 @@ function strengthSession(date: ISODate, level: LevelDef, variant: "A" | "B", opt
     rpeTarget: "5–6 out of 10 — finish each set with 2–3 reps still in the tank",
     classSearch: {
       discipline: "strength",
-      durationMin: minutes <= 12 ? 10 : minutes <= 17 ? 15 : 20,
+      durationMin,
       classTypes: ["Bodyweight", "Beginner", "Core"],
       excludedClassTypes: ["Upper Body", "Lower Body", "Full Body", "Arms & Light Weights", "Strength for Runners", "Kettlebells", "Barre"],
       maxDifficulty: level.maxClassDifficulty - 0.5,
@@ -161,6 +244,32 @@ function strengthSession(date: ISODate, level: LevelDef, variant: "A" | "B", opt
     },
     rationale: "Strength work 2–3 days a week protects muscle while you lose weight, strengthens joints, and makes daily life easier.",
   };
+}
+
+function yogaSession(date: ISODate, level: LevelDef): PlannedSession {
+  const base = mobilitySession(date, level);
+  const minutes = Math.max(10, level.mobility.minutes);
+  return {
+    ...base,
+    title: "Beginner yoga",
+    targetMinutes: minutes,
+    classSearch: { discipline: "yoga", durationMin: minutes <= 12 ? 10 : 15, classTypes: ["Beginner", "Restorative"], excludedClassTypes: [], maxDifficulty: 6.5 },
+    detail: {
+      ...base.detail,
+      howHard: "Easy. Slow stretching and breathing; nothing should pinch.",
+      pelotonTips: "Beginner yoga is mostly slow stretches and breathing. Skip any pose that hurts; resting in child's pose is always allowed. No class? Do the stretches below.",
+      shortOptions: base.detail.shortOptions,
+    },
+    rationale: "Yoga works the same stiff spots as stretching, adds balance practice, and gives you a different class to look forward to.",
+  };
+}
+
+function restAddOns(level: LevelDef, x: Extras): ShortOption[] {
+  const out: ShortOption[] = [];
+  if (x.extras.has("walk")) out.push({ minutes: 20, title: "Optional: an easy walk", description: "10–20 minutes outside at a relaxed pace. Fresh air counts as recovery.", classSearch: { discipline: "walking", durationMin: 20, classTypes: [], excludedClassTypes: [], maxDifficulty: 10, hint: "Pick an outdoor walk, or just walk without a class." } });
+  if (x.extras.has("meditation")) out.push({ minutes: 5, title: "Optional: a 5-minute wind-down", description: "A short guided meditation, good before bed.", classSearch: { discipline: "meditation", durationMin: 5, classTypes: ["Relaxation", "Sleep"], excludedClassTypes: [], maxDifficulty: 10 } });
+  if (x.extras.has("yoga") && level.level >= 2 && !x.limits.has("wrist_pain")) out.push({ minutes: 10, title: "Optional: gentle yoga", description: "10 minutes of slow, restorative yoga if you feel stiff.", classSearch: { discipline: "yoga", durationMin: 10, classTypes: ["Restorative"], excludedClassTypes: [], maxDifficulty: 5 } });
+  return out;
 }
 
 function mobilitySession(date: ISODate, level: LevelDef): PlannedSession {
@@ -271,8 +380,9 @@ export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
     if (pick) assignment.set(d, pick);
   });
 
+  const x: Extras = { extras: new Set(input.extras ?? []), equipment: input.equipment, limits: new Set(input.constraints?.limitations ?? []) };
   const sessions: PlannedSession[] = [];
-  for (const [d, spec] of assignment) sessions.push(rideSession(d, spec, level, { deload, constraints: input.constraints }));
+  for (const [d, spec] of assignment) sessions.push(rideSession(d, spec, level, { deload, constraints: input.constraints, x }));
 
   // Strength: non-consecutive days, prefer days without a moderate+ ride.
   const strengthDays: ISODate[] = [];
@@ -291,7 +401,7 @@ export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
   }
   strengthDays.sort();
   strengthDays.forEach((d, i) => {
-    const s = strengthSession(d, level, i % 2 === 0 ? "A" : "B", { deload, constraints: input.constraints });
+    const s = strengthSession(d, level, i % 2 === 0 ? "A" : "B", { deload, constraints: input.constraints, x });
     if (assignment.has(d)) s.detail.combinedWith = "Do this after your ride, or at another time of day.";
     sessions.push(s);
   });
@@ -300,9 +410,17 @@ export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
   // Mobility: days with nothing else first, then after easy rides.
   const busyDays = new Set(sessions.map((s) => s.date));
   const mobilityDays = [...trainDays.filter((d) => !busyDays.has(d)), ...trainDays.filter((d) => busyDays.has(d) && !strengthDays.includes(d))].slice(0, level.mobility.sessions);
-  for (const d of mobilityDays) sessions.push(mobilitySession(d, level));
+  // With yoga chosen, every other stretching session is a beginner yoga class (not with sore wrists: yoga leans on the hands).
+  const yoga = x.extras.has("yoga") && !x.limits.has("wrist_pain");
+  mobilityDays.forEach((d, i) => sessions.push(yoga && i % 2 === 1 ? yogaSession(d, level) : mobilitySession(d, level)));
 
-  for (const d of week) if (!sessions.some((s) => s.date === d)) sessions.push(restSession(d, d === week.find((x) => weekday(x) === input.availability.restDay) ? "Your planned rest day." : "Extra rest day based on your schedule."));
+  for (const d of week) {
+    if (sessions.some((s) => s.date === d)) continue;
+    const rest = restSession(d, d === week.find((w) => weekday(w) === input.availability.restDay) ? "Your planned rest day." : "Extra rest day based on your schedule.");
+    const extras = restAddOns(level, x);
+    if (extras.length) rest.detail.addOns = extras;
+    sessions.push(rest);
+  }
 
   sessions.sort((a, b) => (a.date === b.date ? a.slot - b.slot : a.date < b.date ? -1 : 1));
   if (deload) notes.push("Deload week: about 30% less volume and no hard efforts, so your body can catch up and come back stronger.");

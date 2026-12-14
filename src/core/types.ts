@@ -100,7 +100,9 @@ export interface ExerciseDef {
   key: string;
   name: string;
   category: "lower" | "upper_push" | "upper_pull" | "core" | "full_body" | "mobility" | "warmup" | "cooldown";
-  equipment: "none" | "chair" | "wall" | "floor_mat_optional" | "towel";
+  equipment: "none" | "chair" | "wall" | "floor_mat_optional" | "towel" | "dumbbells";
+  /** Dumbbell moves only: which of the user's pairs to use, and whether you hold one dumbbell or one in each hand. */
+  load?: { weight: "light" | "heavy"; holding: "one" | "pair" };
   /** Plain-language explanation for a complete beginner. */
   whatItIs: string;
   howTo: string[];
@@ -118,6 +120,8 @@ export interface ExerciseDef {
 
 export interface RoutineBlock {
   exerciseKey: string;
+  /** What to hold, in words, when a dumbbell version was swapped in (e.g. "one 30 lb dumbbell"). */
+  load?: string;
   sets: number;
   reps?: number;
   seconds?: number;

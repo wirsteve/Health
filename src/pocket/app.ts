@@ -23,8 +23,11 @@ import { HABITS, HABIT_WINDOW_DAYS, getHabit } from "@/core/nutrition/habits";
 import { importAppleHealthExport } from "@/integrations/apple-health";
 import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
 import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
+import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
+import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import type { ShortOption } from "@/core/training/program";
 import {
-  EMPTY_HABITS, EMPTY_STATE, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
+  EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
   planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
@@ -187,8 +190,9 @@ import {
       if (!ex) return "";
       const dose = b.reps ? `${b.reps} reps` : `${b.seconds} sec`;
       const sets = (b.sets > 1 ? `${b.sets} × ${dose}` : dose) + (b.perSide ? " each side" : "");
+      const name = `${esc(ex.name)}${b.load ? `<small class="load">${esc(b.load.charAt(0).toUpperCase() + b.load.slice(1))}</small>` : ""}`;
       const easier = ex.easier ? getExercise(ex.easier) : undefined;
-      return `<details class="ex"><summary><span>${esc(ex.name)}</span><small>${esc(sets)}</small></summary>
+      return `<details class="ex"><summary><span>${name}</span><small>${esc(sets)}</small></summary>
         <ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
         <p class="small">${ex.cues.map(esc).join(" ")}</p>
         ${easier ? `<p class="small">Too hard? Do <b>${esc(easier.name)}</b> instead.</p>` : ""}</details>`;
@@ -219,18 +223,26 @@ import {
   }
 
   function sessionBody(date: ISODate, s: TodaySession): string {
-    const r = routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant });
+    const r = routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb ? { dumbbellsLb: S.setup.dumbbellsLb } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
     const more = [
       s.kind === "ride" ? `<details class="sub"><summary>Before and after</summary><ul>${[...s.detail.warmup, ...s.detail.main.slice(1), ...s.detail.cooldown].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "",
       s.kind !== "ride" && r.main ? `<details class="sub"><summary>No class? Follow this routine</summary>${routineHtml(r.warmup, "Warm-up")}${routineHtml(r.main, s.kind === "strength" ? "Routine" : "Stretches")}${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
       s.kind === "ride" && r.cooldown ? `<details class="sub"><summary>Cool-down stretches</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
+      s.detail.swaps?.length ? `<details class="sub"><summary>Not feeling the bike? Swap it</summary><p class="small mute">Same effort, different class. Log it on this row when you're done; the minutes count the same.</p>${options(s.detail.swaps)}</details>` : "",
+      s.detail.addOns?.length ? `<details class="sub"><summary>${esc(s.detail.addOns.length === 1 ? s.detail.addOns[0]!.title : "Optional extras")}</summary>${options(s.detail.addOns, s.detail.addOns.length === 1)}</details>` : "",
       s.detail.shortOptions.length ? `<details class="sub"><summary>Short on time?</summary>${s.detail.shortOptions.map((o) => `<p><b>${esc(o.title)}.</b> ${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("")}</details>` : "",
     ].join("");
     return `${s.adjustmentNote ? `<p class="note">${esc(s.adjustmentNote)}</p>` : ""}
       <p>${esc(s.detail.howHard.replace(/([^.])$/, "$1."))} ${esc(s.detail.talkTest)}</p>
       ${s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : ""}
+      ${s.detail.weightGuide ? `<h4>Which weights to grab</h4><ul class="small">${s.detail.weightGuide.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       <p class="small mute">${esc(s.detail.pelotonTips)}</p>
       ${more}${logForm(date, s)}`;
+  }
+
+  /** Class options (swaps, add-ons, rest-day extras), each with its search steps. */
+  function options(list: ShortOption[], untitled = false): string {
+    return list.map((o) => `${untitled ? "" : `<h4>${esc(o.title)}</h4>`}<p>${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("");
   }
 
   function sessionItem(date: ISODate, s: TodaySession): string {
@@ -504,7 +516,7 @@ import {
     const res = resistanceOf(main);
     const r = rpeRange(main.rpeTarget);
     const cue = getCue(S.setup?.cue);
-    const then = list.slice(1).map((s) => `${s.title.toLowerCase()}, ${s.targetMinutes} min`).join(" and ");
+    const then = list.slice(1).map((s) => `${s.title.charAt(0).toLowerCase()}${s.title.slice(1)}, ${s.targetMinutes} min`).join(" and ");
     return `<section class="console" aria-label="${esc(when)}'s workout"><p class="when">${esc(when)}</p><h1>${esc(main.title)}</h1>
       <div class="readouts"><div><b>${main.targetMinutes}</b><span>minutes</span></div>${r ? `<div><b>${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}</b><span>effort of 10</span></div>` : ""}${res ? `<div><b>${res}</b><span>resistance</span></div>` : ""}</div>
       ${meter(main.rpeTarget)}
@@ -532,6 +544,9 @@ import {
     if (training && sel === today()) rows.push(bikeItem());
     if (training || S.checkins[sel]) rows.push(checkinItem(sel));
     for (const s of sessions) if (s.kind !== "rest") rows.push(sessionItem(sel, s));
+    const rest = sessions.find((s) => s.kind === "rest");
+    if (!training && rest?.detail.addOns?.length) rows.push(item(`rest-${sel}`, { title: "Optional on a rest day", meta: esc(rest.detail.addOns.map((o) => o.title.replace(/^Optional: /, "")).join(", ")), state: "info", body: `<p class="small mute">Nothing here is required. Pick one if you feel like moving.</p>${options(rest.detail.addOns)}` }));
+    if (sel === today() && S.setup.dumbbellsLb === undefined) rows.push(item("weights", { title: "Got dumbbells?", meta: "Tell me which, and strength days use them", state: "info", body: `<p>Once you've learned the moves without weight, the plan swaps in your dumbbells: which ones for each move, and what to grab when a Peloton instructor says light, medium or heavy.</p><a class="btn ghost wide" href="#setup">Add your weights</a>` }));
     rows.push(deskBreakItem(sel), habitItem(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
     if (extras.length) rows.push(item("extras", { title: "Also done", meta: esc(extras.map(([, l]) => `${l.title.toLowerCase()} ${l.minutes} min`).join(", ")), state: "done", body: extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}, ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("") }));
@@ -627,6 +642,10 @@ import {
       ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
         <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
         <label class="chk"><input type="radio" name="start" value="3"> I already ride 2–3 times a week</label></fieldset>`}
+      <h3>Your gear</h3>
+      <fieldset><legend>Dumbbell pairs you own (lb)</legend><div class="segs">${DUMBBELL_SIZES_LB.map((n) => `<label class="seg"><input type="checkbox" name="db" value="${n}"${st.dumbbellsLb?.includes(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
+      <p class="small mute">Tick every pair, or none. Weights come in after four weeks of learning the moves without them.</p>
+      <fieldset><legend>Peloton classes besides the bike</legend>${PELOTON_EXTRAS.map((x) => `<label class="chk"><input type="checkbox" name="extra" value="${x.key}"${(st.extras ?? ALL_EXTRAS).includes(x.key) ? " checked" : ""}> <span><b>${esc(x.label)}.</b> ${esc(x.what)}</span></label>`).join("")}</fieldset>
       <h3>Safety check</h3>
       <p class="small mute">Tick anything that applies. Only the result is saved, not your answers. This is a screening, not a diagnosis.</p>${prior}
       <label class="chk"><input type="checkbox" name="active"> I've exercised at least 3 days a week for the last 3 months</label>
@@ -709,7 +728,7 @@ import {
       for (const [k] of SAFETY_QS) (answers as unknown as Record<string, boolean>)[k] = qs.has(k);
       answers.bloodPressureMedication = false;
       const res = evaluateScreening(answers);
-      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today() };
+      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
       const first = !S.setup;
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
       if (first || res.level === "stop_and_see_clinician") location.hash = "today";

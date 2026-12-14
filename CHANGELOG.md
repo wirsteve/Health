@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Dumbbells in the pocket page: setup asks which pairs you own, and from level 3 strength days use dumbbell strength classes and swap dumbbell moves into the routine, naming which pair to hold. A guide translates an instructor's light, medium and heavy into your own weights.
+- Peloton classes beyond the bike: opt-in swaps for easy rides (outdoor walk, low-impact cardio), a 5-minute arms class after rides, beginner yoga on every other stretching day, and optional walks, meditation or yoga on rest days.
+
 ### Changed
 
 - The pocket page is redesigned. Today leads with a bike-console readout of the workout (minutes, effort, resistance) and turns the rest of the day into a checklist of rows that open in place, with one-tap buttons for desk breaks and the food habit. Tabs moved to the bottom of the screen and dropped from five to four (Progress and Setup merged into You). The blue and lime colours gave way to graphite, white and one coral accent, with Barlow type.

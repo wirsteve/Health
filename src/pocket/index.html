@@ -59,10 +59,10 @@ ul,ol{padding-left:22px;margin:0 0 12px}li{margin-bottom:4px}
 /* the rest of the day, as a checklist */
 .items{border-top:1px solid var(--line);margin-bottom:24px}
 .item{position:relative;border-bottom:1px solid var(--line)}
-.item summary{display:flex;gap:14px;align-items:center;min-height:66px;padding:12px 28px 12px 0;cursor:pointer;list-style:none;position:relative}
+.item>details>summary{display:flex;gap:14px;align-items:center;min-height:66px;padding:12px 28px 12px 0;cursor:pointer;list-style:none;position:relative}
 .item summary::-webkit-details-marker{display:none}
-.item summary::after{content:"";position:absolute;right:6px;top:50%;width:9px;height:9px;margin-top:-7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s}
-.item details[open]>summary::after{transform:rotate(-135deg);margin-top:-2px}
+.item>details>summary::after{content:"";position:absolute;right:6px;top:50%;width:9px;height:9px;margin-top:-7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s}
+.item>details[open]>summary::after{transform:rotate(-135deg);margin-top:-2px}
 .item:has(>.quick)>details>summary{padding-right:120px}
 .item .t{display:grid;gap:1px}.item .t b{font-size:18px;line-height:1.25}.item .t small{font-size:15px;color:var(--mute)}
 .mark{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center}
@@ -87,14 +87,20 @@ ul,ol{padding-left:22px;margin:0 0 12px}li{margin-bottom:4px}
 .steps li{counter-increment:s;position:relative;padding-left:36px;margin-bottom:10px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 14px/24px Barlow,sans-serif;text-align:center}
 details.sub{border-top:1px solid var(--line)}
-details.sub>summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details.sub>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+details.sub>summary::-webkit-details-marker{display:none}
+details.sub>summary::after,details.ex>summary::after{content:"";flex:none;width:8px;height:8px;margin:-5px 6px 0 10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s}
+details.sub[open]>summary::after,details.ex[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
 details.sub[open]{padding-bottom:8px}
 .exlist{border-top:1px solid var(--line);margin-bottom:12px}
 details.ex{border-bottom:1px solid var(--line)}
-details.ex>summary{display:flex;justify-content:space-between;gap:10px;min-height:48px;align-items:center;cursor:pointer;list-style:none}
+details.ex>summary{display:flex;gap:10px;min-height:48px;align-items:center;cursor:pointer;list-style:none}
 details.ex>summary::-webkit-details-marker{display:none}
-details.ex>summary small{color:var(--mute);font-size:15px;text-align:right;white-space:nowrap}
+details.ex>summary>span{flex:1}
+details.ex>summary>small{flex:none;max-width:42%;color:var(--mute);font-size:15px;text-align:right}
 details.ex[open]{padding-bottom:8px}
+details.ex>summary .load{display:block;text-align:left;color:var(--acc-ink);font-size:14px;font-weight:600}
+.chk span b{font-weight:700}
 .note{background:var(--warn-wash);border-radius:12px;padding:10px 12px}
 .alert{color:var(--alert)}
 .logged{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-weight:600}

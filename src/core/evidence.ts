@@ -234,6 +234,12 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     url: "https://www.who.int/publications/i/item/9789240015128",
     usedFor: "Adults should limit time spent sitting; replacing sitting with activity of any intensity, even light, has health benefits.",
   },
+  rhodes2009: {
+    id: "rhodes2009",
+    short: "Enjoyment and sticking with exercise (Rhodes 2009)",
+    citation: "Rhodes RE, Fiala B, Conner M. A review and meta-analysis of affective judgments and physical activity in adult populations. Annals of Behavioral Medicine. 2009;38(3):180-204.",
+    usedFor: "How much people enjoy an activity is one of the most consistent predictors of whether they keep doing it, so the plan offers choices of class type rather than one kind of workout.",
+  },
   fdaAllergens: {
     id: "fdaAllergens",
     short: "FDA food allergen labeling (FALCPA, FASTER Act) & guidance",

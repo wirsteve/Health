@@ -13,6 +13,7 @@ import type { ExerciseConstraints, ScreeningResult } from "@/core/safety/screeni
 import type { HealthImportResult, PelotonWorkoutRecord } from "@/integrations/types";
 import { getHabit, habitProgress, nextHabit, HABITS, type HabitProgress } from "@/core/nutrition/habits";
 import { DESK_BREAK_GOAL, breaksForDay, type DeskBreak } from "@/core/training/desk-breaks";
+import { ALL_EXTRAS, type PelotonExtra } from "@/core/training/variety";
 
 export interface Setup {
   /** 0 = Sunday … 6 = Saturday */
@@ -27,6 +28,10 @@ export interface Setup {
   cue?: string;
   /** The day the plan was first set up. */
   startedOn?: ISODate;
+  /** Dumbbell pairs owned, in pounds. Undefined until asked; [] means none. */
+  dumbbellsLb?: number[];
+  /** Peloton class types beyond the bike to offer. Undefined means all of them. */
+  extras?: PelotonExtra[];
 }
 
 /** Only the outcome of the safety questions is kept, never the answers. */
@@ -129,6 +134,8 @@ export function planFor(s: PocketState, ws: ISODate): WeekPlan | null {
     deload: rec?.deload ?? false,
     safetyHold: isOnHold(s),
     constraints: constraintsFor(s),
+    equipment: s.setup.dumbbellsLb ? { dumbbellsLb: s.setup.dumbbellsLb } : undefined,
+    extras: s.setup.extras ?? ALL_EXTRAS,
     availability: {
       availableDays: s.setup.days,
       restDay: s.setup.restDay,
@@ -136,6 +143,11 @@ export function planFor(s: PocketState, ws: ISODate): WeekPlan | null {
       busyDayMinutes: s.setup.busyDayMinutes,
     },
   });
+}
+
+/** The plan level for the week containing `date`. */
+export function levelOn(s: PocketState, date: ISODate): number {
+  return s.weeks[weekStart(date)]?.level ?? s.setup?.startLevel ?? 1;
 }
 
 export type TodaySession = PlannedSession & { adjusted: boolean; adjustmentNote?: string };

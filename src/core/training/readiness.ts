@@ -123,10 +123,10 @@ const INTENSITY_ORDER: Intensity[] = ["recovery", "easy", "moderate", "moderate_
 export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSession & { adjusted: boolean; adjustmentNote?: string } {
   if (session.kind === "rest" || r.status === "green") return { ...session, adjusted: false };
   if (r.status === "hold") {
-    return { ...session, kind: "rest", title: "Rest — workout paused", targetMinutes: 0, intensity: "recovery", rpeTarget: "—", classSearch: undefined, adjusted: true, adjustmentNote: r.safetyMessage ?? r.message };
+    return { ...session, kind: "rest", title: "Rest — workout paused", targetMinutes: 0, intensity: "recovery", rpeTarget: "—", classSearch: undefined, detail: { ...session.detail, swaps: undefined, addOns: undefined }, adjusted: true, adjustmentNote: r.safetyMessage ?? r.message };
   }
   if (r.swapTo === "rest" || (r.swapTo === "mobility" && session.kind !== "mobility")) {
-    if (r.swapTo === "rest") return { ...session, kind: "rest", title: "Rest day (readiness)", targetMinutes: 0, classSearch: undefined, adjusted: true, adjustmentNote: r.message };
+    if (r.swapTo === "rest") return { ...session, kind: "rest", title: "Rest day (readiness)", targetMinutes: 0, classSearch: undefined, detail: { ...session.detail, swaps: undefined, addOns: undefined }, adjusted: true, adjustmentNote: r.message };
     const minutes = 10;
     return {
       ...session,
@@ -136,7 +136,7 @@ export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSe
       intensity: "recovery",
       rpeTarget: "1–2 out of 10",
       classSearch: { discipline: "stretching", durationMin: 10, classTypes: ["Full Body", "Beginner"], excludedClassTypes: [], maxDifficulty: 10 },
-      detail: { ...session.detail, routineKind: "mobility", howHard: "Very easy", main: ["Gentle stretching only. Nothing should hurt."] },
+      detail: { ...session.detail, routineKind: "mobility", howHard: "Very easy", main: ["Gentle stretching only. Nothing should hurt."], swaps: undefined, addOns: undefined, weightGuide: undefined },
       adjusted: true,
       adjustmentNote: r.message,
     };

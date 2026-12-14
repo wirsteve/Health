@@ -220,3 +220,19 @@ describe("pocket eating habits", () => {
     expect(back.habits).toMatchObject({ current: HABITS[0]!.key, skipped: [HABITS[3]!.key] });
   });
 });
+
+describe("pocket: gear and class choices", () => {
+  const MON = "2026-12-14";
+  it("offers every class type by default and keeps strength bodyweight until dumbbells are entered", () => {
+    const s: PocketState = { ...fresh(), setup: { ...SETUP, startLevel: 5 } };
+    const plan = planFor(s, MON)!;
+    expect(plan.sessions.some((x) => x.detail.swaps?.length)).toBe(true);
+    expect(plan.sessions.filter((x) => x.kind === "strength").every((x) => x.title.startsWith("Bodyweight"))).toBe(true);
+  });
+  it("uses the entered dumbbells and honours unticked class types", () => {
+    const s: PocketState = { ...fresh(), setup: { ...SETUP, startLevel: 5, dumbbellsLb: [3, 30], extras: [] } };
+    const plan = planFor(s, MON)!;
+    expect(plan.sessions.filter((x) => x.kind === "strength").every((x) => x.title.startsWith("Dumbbell"))).toBe(true);
+    expect(plan.sessions.every((x) => !x.detail.swaps?.length && !x.detail.addOns?.length)).toBe(true);
+  });
+});

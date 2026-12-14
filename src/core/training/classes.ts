@@ -69,7 +69,7 @@ export function pelotonClassUrl(discipline: string, rideId: string): string {
 export function searchGuide(search: ClassSearch): string {
   const cat = { cycling: "Cycling", strength: "Strength", stretching: "Stretching", yoga: "Yoga", walking: "Walking", meditation: "Meditation", cardio: "Cardio" }[search.discipline];
   const types = search.classTypes.slice(0, 2).join(" or ");
-  return `In the Peloton app: Classes → ${cat} → Filter: Duration ${search.durationMin} min${types ? `, Class Type ${types}` : ""}${search.noEquipment ? ", Equipment: No Equipment" : ""} → sort by Popular.${search.maxDifficulty >= 10 ? "" : ` Pick one whose difficulty is ${search.maxDifficulty <= 7 ? "beginner/intermediate (about 7 or lower)" : `about ${search.maxDifficulty.toFixed(1)} or lower`}.`}`;
+  return `In the Peloton app: Classes → ${cat} → Filter: Duration ${search.durationMin} min${types ? `, Class Type ${types}` : ""}${search.noEquipment ? ", Equipment: No Equipment" : ""} → sort by Popular.${search.hint ? ` ${search.hint}` : ""}${search.maxDifficulty >= 10 ? "" : ` Pick one whose difficulty is ${search.maxDifficulty <= 7 ? "beginner/intermediate (about 7 or lower)" : `about ${search.maxDifficulty.toFixed(1)} or lower`}.`}`;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

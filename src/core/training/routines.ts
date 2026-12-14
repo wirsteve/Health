@@ -6,6 +6,7 @@
  * slowly: level 1 is 1-2 sets of 6-10 reps with long rests; level 6 reaches 3 sets.
  */
 import type { RoutineBlock, RoutineDef } from "../types";
+import { withDumbbells, type HomeEquipment } from "./equipment";
 
 /** Tips shared by every strength routine. Plain language, no jargon. */
 const STRENGTH_TIPS: string[] = [
@@ -488,7 +489,24 @@ export function routinesFor(kind: RoutineDef["kind"], level: number): RoutineDef
  * show a step-by-step guide. Rides get the post-ride cool-down; strength gets
  * the A/B routine for its level; mobility gets the closest-length routine.
  */
-export function routineForSession(s: { kind: string; minutes: number; routineKey?: string; routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" }): { warmup?: RoutineDef; main?: RoutineDef; cooldown?: RoutineDef } {
+export function routineForSession(s: {
+  kind: string;
+  minutes: number;
+  routineKey?: string;
+  routineKind?: RoutineDef["kind"];
+  routineLevel?: number;
+  routineVariant?: "A" | "B";
+  /** With these, strength routines swap in dumbbell moves (see equipment.ts). */
+  equipment?: HomeEquipment | null;
+  planLevel?: number;
+  limitations?: string[];
+}): { warmup?: RoutineDef; main?: RoutineDef; cooldown?: RoutineDef } {
+  const r = baseRoutineForSession(s);
+  if (r.main && s.equipment && s.planLevel) r.main = withDumbbells(r.main, { equipment: s.equipment, level: s.planLevel, constraints: { limitations: s.limitations ?? [] } });
+  return r;
+}
+
+function baseRoutineForSession(s: { kind: string; minutes: number; routineKey?: string; routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" }): { warmup?: RoutineDef; main?: RoutineDef; cooldown?: RoutineDef } {
   if (s.routineKey && BY_KEY[s.routineKey]) {
     const main = BY_KEY[s.routineKey]!;
     return main.kind === "strength" ? { warmup: BY_KEY["warmup_general_5"], main, cooldown: BY_KEY["cooldown_general"] } : { main };

@@ -1238,6 +1238,147 @@ const LIST: ExerciseDef[] = [
     muscles: ["calves", "Achilles tendon"],
     safetyNotes: ["Change out of cycling shoes first if your floor is slippery.", STRETCH_GENTLE],
   },
+  // -------------------------------------------------------------------------
+  // Dumbbell moves. Only swapped in when the user has said which dumbbells
+  // they own (see equipment.ts), and only after the bodyweight version has
+  // been learned. "heavy" means the user's heavier pair, not a heavy effort.
+  // -------------------------------------------------------------------------
+  {
+    key: "goblet_squat",
+    name: "Goblet squat (one dumbbell at your chest)",
+    category: "lower",
+    equipment: "dumbbells",
+    load: { weight: "heavy", holding: "one" },
+    whatItIs:
+      "A squat while you hug one dumbbell against your chest, like holding a goblet. The weight in front actually makes good form easier: it lets you sit back and stay upright. It's the most useful leg exercise you can do with one dumbbell.",
+    howTo: [
+      "Stand in front of a sturdy chair, feet a bit wider than your hips, toes turned out slightly.",
+      "Hold one dumbbell upright by one end, with both hands cupped under the top, close to your chest.",
+      "Push your hips back and bend your knees to sit down toward the chair. Touch it lightly; don't flop onto it.",
+      "Push through your whole foot to stand back up tall.",
+    ],
+    cues: ["Elbows point down, dumbbell stays glued to your chest.", "Knees follow the direction of your toes.", "Breathe out as you stand up."],
+    commonMistakes: ["Letting the dumbbell drift away from the chest.", "Heels lifting off the floor.", "Dropping fast to the chair instead of lowering with control."],
+    dose: { sets: 2, reps: 8 },
+    muscles: ["thighs (quadriceps)", "glutes", "core", "upper back"],
+    safetyNotes: [
+      "If the dumbbell is too heavy to hold close for 8 slow reps, do the squat with no weight instead.",
+      "Keep the chair behind you while you learn it, as a depth guide and a safety net.",
+      BREATHE,
+      STOP_ON_PAIN,
+    ],
+    contraindications: ["knee_pain"],
+  },
+  {
+    key: "weighted_glute_bridge",
+    name: "Glute bridge with a dumbbell on your hips",
+    category: "lower",
+    equipment: "dumbbells",
+    load: { weight: "heavy", holding: "one" },
+    whatItIs:
+      "The glute bridge you already know, with one dumbbell resting across your hip bones. The extra weight makes your buttock muscles work harder without adding any stress on the knees or lower back.",
+    howTo: [
+      "Sit on the floor and place one dumbbell across the crease of your hips. Hold it in place with both hands.",
+      "Lie back with knees bent and feet flat, hip-width apart, heels about a hand's length from your bottom.",
+      "Squeeze your buttocks and push through your heels to lift your hips until your body makes a straight line from shoulders to knees.",
+      "Pause for one second, then lower slowly. Keep holding the dumbbell the whole time.",
+    ],
+    cues: ["Squeeze first, then lift.", "Ribs down; don't arch your back to go higher.", "Breathe out as you lift."],
+    commonMistakes: ["Letting the dumbbell roll toward your belly.", "Arching the lower back.", "Rushing the lowering."],
+    dose: { sets: 2, reps: 10 },
+    muscles: ["glutes", "hamstrings"],
+    safetyNotes: ["A folded towel under the dumbbell makes it more comfortable on the hip bones.", BREATHE],
+  },
+  {
+    key: "dumbbell_rdl",
+    name: "Romanian deadlift (two dumbbells)",
+    category: "lower",
+    equipment: "dumbbells",
+    load: { weight: "heavy", holding: "pair" },
+    whatItIs:
+      "A hip hinge holding a dumbbell in each hand: you push your hips back and let the weights slide down your thighs, then stand up by squeezing your glutes. It's the hip hinge drill you practised, now with weight. It strengthens the whole back of your body, which long sitting weakens.",
+    howTo: [
+      "Stand tall with feet hip-width apart, a dumbbell in each hand in front of your thighs, palms facing you.",
+      "Soften your knees a little and keep them there.",
+      "Push your hips straight back like closing a car door with your bottom. Let the dumbbells slide down the front of your legs.",
+      "Stop when you feel a strong stretch in the back of your thighs, usually around knee height. Your back stays flat.",
+      "Squeeze your buttocks and push your hips forward to stand tall again.",
+    ],
+    cues: ["Hips go back, not down. It is not a squat.", "Dumbbells stay close, brushing your legs.", "Flat back, eyes on the floor a few feet ahead.", "Breathe out as you stand."],
+    commonMistakes: ["Rounding the back to reach lower.", "Bending the knees into a squat.", "Leaning back at the top."],
+    dose: { sets: 2, reps: 8 },
+    muscles: ["hamstrings", "glutes", "lower and upper back", "grip"],
+    safetyNotes: [
+      "Only go as low as you can with a flat back. Knee height is plenty.",
+      "If your back tires before your legs, go back to the hinge drill with no weight.",
+      BREATHE,
+      STOP_ON_PAIN,
+    ],
+    contraindications: ["low_back_pain"],
+  },
+  {
+    key: "one_arm_row",
+    name: "One-arm dumbbell row (hand on a chair)",
+    category: "upper_pull",
+    equipment: "dumbbells",
+    load: { weight: "heavy", holding: "one" },
+    whatItIs:
+      "Leaning on a chair with one hand, you pull a dumbbell up toward your hip with the other. It builds the upper back and the muscles that pull your shoulders back, the opposite of hunching over a desk and handlebars.",
+    howTo: [
+      "Put your left hand on the seat of a sturdy chair and step your right foot back, so your back is flat and tilted forward.",
+      "Hold the dumbbell in your right hand, arm hanging straight down under your shoulder.",
+      "Pull the dumbbell up toward your right hip, keeping your elbow close to your side.",
+      "Lower it slowly until your arm is straight. Do all your reps, then switch sides.",
+    ],
+    cues: ["Pull toward your hip, not your armpit.", "Squeeze your shoulder blade back at the top.", "Keep your back still; only the arm moves.", "Breathe out as you pull."],
+    commonMistakes: ["Twisting the body to swing the weight up.", "Shrugging the shoulder toward the ear.", "Dropping the weight fast."],
+    dose: { sets: 2, reps: 8, perSide: true },
+    muscles: ["upper back (lats and rhomboids)", "back of the shoulders", "biceps", "grip"],
+    safetyNotes: ["Make sure the chair can't slide.", BREATHE, STOP_ON_PAIN],
+    contraindications: ["shoulder_pain"],
+  },
+  {
+    key: "farmer_carry",
+    name: "Farmer carry (walk with two dumbbells)",
+    category: "full_body",
+    equipment: "dumbbells",
+    load: { weight: "heavy", holding: "pair" },
+    whatItIs:
+      "You simply pick up a dumbbell in each hand and walk tall for a set time, like carrying heavy shopping bags. It trains grip, posture and the deep stomach muscles all at once, and it's very hard to do wrong.",
+    howTo: [
+      "Stand between the dumbbells. Squat down with a flat back and pick them up, one in each hand.",
+      "Stand tall: shoulders down and back, chest proud, arms straight at your sides.",
+      "Walk slowly around the room or up and down a hallway, taking normal steps.",
+      "When time is up, squat down with a flat back and set them on the floor. Don't drop them.",
+    ],
+    cues: ["Walk tall, like there's a string pulling the top of your head.", "Shoulders away from your ears.", "Breathe normally; don't hold your breath."],
+    commonMistakes: ["Leaning to one side.", "Shrugging the shoulders.", "Bending over to put the weights down with a rounded back."],
+    dose: { sets: 2, seconds: 30 },
+    muscles: ["grip", "shoulders and upper back", "core", "legs"],
+    safetyNotes: ["Clear the floor first so you can't trip.", "Pick up and put down the weights with your legs, not your back.", BREATHE],
+    contraindications: ["low_back_pain"],
+  },
+  {
+    key: "lateral_raise",
+    name: "Lateral raise (light dumbbells)",
+    category: "upper_push",
+    equipment: "dumbbells",
+    load: { weight: "light", holding: "pair" },
+    whatItIs:
+      "Standing with a light dumbbell in each hand, you lift your arms out to the sides up to shoulder height. It works the shoulder muscles that are hard to reach with push-ups. Light weights are the right tool here; even very fit people use small ones for this move.",
+    howTo: [
+      "Stand tall with a light dumbbell in each hand at your sides, palms facing in.",
+      "With a slight bend in your elbows, lift your arms out to the sides.",
+      "Stop at shoulder height, with your hands no higher than your elbows.",
+      "Lower slowly, taking about two seconds.",
+    ],
+    cues: ["Lead with your elbows.", "Shoulders stay down, away from your ears.", "Slow on the way down.", "Breathe out as you lift."],
+    commonMistakes: ["Swinging the body to get the weights up.", "Lifting above shoulder height.", "Shrugging."],
+    dose: { sets: 2, reps: 12 },
+    muscles: ["side of the shoulders"],
+    safetyNotes: ["Use only your light pair for this one.", BREATHE, STOP_ON_PAIN],
+    contraindications: ["shoulder_pain"],
+  },
 ];
 
 export const EXERCISES: Record<string, ExerciseDef> = Object.fromEntries(LIST.map((e) => [e.key, e]));
