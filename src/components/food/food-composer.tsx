@@ -253,10 +253,16 @@ export function FoodComposer({ date, llmVision, initialMeal }: { date: string; l
                 ))}
               </ul>
             )}
+            <SourceCredit />
           </div>
         )}
 
-        {mode === "scan" && <BarcodeScanner onCode={onCode} onClose={() => setMode("type")} />}
+        {mode === "scan" && (
+          <>
+            <BarcodeScanner onCode={onCode} onClose={() => setMode("type")} />
+            <SourceCredit />
+          </>
+        )}
 
         {(mode === "photo" || mode === "label") && (
           <div className="space-y-2">
@@ -384,5 +390,18 @@ export function FoodComposer({ date, llmVision, initialMeal }: { date: string; l
         </p>
       )}
     </section>
+  );
+}
+
+/** Attribution required by the Open Food Facts ODbL licence; USDA data is public domain but credited too. */
+function SourceCredit() {
+  return (
+    <p className="mt-2 text-[12px] text-slate">
+      Product data from{" "}
+      <a className="underline" href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">
+        Open Food Facts
+      </a>{" "}
+      (ODbL) and USDA FoodData Central. Check the package label; entries can be incomplete.
+    </p>
   );
 }

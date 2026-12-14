@@ -133,11 +133,15 @@ test("meals plan is nut-free and the grocery list is grouped", async () => {
   await expect(page.getByRole("heading", { name: "Produce" })).toBeVisible();
 });
 
-test("progress and settings render; export excludes secrets", async () => {
+test("progress and settings render; test notification; export excludes secrets", async () => {
   await go("/progress");
   await expect(page.getByRole("heading", { name: /getting in better shape/i })).toBeVisible();
   await go("/settings");
   await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible();
+  await page.getByRole("button", { name: "Send a test notification" }).click();
+  await expect(page.getByText(/test notification sent/i)).toBeVisible();
+  const inbox = await (await page.request.get("/api/notifications")).json();
+  expect(inbox.notifications.some((n: { title: string; body: string }) => /test notification/i.test(n.body))).toBe(true);
   const r = await page.request.get("/api/privacy");
   expect(r.headers()["content-disposition"]).toContain("attachment");
   const body = await r.text();

@@ -145,7 +145,10 @@ export function computeTargets(input: TargetInputs): NutritionTargets {
   const satPct = input.clinician?.satFatMaxPctKcal ?? (heart ? 6 : 10);
   const satFatMaxG = Math.round((calories * satPct) / 100 / 9);
   const sodiumMaxMg = input.clinician?.sodiumMaxMg ?? (heart ? 1500 : 2300);
-  const addedSugarMaxG = heart && input.sex === "male" ? 36 : heart ? 25 : Math.round((calories * 0.1) / 4);
+  // AHA caps (36 g men / 25 g women) are tighter than 10% of calories at these intakes and match the
+  // stricter direction of the 2025–2030 Dietary Guidelines, so they are the default, not only in heart mode.
+  const ahaSugarCap = input.sex === "male" ? 36 : 25;
+  const addedSugarMaxG = Math.min(ahaSugarCap, Math.round((calories * 0.1) / 4));
   if (heart) rationale.push("Heart-focused limits (AHA) are on for sodium, saturated fat and added sugar.");
   if (input.clinician?.sodiumMaxMg) rationale.push(`Sodium limit follows your clinician: ${input.clinician.sodiumMaxMg} mg/day.`);
 
@@ -178,7 +181,7 @@ export function computeTargets(input: TargetInputs): NutritionTargets {
       proteinBasisKg: round(proteinBasisKg, 1),
     },
     rationale,
-    evidence: cite("mifflin1990", "frankenfield2005", "obesityGuideline2013", "issnProtein2017", "morton2018", "dga2020", "nasemWater2005", ...(heart ? ["aha2021", "ahaSodium", "ahaSugar2009"] : [])),
+    evidence: cite("mifflin1990", "frankenfield2005", "obesityGuideline2013", "issnProtein2017", "morton2018", "dga2025", "dga2020", "ahaSugar2009", "nasemWater2005", ...(heart ? ["aha2021", "ahaSodium"] : [])),
   };
 }
 

@@ -128,12 +128,19 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Morton RW, Murphy KT, McKellar SR, et al. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. Br J Sports Med. 2018;52(6):376-384.",
     usedFor: "Benefits plateau around ~1.6 g/kg/day; no need for very high protein.",
   },
+  dga2025: {
+    id: "dga2025",
+    short: "Dietary Guidelines for Americans 2025–2030",
+    citation: "U.S. Department of Agriculture and U.S. Department of Health and Human Services. Dietary Guidelines for Americans, 2025-2030. January 2026.",
+    url: "https://www.dietaryguidelines.gov/",
+    usedFor: "Current federal pattern: prioritize whole foods and protein at meals, limit highly processed foods and added sugars (stricter than 2020–2025), keep saturated fat under 10% of calories. Its 1.2–1.6 g/kg protein range is close to the app's existing target.",
+  },
   dga2020: {
     id: "dga2020",
     short: "Dietary Guidelines for Americans 2020–2025",
     citation: "U.S. Department of Agriculture and U.S. Department of Health and Human Services. Dietary Guidelines for Americans, 2020-2025. 9th Edition. December 2020.",
     url: "https://www.dietaryguidelines.gov/",
-    usedFor: "Sodium <2,300 mg/day; saturated fat <10% of calories; added sugars <10% of calories; fiber ~14 g per 1,000 kcal; healthy eating patterns. Check for a newer edition and update.",
+    usedFor: "Sodium <2,300 mg/day; saturated fat <10% of calories; added sugars <10% of calories; fiber ~14 g per 1,000 kcal; healthy eating patterns. Superseded by dga2025; kept for the numeric sodium and fiber values it states.",
   },
   aha2021: {
     id: "aha2021",

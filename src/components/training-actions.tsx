@@ -106,13 +106,13 @@ export function LogWorkout() {
   );
 }
 
-export function PelotonSync({ connected }: { connected: boolean }) {
+export function PelotonSync({ connected, canStack = false }: { connected: boolean; canStack?: boolean }) {
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!connected) return null;
   return (
-    <span className="inline-flex items-center gap-3">
+    <span className="inline-flex flex-wrap items-center justify-end gap-3">
       <button
         className="btn-quiet"
         disabled={busy}
@@ -131,6 +131,25 @@ export function PelotonSync({ connected }: { connected: boolean }) {
       >
         {busy ? "Syncing…" : "Sync Peloton now"}
       </button>
+      {canStack && (
+        <button
+          className="btn-quiet"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const r = await api<{ ok: boolean; error?: string; numClasses?: number }>("/api/peloton", { body: { action: "stack" } });
+              setMsg(r.ok ? "Today's classes are in your Peloton stack." : (r.error ?? "Couldn't update the stack."));
+            } catch (e) {
+              setMsg((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Add today&apos;s classes to my stack
+        </button>
+      )}
       {msg && <span className="text-[14px]">{msg}</span>}
     </span>
   );

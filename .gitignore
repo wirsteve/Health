@@ -23,3 +23,6 @@ export.xml
 peloton-*.csv
 !tests/fixtures/**/*.csv
 public/vendor/
+*.sql.gz
+*.dump
+/*.sql

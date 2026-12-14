@@ -6,7 +6,7 @@ import { sumNutrients, practicalAdvice, canIHave } from "@/core/nutrition/daily"
 import { lbToKg, feetInchesToCm } from "@/core/units";
 import { addDays } from "@/core/dates";
 
-const steve = {
+const beginner = {
   sex: "male" as const,
   ageYears: 38,
   heightCm: feetInchesToCm(5, 11),
@@ -22,8 +22,8 @@ describe("nutrition targets", () => {
     expect(mifflinStJeor("male", 80, 180, 30)).toBe(1780);
   });
 
-  it("produces a moderate deficit for Steve with sensible macros", () => {
-    const t = computeTargets(steve);
+  it("produces a moderate deficit for a sedentary beginner with sensible macros", () => {
+    const t = computeTargets(beginner);
     expect(t.isEstimate).toBe(true);
     expect(t.maintenance).toBeGreaterThan(2300);
     expect(t.maintenance).toBeLessThan(2600);
@@ -39,28 +39,31 @@ describe("nutrition targets", () => {
   });
 
   it("never goes below the floor", () => {
-    const t = computeTargets({ ...steve, weightKg: 60, heightCm: 160, ageYears: 70, goalWeightKg: 50 });
+    const t = computeTargets({ ...beginner, weightKg: 60, heightCm: 160, ageYears: 70, goalWeightKg: 50 });
     expect(t.calories).toBeGreaterThanOrEqual(1500);
   });
 
   it("switches to maintenance at goal", () => {
-    const t = computeTargets({ ...steve, weightKg: lbToKg(170) });
+    const t = computeTargets({ ...beginner, weightKg: lbToKg(170) });
     expect(t.goal).toBe("maintain");
     expect(t.deficit).toBeLessThan(25);
   });
 
   it("applies heart-focused and clinician limits", () => {
-    const heart = computeTargets({ ...steve, heartFocus: true });
+    const heart = computeTargets({ ...beginner, heartFocus: true });
     expect(heart.sodiumMaxMg).toBe(1500);
     expect(heart.addedSugarMaxG).toBe(36);
-    const clin = computeTargets({ ...steve, clinician: { sodiumMaxMg: 2000, caloriesMin: 1900 } });
+    // The added-sugar cap is the AHA value by default too, never looser than 10% of calories.
+    const base = computeTargets(beginner);
+    expect(base.addedSugarMaxG).toBe(Math.min(36, Math.round((base.calories * 0.1) / 4)));
+    const clin = computeTargets({ ...beginner, clinician: { sodiumMaxMg: 2000, caloriesMin: 1900 } });
     expect(clin.sodiumMaxMg).toBe(2000);
     expect(clin.calories).toBeGreaterThanOrEqual(1900);
   });
 
   it("blends adaptive maintenance by confidence", () => {
-    const base = computeTargets(steve);
-    const adapted = computeTargets({ ...steve, adaptiveMaintenance: { kcal: base.maintenance + 400, confidence: 0.5 } });
+    const base = computeTargets(beginner);
+    const adapted = computeTargets({ ...beginner, adaptiveMaintenance: { kcal: base.maintenance + 400, confidence: 0.5 } });
     expect(adapted.maintenance).toBeGreaterThan(base.maintenance + 150);
     expect(adapted.method.maintenanceSource).toBe("adaptive_blend");
   });

@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-14
+
+First complete version. Everything is implemented and tested against fixtures. Live Peloton, food-database, AI-provider and on-device (iPhone) behaviour still needs to be verified with real accounts; see [ROADMAP.md](ROADMAP.md#next-verify-with-real-services).
+
+### Added
+
+- **Onboarding.**
+  - A guided wizard: about you, your week (days, minutes, sleep, activity), health check (ACSM 2015 screening), health details (conditions, medications, limitations; encrypted), food and family, equipment, Peloton.
+  - Each step can be edited later from Settings.
+- **Training.**
+  - A 10-level, 52-week roadmap gated by readiness.
+  - Weekly plans fitted to available days and minutes.
+  - Morning check-in readiness adjustments.
+  - Weekly progression with deloads, step-backs, overtraining signals and plain-language reasons.
+  - Missed-workout rescheduling with no doubling; return-from-break rules.
+  - Guided bodyweight sessions with warm-ups, cool-downs, easier and harder variations, and a rest timer.
+- **Peloton.**
+  - Connect by password (used once), by pasted token, or by CSV import. Workout sync and session matching.
+  - Recommendations only from a verified class catalog. Optional stack updates.
+  - A fixture mode labelled `[DEMO]`.
+- **Nutrition.**
+  - Targets from Mifflin-St Jeor with a moderate deficit and hard floors.
+  - Trend weight and adaptive expenditure.
+  - Clinician overrides and a heart-focused mode.
+  - Exercise calories not added back by default.
+- **Food logging.** Natural language, search (USDA and Open Food Facts), barcode scanning, meal photo and label photo (with an AI provider), favorites, recent and repeat, restaurant estimates. Each entry is labelled with its confidence.
+- **Meals.**
+  - About 30 original nut-free family recipes; week plans with leftovers.
+  - Pantry with "use what I have"; healthier versions of family classics.
+  - Grocery list by department; recipe import from URLs or pasted text.
+  - Children's portions never get targets.
+- **Coach.**
+  - Rule-based answers to common questions, with one-tap actions.
+  - An optional Claude or OpenAI-compatible model, grounded on computed facts, with output guardrails and link stripping.
+  - Saved memories.
+- **Briefings.** Morning, post-workout, evening and Sunday weekly review, delivered by a pg-boss scheduler.
+- **Notifications.** In-app, Web Push and webhook, with quiet hours and a test button.
+- **Progress.** Trend weight vs. daily noise, adherence, like-for-like Peloton output, aerobic minutes vs. the guideline, milestones. Every chart has a table view.
+- **Safety.** Red-flag symptom detection on every check-in and message (emergency, urgent and caution levels) with an exercise hold. Medical-clearance tracking.
+- **Apple Health.** `export.zip` import, plus JSON push ingest for an iOS Shortcut or the Health Auto Export app.
+- **Settings and privacy.** Notifications, Peloton, Apple Health, per-connection permissions, clinician limits, memories, decision log, JSON export, scoped deletion, and an audit log.
+- **App shell.** Installable iPhone PWA with icons, an offline page, and a service worker that never caches pages or API data.
+- **Delivery.** Docker images for the app and worker; Compose with a one-shot migration job.
+- **CI.** GitHub Actions running lint, typecheck, unit (184), integration (16) and end-to-end (10) tests, the Docker builds, and a guard against committed secrets.
+- **Documentation.** README, ARCHITECTURE, INTEGRATIONS, SECURITY, EVIDENCE, ROADMAP, DECISIONS, TEST_PLAN, THIRD_PARTY_NOTICES, AGENTS.
+
+### Changed
+
+- **Added-sugar cap.** It now defaults to the AHA limits (36 g per day for men, 25 g for women, or 10% of calories if lower), following the 2025–2030 Dietary Guidelines (D-019).
+
+### Fixed (found while testing, before release)
+
+- **Push notifications.** They failed in the worker because `web-push` was imported as a default export.
+- **Login errors.** A wrong passphrase redirected back to the login page instead of showing the error.
+- **Coach page.** It crashed in Chromium, where `scrollIntoView` returns a Promise that became an effect cleanup.
+- **Progress chart colours** rendered black: the constants were imported across the client boundary.
+- **Passphrase hashes** containing `$` were corrupted by Docker Compose interpolation.
+- **Worker image.** The worker failed to start because runtime code imported the demo catalog from `tests/`.

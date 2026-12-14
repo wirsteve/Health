@@ -1,0 +1,203 @@
+# Decisions
+
+Design decisions for the project, newest last. Each entry gives the context, the decision and its consequences. To change one, add a new entry that supersedes it; don't rewrite history.
+
+The app also keeps its own **runtime** decision log in the database: plan changes, target changes and safety holds, each with its reasons. You can read it in Settings → Why the plan changed. This file is about how the software is built.
+
+---
+
+### D-001: Write our own code; use other projects as references only
+
+**Context.** The requested repositories mix licenses:
+
+- GPL-3.0: peloton-to-garmin, OpenNutriTracker
+- AGPL-3.0: wger, mealie
+- no license: peloton-mcp, peloton-api-spec, peloton-planner
+- proprietary: fitness-copilot
+- MIT: gymcoach, healthos, rowan-fitness-skill
+
+See [docs/research/repo-research.md](docs/research/repo-research.md).
+
+**Decision.** All application code is written independently in TypeScript. Copyleft and unlicensed projects were read only for facts (endpoints, field names, data shapes), which are not copyrightable. MIT and Apache projects informed the design, but no code was copied. Dependencies are permissive (MIT, Apache-2.0, ISC, BSD).
+
+**Consequences.** There are no copyleft obligations, and the repository can stay private or be opened later. More code to own; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) records what was consulted.
+
+### D-002: One Next.js app plus one worker, sharing PostgreSQL
+
+**Context.** The app needs a mobile UI, a REST API and a scheduler that survives restarts, with as few moving parts as possible on a home server.
+
+**Decision.**
+
+- Next.js (App Router) serves both pages and `/api/*`.
+- A separate worker process runs pg-boss jobs.
+- PostgreSQL holds application data, migrations (Drizzle) and the job queue.
+- There is no Redis and no separate API service.
+
+**Consequences.** Two containers plus the database. Services are shared code, so the API and the worker can't drift apart.
+
+### D-003: The deterministic core decides, the language model only talks
+
+**Context.** Safety, targets and plan changes must be correct, repeatable and explainable. A model can be wrong, can be unavailable, and costs money.
+
+**Decision.**
+
+- **Core logic.** `src/core` is pure code. Lint rules forbid IO imports there, and every rule that matters has unit tests.
+- **Coach pipeline.** Symptom screening runs first, with no model involved. Facts come from core and the database. The model is optional and can only phrase those facts. Guardrails and link stripping run on its output.
+- **Default.** `LLM_PROVIDER=none`, and every feature works without a model except photo and label estimates.
+
+**Consequences.** Rule-based answers are less conversational. In exchange, the app is fully usable offline from any AI provider, and a model can't override safety or invent numbers.
+
+### D-004: Single user, passphrase login, stateless signed session
+
+**Context.** One owner. Multi-user accounts would add attack surface with no benefit.
+
+**Decision.** A scrypt-hashed passphrase in `.env`, and an HS256-signed session cookie (30 days, HttpOnly, SameSite=Lax, Secure over HTTPS).
+
+**Consequences.** Simple and robust. Logout can't revoke a stolen token before it expires; rotating `SESSION_SECRET` revokes all. Recorded as a known gap in SECURITY.md.
+
+### D-005: Encrypt the most sensitive fields, not every row
+
+**Decision.** AES-256-GCM application-level encryption for:
+
+- private health answers (conditions, medications, limitations, clinician notes)
+- integration credentials
+
+Weight, food and workout rows stay queryable in plain columns.
+
+**Consequences.** Analytics stay simple SQL. Disk and backup encryption are the owner's responsibility (documented).
+
+### D-006: Peloton through three paths, and never an invented class
+
+**Context.** Peloton has no public API. The user requires that classes and links are never fabricated.
+
+**Decision.** Three ways to connect:
+
+1. A password grant, the same flow as the Apache-licensed Home Assistant integration. The password is used once; only the encrypted token is kept.
+2. A pasted bearer token.
+3. The official website CSV export.
+
+Recommendations come only from a cached catalog of classes the API actually returned, with ID, title, instructor, duration and URL. Fixture mode exists for development and is labelled `[DEMO]` everywhere, with no links. When Peloton is unavailable, the plan names a session type and length rather than a class.
+
+**Consequences.** Live behaviour is unverified until it runs against a real account. Stacks are best-effort and off by default.
+
+### D-007: A readiness-gated roadmap of 10 levels in 5 phases
+
+**Context.** The requested 52-week structure is: weeks 1–4 habit, 5–8 cardio foundation, 9–12 structured introduction, months 4–6, months 7–12. Progression must depend on readiness, not dates.
+
+**Decision.**
+
+- **Levels.** Ten levels, each with nominal timing, a minimum number of weeks, session dosing, allowed class types and a maximum class difficulty.
+- **Weekly decision.** Advance, hold, deload, step back or pause. It uses completion, RPE, soreness, pain, sleep, illness and readiness, and always gives plain-language reasons.
+- **Volume cap.** Weekly volume may grow by at most 25% or 20 minutes.
+
+**Consequences.** Calendar dates are only a guide. Slower progress is normal and is never framed as failure.
+
+### D-008: No HIIT, maximal efforts or FTP tests early
+
+**Decision.** Levels 1–4 exclude HIIT, Tabata, Power Zone Max, Pro Cyclist and FTP Test classes. Levels 5–6 still exclude the hardest formats. The output guardrails remove maximal-effort suggestions before phase 4.
+
+**Consequences.** Fitness testing uses like-for-like ride comparisons (D-016) instead of maximal tests.
+
+### D-009: Calorie targets from a formula, calibrated by the scale
+
+**Decision.**
+
+- Start from Mifflin-St Jeor times an activity factor, with a moderate deficit and hard floors.
+- After at least 14 days of good data, blend in expenditure back-calculated from intake and trend weight, weighted by confidence.
+- Workout calories are not added back by default.
+- Clinician limits override everything.
+
+**Consequences.** Early targets are estimates and say so. Partial logging days are excluded so they don't distort the calibration.
+
+### D-010: Every food entry carries its confidence
+
+**Decision.** Food logs record a confidence (`measured`, `label`, `database`, `estimate`, `photo_estimate`) and uncertainty notes, and the UI labels estimates.
+
+**Consequences.** Coach answers can say "about" when the data is an estimate, and analytics can discount low-confidence days.
+
+### D-011: Barcode scanning in the browser with self-hosted WebAssembly
+
+**Context.** iPhone Safari has no native `BarcodeDetector`, and the CSP forbids third-party script CDNs.
+
+**Decision.** Use the `barcode-detector` ponyfill (ZXing WebAssembly). The `.wasm` file is copied to `public/vendor` at dev and build time. The CSP allows `'wasm-unsafe-eval'`.
+
+### D-012: An original recipe library and in-app meal planning, not a Mealie sidecar
+
+**Decision.** About 30 original, inexpensive family recipes with ingredient-level nutrition. Plans favour leftovers and use what's in the pantry. Recipes can be imported from schema.org JSON-LD or pasted text.
+
+**Consequences.** There is no extra AGPL service to run. Running Mealie alongside remains possible later through its REST API.
+
+### D-013: Household allergens are a hard filter
+
+**Decision.**
+
+- Peanuts and all tree nuts are excluded from recipes, plans, suggestions and AI output. The built-in recipes also avoid coconut.
+- Detection covers hidden forms such as pesto, marzipan, praline and nut flours, milks and oils.
+- No product is ever called nut-free. Labels must be checked every time.
+
+### D-014: Personal targets never apply to the children
+
+**Decision.** Meal plans scale servings for the household. Calorie and macro targets are computed and shown only for the user's own portion. The app never produces targets or restrictions for children.
+
+### D-015: The service worker never caches pages or API responses
+
+**Decision.** Only static assets are cached. Navigation is network-first, with an offline page as the fallback.
+
+**Consequences.** No health data persists in the browser's cache storage. The app needs a connection to show data.
+
+### D-016: Progress is like-for-like, and the scale is a trend
+
+**Decision.**
+
+- Peloton output is only compared between rides of the same discipline, similar class type and similar length.
+- Weight is shown as an exponentially smoothed trend alongside the daily readings.
+- A change is called "real" only when it exceeds typical noise.
+
+### D-017: Hand-written SVG charts with a validated palette
+
+**Decision.** Small SVG chart components instead of a charting library. Two series colours (#257de0, #f47230) were validated for colour-vision deficiency. Every chart has tooltips, a legend for two or more series, and a table view.
+
+**Consequences.** Less bundle weight and full control over accessibility. Orange's contrast warning is offset by labels and the table view.
+
+### D-018: Passphrase hash format without `$`
+
+**Context.** Docker Compose interpolates `$` in `.env` values, which silently corrupted `scrypt$...` hashes.
+
+**Decision.** Hashes use `scrypt:<salt>:<hash>`. Verification accepts both separators for compatibility.
+
+### D-019: Added-sugar cap follows the AHA limits by default
+
+**Context.** The Dietary Guidelines 2025–2030 (January 2026) are stricter on added sugars than the previous "under 10% of calories".
+
+**Decision.** The default cap is the lower of 36 g per day (men) or 25 g (women) and 10% of calories. Previously the AHA values applied only in heart-focused mode. The new edition is cited alongside the 2020–2025 one, whose sodium and fiber numbers are unchanged.
+
+**Consequences.** The Nutrition meter is a little stricter. Existing stored targets update the next time targets are recalculated.
+
+### D-020: End-to-end tests on Chromium with an iPhone viewport
+
+**Context.** The development environment provides Chromium only.
+
+**Decision.** Playwright uses the iPhone 13 viewport, touch and user agent on Chromium. Any uncaught browser error fails the test.
+
+**Consequences.** WebKit-specific behaviour (Safari) is not covered automatically. It can be added in CI with `playwright install webkit` and a second project.
+
+### D-021: Two container images and a one-shot migration job
+
+**Decision.**
+
+- **app** is the minimal standalone Next.js server.
+- **worker** has production dependencies and tsx, and runs the scheduler and migrations.
+- Compose runs `migrate` to completion before `app` and `worker` start.
+- PostgreSQL publishes no port, and the app binds to 127.0.0.1.
+
+### D-022: Notifications are short and free of medical detail
+
+**Decision.** Notifications go out by Web Push (VAPID) and/or a webhook. Text is limited to a title and a short line, because it passes through Apple's push service or the webhook host. Quiet hours hold everything except safety messages.
+
+### D-023: Default AI model and cost control
+
+**Decision.**
+
+- With `LLM_PROVIDER=anthropic`, the default model is `claude-opus-5-5`; `LLM_MODEL` can select a cheaper one.
+- Server-side refusal fallback is on unless `LLM_DISABLE_FALLBACKS=true`.
+- Chat is limited to 60 messages per hour and photo analysis to 30 per hour.

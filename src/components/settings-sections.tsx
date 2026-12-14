@@ -105,7 +105,11 @@ export function NotificationSettings({ prefs, pushConfigured, vapidKey }: { pref
           <button className="btn-quiet" disabled={busy} onClick={enablePush}>
             {p.channels.push ? "Re-enable push on this device" : "Turn on push for this device"}
           </button>
-        ) : (
+        ) : null}
+        <button className="btn-quiet" disabled={busy} onClick={() => save(() => api("/api/notifications", { body: { action: "test" } }), "Test notification sent to every channel you've turned on.")}>
+          Send a test notification
+        </button>
+        {pushConfigured ? null : (
           <p className="hint text-[13px]">Push needs VAPID keys in the server&apos;s .env (run pnpm gen-keys). Briefings always appear in the app.</p>
         )}
       </div>

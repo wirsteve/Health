@@ -1,0 +1,179 @@
+# Coach
+
+A self-hosted, single-user fitness and nutrition coach for a beginner training mainly on a Peloton Bike+. It runs on your own server as an iPhone-friendly web app. All health data stays in your own PostgreSQL database.
+
+What it does:
+
+- **Training.** It builds an adaptive 52-week roadmap. You move forward when you are ready, not because the calendar says so.
+- **Daily adjustments.** A morning check-in tunes today's workout, and soreness or a busy day turns it into a shorter or gentler session.
+- **Peloton.** Real class suggestions from your account, each with a verified title, instructor, duration and link.
+- **Nutrition.** Calorie and protein targets that recalibrate from your weight trend. Food logging by description, barcode, photo, label, search, recipe or restaurant.
+- **Family meals.** Nut-free family meal plans with leftovers, a pantry and a grocery list grouped by department.
+- **Coach.** A chat coach and scheduled briefings (morning, after a workout, evening, Sunday review). It answers from built-in rules, with an optional AI model writing from the app's own numbers.
+- **Safety first.** Red-flag symptoms stop exercise advice and point to medical care. The AI can't override that.
+
+It is **not** a medical device and does not diagnose, prescribe or adjust medication.
+
+> **Status.** Personal project, version 0.1. See [What is and isn't verified](#what-is-and-isnt-verified) before you rely on any integration.
+
+## Quick start (Docker)
+
+You need Docker with Compose v2 and about 2 GB of disk.
+
+```bash
+git clone <this repo> coach && cd coach
+cp .env.example .env
+```
+
+Generate the secrets and paste them into `.env`. These commands need Node 22 and pnpm; or run them once inside the worker image (shown below).
+
+```bash
+pnpm install
+pnpm gen-keys          # prints APP_ENCRYPTION_KEY, SESSION_SECRET, POSTGRES_PASSWORD, tokens, VAPID keys
+pnpm hash-passphrase   # asks for your passphrase (12+ characters), prints APP_PASSPHRASE_HASH
+```
+
+Then start everything:
+
+```bash
+docker compose up -d --build
+docker compose ps       # db healthy, migrate exited 0, app healthy, worker running
+```
+
+Open <http://localhost:3000>, sign in with your passphrase and work through onboarding (about 10 minutes).
+
+**Back up `APP_ENCRYPTION_KEY` somewhere safe.** Health notes, medications and connection secrets are encrypted with it. Without the key they cannot be recovered.
+
+Without Node on the host, generate the secrets with the worker image after the first build:
+
+```bash
+docker compose build
+docker compose run --rm --no-deps worker node_modules/.bin/tsx scripts/gen-keys.ts
+docker compose run --rm --no-deps -it worker node_modules/.bin/tsx scripts/hash-passphrase.ts
+```
+
+## Phone access (HTTPS)
+
+iPhone home-screen apps, push notifications and the camera barcode scanner all need HTTPS. The app only listens on `127.0.0.1:3000`, so put something trusted in front of it.
+
+**Tailscale (simplest).** Install Tailscale on the server and your phone, then run:
+
+```bash
+tailscale serve --bg 3000
+```
+
+The app is now at `https://<machine>.<tailnet>.ts.net`, reachable only from your own devices.
+
+**Reverse proxy.** Use Caddy, nginx or Traefik with a real certificate, proxying to `127.0.0.1:3000`. Don't expose the app to the public internet without one.
+
+After either option:
+
+- Set `APP_BASE_URL` to the HTTPS address and run `docker compose up -d`.
+- On the iPhone, open the address in Safari, then Share → Add to Home Screen.
+- Turn on notifications in Settings → Briefings and notifications (iOS 16.4 or later).
+
+## Configuration
+
+Every setting is documented in [`.env.example`](.env.example). The ones you're most likely to change:
+
+| Setting | What it does |
+|---|---|
+| `PELOTON_MODE` | `live` (connect your account in Settings), `fixture` (demo classes, clearly marked `[DEMO]`), or `disabled` |
+| `LLM_PROVIDER` | `none` (built-in rules only), `anthropic`, or `openai_compatible` (for example a local Ollama). See [AI coach](#ai-coach). |
+| `USDA_FDC_API_KEY` | Free key that enables USDA food search. Open Food Facts works without it. |
+| `VAPID_*` | Web Push to the installed iPhone app |
+| `NOTIFY_WEBHOOK_URL` | Also send every notification to ntfy, Home Assistant or similar |
+| `HEALTH_INGEST_TOKEN` | Lets an iOS Shortcut post weight, steps and sleep (see [INTEGRATIONS.md](INTEGRATIONS.md#apple-health)) |
+
+You can also manage these in the app under **Settings**:
+
+- notification times and quiet hours
+- the Peloton connection
+- Apple Health import
+- per-integration permissions
+- clinician limits that override calculated targets
+- saved coach memories
+- the decision log
+- data export and deletion
+
+## AI coach
+
+The app is fully usable with `LLM_PROVIDER=none`: every answer, briefing and plan change comes from deterministic rules. With an AI provider configured:
+
+- Safety screening still runs first, in code.
+- The model only receives facts the app computed (targets, plan, recent logs).
+- Its reply passes through guardrails before you see it.
+- Links it writes are removed. Peloton classes are only ever shown from the verified catalog.
+
+Anthropic API keys come from <https://console.anthropic.com>. Usage is billed by Anthropic; set `LLM_MODEL=claude-haiku-5-5` for a lower-cost model.
+
+## Everyday use
+
+| Tab | Purpose |
+|---|---|
+| **Today** | Morning check-in, today's session (adjusted to how you feel), food so far, the coach's note |
+| **Training** | This week's plan with reschedule, shorten and swap actions; guided bodyweight sessions with a rest timer; logging and Peloton sync |
+| **Nutrition** | Targets and what's left today; log food six ways; favorites and repeat; marking a day complete |
+| **Meals** | Week plan for the family, recipes, pantry, "use what I have", grocery list by department |
+| **Progress** | Trend weight vs. daily noise, adherence, like-for-like Peloton output, aerobic minutes vs. the guideline |
+| **Coach** | Chat. Try "I only have 15 minutes", "legs are sore", "pizza tonight?", "why isn't my weight going down?" |
+
+## Development
+
+```bash
+pnpm install
+cp .env.example .env                 # point DATABASE_URL at a local Postgres
+pnpm db:migrate
+PELOTON_MODE=fixture pnpm db:seed-demo   # optional: a fictional "Demo" user with 6 weeks of data
+pnpm dev                              # http://localhost:3000
+pnpm worker                           # scheduler, in a second terminal
+```
+
+Checks (CI runs all of them):
+
+```bash
+pnpm lint && pnpm typecheck
+pnpm test:unit
+pnpm test:integration   # needs a coach_test database (TEST_DATABASE_URL)
+pnpm build && pnpm test:e2e   # needs a coach_e2e database (E2E_DATABASE_URL) and Chromium
+```
+
+See [TEST_PLAN.md](TEST_PLAN.md) for what each suite covers, [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized, and [AGENTS.md](AGENTS.md) for the rules any contributor, human or AI, must follow.
+
+## Backups
+
+```bash
+docker compose exec db pg_dump -U coach coach | gzip > coach-$(date +%F).sql.gz
+```
+
+A dump contains personal health information. Store it encrypted and never in this repository. The `.gitignore` blocks common names such as `backups/` and `*.sql.gz`, and CI rejects them as well. To restore, pipe it into `psql` against an empty database. You need the same `APP_ENCRYPTION_KEY` to read encrypted fields.
+
+## What is and isn't verified
+
+| Area | Status |
+|---|---|
+| Training engine, readiness, progression, safety screening, nutrition targets, trend weight, adaptive expenditure, meal planning, allergen filter | Implemented and covered by unit tests |
+| Database flows: onboarding, logging, plan changes, privacy export and delete | Covered by integration tests against PostgreSQL |
+| Full app in a browser: login, onboarding, every tab, emergency stop | Covered by Playwright end-to-end tests (Chromium, iPhone viewport) |
+| Docker images and the scheduler | Built and run locally against PostgreSQL |
+| **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
+| **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
+| Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
+
+[INTEGRATIONS.md](INTEGRATIONS.md) has the details and the fallback for each.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, data flow, the deterministic core vs. the LLM |
+| [INTEGRATIONS.md](INTEGRATIONS.md) | Peloton, food databases, Apple Health, AI, notifications: setup and limits |
+| [SECURITY.md](SECURITY.md) | Threat model, how secrets and health data are protected |
+| [EVIDENCE.md](EVIDENCE.md) | The guidelines and studies behind each coaching rule |
+| [ROADMAP.md](ROADMAP.md) | The 52-week training roadmap and the project's own roadmap |
+| [DECISIONS.md](DECISIONS.md) | Design decisions and why |
+| [TEST_PLAN.md](TEST_PLAN.md) | What is tested and how |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Dependencies, data licenses, projects consulted |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [AGENTS.md](AGENTS.md) | Ground rules for contributors and coding agents |
+| [docs/research/repo-research.md](docs/research/repo-research.md) | Repository and licensing research |

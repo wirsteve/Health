@@ -39,7 +39,7 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 // Open Food Facts
 // ---------------------------------------------------------------------------
 describe("Open Food Facts lookupBarcode", () => {
-  const UA = "SteveCoach/0.1 (test@example.com)";
+  const UA = "PersonalCoach/0.1 (test)";
 
   it("prefers per-serving nutriments and maps allergens + traces", async () => {
     const { fn, calls } = mockFetch(() => jsonResponse(fixture("off/product-serving.json")));

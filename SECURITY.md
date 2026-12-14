@@ -1,0 +1,76 @@
+# Security and privacy
+
+The app holds one person's health information: medical history, medications, symptoms, weight, food and workouts. It also holds account credentials (Peloton, AI provider keys). This document says what is protected, how, and where the limits are.
+
+## Reporting a problem
+
+This is a personal, single-user project. If you find a vulnerability, open a private security advisory on the repository. Don't file a public issue.
+
+## Threat model
+
+| Threat | Mitigation |
+|---|---|
+| Someone on the network opens the app | Passphrase login. Session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when served over HTTPS. The app binds to `127.0.0.1` and is meant to be reached through Tailscale or an HTTPS reverse proxy. |
+| Passphrase guessing | scrypt hash (N=16384, r=8, p=1, random salt) compared in constant time. Login is rate-limited to 8 attempts per IP and 30 overall per 15 minutes. Failures are audit-logged. |
+| Cross-site request forgery | `src/proxy.ts` rejects state-changing `/api/*` requests whose `Origin` is not this host. `SameSite=Lax` keeps the cookie off cross-site POSTs. |
+| Cross-site scripting, clickjacking | React escaping; CSP `default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`; `X-Frame-Options: DENY`; `nosniff`. |
+| Database or backup leak | Highest-risk fields are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY`, which lives only in `.env`: private health answers (conditions, medications, limitations, clinician notes) and every integration credential. PostgreSQL publishes no port in Compose. |
+| Secrets reaching the browser | All keys are read in `src/server/env.ts` (server-only). No `NEXT_PUBLIC_*` variable carries a secret; the VAPID *public* key is the only key sent to the browser. Integration credentials are never returned by any API, export or log. |
+| Peloton password exposure | Used once to obtain a token, then discarded. Only the encrypted token is stored. It never appears in errors or logs (covered by an end-to-end test). Paste-a-token and CSV import avoid giving the app a password at all. |
+| Server-side request forgery (recipe import) | http/https only, ports 80/443, no credentials in URLs. Every redirect hop is re-checked. Every DNS answer must be a public unicast address. 2 MB and 10 s limits. See the known gap below. |
+| Health data in browser caches | The service worker caches only static assets, never pages or API responses. API responses with personal data send `Cache-Control: no-store` where it matters (export). |
+| Data sent to third parties | See [What leaves the server](#what-leaves-the-server). Each integration can be switched off in Settings → What each connection may do. Health conditions are not shared with an AI provider unless you turn that on. |
+| Committing personal data to Git | `.gitignore` covers `.env*`, exports, backups, dumps, Apple Health files and Peloton CSVs. `.dockerignore` keeps them out of images. CI fails if any such file is tracked. The demo seed uses a fictional person. |
+| An AI model saying something unsafe | Deterministic red-flag screening runs before any model call. Output guardrails block diagnosis, medication changes, extreme diets, supplements and nut ingredients. Unknown links are removed. The model never decides numbers or plan changes. See [ARCHITECTURE.md](ARCHITECTURE.md#request-flow-the-coach). |
+
+## Secrets
+
+| Secret | Where it lives | If it leaks |
+|---|---|---|
+| `APP_PASSPHRASE_HASH` | `.env` | Offline guessing becomes possible. Change the passphrase (`pnpm hash-passphrase`) |
+| `SESSION_SECRET` | `.env` | Sessions can be forged. Rotate it, which signs everyone out |
+| `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. There is no automatic re-encryption tool yet: export, reset and re-enter. |
+| `POSTGRES_PASSWORD` | `.env` | Only reachable from the Compose network |
+| `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
+| `HEALTH_INGEST_TOKEN` | `.env`, and the iOS Shortcut | Someone could post fake weight or steps. Rotate it and update the Shortcut |
+| `VAPID_PRIVATE_KEY` | `.env` | Someone could send push messages to your subscribed devices |
+| Peloton token | Database, encrypted | Disconnect in Settings and change your Peloton password |
+
+Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or commits.
+
+## What leaves the server
+
+| Destination | When | What is sent |
+|---|---|---|
+| Peloton (`auth.onepeloton.com`, `api.onepeloton.com`) | Connect, sync every 30 min (05:00–23:00), catalog daily | Your credentials or token; requests for your workouts and the class catalog |
+| Open Food Facts | Barcode lookups and packaged-food search | The barcode or search text, with a generic User-Agent |
+| USDA FoodData Central | Food search, if a key is set | The search text |
+| AI provider | Coach chat, briefings, photo and label estimates, if enabled | The computed facts for that request (targets, plan, recent totals) and recent chat turns; photos you choose to analyze. Health conditions only if you enable that permission. |
+| Recipe sites | When you import a recipe URL | A GET request to that URL |
+| Your push service (Apple) and webhook | Notifications | Short notification text. Keep the webhook on a host you control. |
+
+Food product images from Open Food Facts load directly in the browser (CSP `img-src https:`). That reveals your IP address to their image host.
+
+## Data control
+
+- **Export.** Settings → Your data → Export downloads everything as JSON (`coach-export-v1`). Credentials are excluded.
+- **Delete.** Removes data by scope: food, training, health, coach, or everything. You must type `DELETE` to confirm. Deletions are audit-logged, without the deleted content.
+- **Audit log.** Records logins, failed logins, safety holds, imports, permission and credential changes, exports and deletions. It never records secrets or health details.
+
+## Known gaps
+
+These are accepted for a single-user deployment behind Tailscale or HTTPS. Revisit them before exposing the app more widely.
+
+1. **Stateless sessions.** A session token stays valid until it expires (30 days), even after logout. Rotating `SESSION_SECRET` revokes all of them.
+2. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
+3. **DNS rebinding in recipe import.** The address check and the connection do separate DNS lookups, so a hostile DNS server could race them. Fixing it means pinning the resolved address in a custom HTTP agent.
+4. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
+5. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
+6. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
+
+## For contributors
+
+- Never log request bodies, tokens, passwords or health fields. Use `audit()` with non-sensitive detail.
+- New external calls go through an adapter in `src/integrations/`, validate responses with zod, and get a permission toggle if they send personal data.
+- New secrets go in `src/server/env.ts` and `.env.example` (empty value) and are documented here.
+- Test data must be fictional. Real exports, screenshots with real data and real credentials never enter the repository.

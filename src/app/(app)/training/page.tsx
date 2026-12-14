@@ -4,6 +4,7 @@ import { WeekActions, LogWorkout, PelotonSync } from "@/components/training-acti
 import { RateWorkout } from "@/components/checkin";
 import { getWeek, getProgramState, recentWorkouts } from "@/server/services/training";
 import { pelotonStatus } from "@/server/services/peloton";
+import { getPermissions } from "@/server/services/integrations";
 import { getSafetyStatus, today } from "@/server/services/profile";
 import { listDecisions } from "@/server/services/decisions";
 import { getLevel, MAX_LEVEL } from "@/core/training/levels";
@@ -20,6 +21,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const t = await today();
   const ws = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? mondayOf(sp.week) : mondayOf(t);
   const [week, st, recent, peloton, safety, decisions] = await Promise.all([getWeek(ws), getProgramState(), recentWorkouts(28), pelotonStatus(), getSafetyStatus(), listDecisions(8)]);
+  const stackPerm = await getPermissions("peloton");
   const level = getLevel(st.level);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const byDay = new Map(days.map((d) => [d, week.sessions.filter((s) => s.date === d && s.status !== "moved")]));
@@ -122,7 +124,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
             <h2 id="recent-title" className="section-title">
               Recent workouts
             </h2>
-            <PelotonSync connected={peloton.connected} />
+            <PelotonSync connected={peloton.connected} canStack={stackPerm.manageStack === true} />
           </div>
           {recent.length === 0 ? (
             <p className="hint">No workouts yet. {peloton.connected ? "Sync Peloton or log one by hand." : "Connect Peloton in Settings, or log one by hand."}</p>

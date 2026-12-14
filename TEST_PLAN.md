@@ -1,0 +1,91 @@
+# Test plan
+
+The tests are arranged by risk.
+
+- **Safety rules and numbers.** Pure functions with exhaustive unit tests.
+- **Database flows.** Integration tests against a real PostgreSQL database.
+- **User journeys.** End-to-end tests in a browser.
+
+External services are never called by tests. Fixtures and injected `fetch` functions stand in for them.
+
+| Suite | Command | Count (v0.1) | Needs |
+|---|---|---|---|
+| Unit | `pnpm test:unit` | 184 tests | Node only |
+| Integration | `pnpm test:integration` | 16 tests | PostgreSQL; `TEST_DATABASE_URL` (default `postgres://coach:coach@localhost:5432/coach_test`) |
+| End-to-end | `pnpm build && pnpm test:e2e` | 10 steps of one journey | PostgreSQL; `E2E_DATABASE_URL` (default `…/coach_e2e`); Chromium |
+| Static | `pnpm lint && pnpm typecheck` | n/a | Node only |
+
+CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. It also runs a guard against committed secrets and personal data, and builds both Docker images.
+
+## Unit tests (`tests/unit/`)
+
+| File | What it pins down |
+|---|---|
+| `safety.test.ts` | ACSM screening outcomes for each combination of activity, known disease and symptoms. Red-flag detection: emergency, urgent and caution phrases, with negations ("no chest pain") not triggering. Output guardrails: diagnosis, medication changes, very-low-calorie, detox, supplements, compensatory exercise, early maximal efforts. Allergen detection, including hidden tree-nut ingredients. |
+| `training.test.ts` | Level definitions are internally consistent. Weekly plan generation within the user's available days and minutes. Readiness scoring and adjustments that never add volume. Progression decisions (advance, hold, deload, step back, pause), including illness, overtraining signals and low completion. Missed-workout rescheduling without doubling. Class recommendations honour level filters and never return unverified classes. |
+| `nutrition.test.ts` | Mifflin-St Jeor values. Deficit caps and floors. Maintenance at goal. Heart-focused and clinician overrides. Added-sugar cap. Trend smoothing and the real-change vs. noise wording. Adaptive expenditure: data requirements and confidence blending. Daily remaining-budget guidance. |
+| `meals.test.ts` | The recipe library contains no household allergens and its ingredient references resolve. The planner covers the week with leftovers and uses the pantry first. Grocery lists merge units and group by department. |
+| `content.test.ts` | Natural-language food parsing ("2 eggs and a slice of toast"). Exercise library links (`easier` and `harder` targets exist). Glossary and routines are complete. |
+| `peloton.test.ts` | Live client against recorded fixtures: login, token refresh, error mapping (passwords never appear in errors), workout paging, catalog browse and filtering, stack mutation. CSV parser on real-format exports. Fixture client labelling (`[DEMO]`, no URLs). |
+| `food-integrations.test.ts` | Open Food Facts and USDA response mapping, including missing nutrients and allergen tags. Recipe JSON-LD parsing. SSRF protections (private IPs, IPv6, redirects, ports, credentials, oversize bodies). Plain-text recipe parsing. |
+| `apple-health.test.ts` | Streaming `export.xml`/`export.zip` parsing: daily aggregation, unit conversion, sleep stages, Peloton de-duplication. JSON ingest in both the simple and the Health Auto Export formats; malformed payloads are rejected. |
+
+## Integration tests (`tests/integration/flows.test.ts`)
+
+Each test runs on a freshly migrated database.
+
+- **Onboarding to plan to nutrition.**
+  - Completing onboarding creates the program state, the first week's plan and the nutrition targets.
+  - Private health answers are encrypted at rest.
+  - A check-in adjusts today's session.
+  - Food logging updates the day's totals.
+- **Peloton (fixture mode).**
+  - Sync imports rides and matches them to planned sessions.
+  - CSV import skips duplicates.
+  - Credentials never appear in API output.
+- **Meals.** Plan generation, pantry use and the grocery list.
+- **Coach (rules only).**
+  - Each canonical question gets a grounded answer with the right actions.
+  - Red-flag messages set a safety hold, and no model is called.
+- **Briefings, analytics, privacy.**
+  - Morning and weekly briefings.
+  - Progress summaries.
+  - Export excludes credentials.
+  - Scoped deletion removes exactly the requested data.
+
+## End-to-end (`tests/e2e/app.spec.ts`)
+
+This is a single serial journey through the production build. It runs on Chromium with an iPhone 13 viewport and touch, Peloton in fixture mode and no AI model. Every secret is generated for the run, and the database is recreated before it starts. Any uncaught browser error fails the step that caused it.
+
+1. A wrong passphrase is rejected with a message; the right one opens onboarding.
+2. The API returns 401 without a session and 403 for cross-origin writes.
+3. The full onboarding wizard, including connecting Peloton, builds the first week.
+4. The Peloton password appears nowhere in the export or integration data.
+5. Today: the check-in adapts the session; demo classes are labelled and have no "Open in Peloton" link.
+6. Nutrition: describe a meal, estimate it, add it.
+7. Coach: "15 minutes", "what is resistance" and similar questions get rule-based answers.
+8. "I have chest pain" produces the 911 message and pauses workouts.
+9. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
+10. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
+
+## Manual checks (need real accounts or devices)
+
+These can't run in CI. Record results in INTEGRATIONS.md when done.
+
+| Check | How | Pass when |
+|---|---|---|
+| Peloton live login and sync | Settings → Peloton with a real account | Rides appear in Training within one sync; class suggestions open the right class on Peloton |
+| Peloton Stacks | Turn on "Add recommended classes to my Peloton stack" in Settings → What each connection may do, then Training → Add today's classes to my stack | The stack on the bike shows the same classes |
+| iPhone install | Safari → Share → Add to Home Screen over HTTPS | Opens full-screen with the app icon; the offline page shows when the server is unreachable |
+| Push notifications | Settings → Briefings and notifications → Turn on push for this device → Send a test notification | The test notification arrives with the app closed; quiet hours hold non-urgent ones |
+| Barcode scanning | Nutrition → Scan on a packaged food | Product found; nut warning or label reminder shown |
+| Apple Health Shortcut | Run the Shortcut from INTEGRATIONS.md | Weight appears on Progress the same day |
+| AI coach | Set `LLM_PROVIDER` and ask the eight canonical questions | Answers match the app's numbers; no links except verified classes; red flags still stop exercise |
+| Restore from backup | Restore a `pg_dump` into a fresh stack with the same `.env` | Login works and encrypted health notes are readable |
+
+## Adding tests
+
+- **New coaching rule.** Add a unit test in `tests/unit/` for the rule and its boundaries, and cite the evidence id in the code.
+- **New external adapter.** Add a fixture under `tests/fixtures/<source>/` (fictional data only) and inject `fetch`.
+- **New page or flow.** Extend the end-to-end journey. Prefer role- and label-based selectors.
+- **Bug fix.** Add a test that fails without the fix.
