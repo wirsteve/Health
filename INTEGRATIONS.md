@@ -91,7 +91,7 @@ The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, un
 
 ### Google Calendar (pocket page only)
 
-**Status:** implemented, not yet tested end to end. As a claude.ai artifact, the Week tab's "Add this week to Google Calendar" button calls the viewer's own Google Calendar connector (`create_event` only). It creates one event per workout at the time set in Setup, with a 15-minute reminder. claude.ai asks the viewer to connect and approve; the page never sees a Google credential. Events it added are remembered, so pressing the button again doesn't duplicate them. It cannot edit or delete events.
+**Status:** implemented, not yet tested end to end. As a claude.ai artifact, the Week tab's "Add this week to Google Calendar" button calls the viewer's own Google Calendar connector (`create_event` only). It creates one event per workout at the time set in Setup, with a 15-minute reminder. claude.ai asks the viewer to connect and approve; the page never sees a Google credential. Events it added are remembered, so pressing the button again doesn't duplicate them. It cannot edit or delete events. On Today, "Remind me on work days" creates three repeating weekday events (10:30, 13:30, 15:30, three minutes each, marked free so they don't block meetings) with a pop-up at the start, once.
 
 ### Automatic daily push (iOS Shortcut)
 

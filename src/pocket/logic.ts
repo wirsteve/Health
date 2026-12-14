@@ -12,6 +12,7 @@ import { applyReadiness, assessReadiness, type ReadinessInput, type ReadinessSta
 import type { ExerciseConstraints, ScreeningResult } from "@/core/safety/screening";
 import type { HealthImportResult, PelotonWorkoutRecord } from "@/integrations/types";
 import { getHabit, habitProgress, nextHabit, HABITS, type HabitProgress } from "@/core/nutrition/habits";
+import { DESK_BREAK_GOAL, breaksForDay, type DeskBreak } from "@/core/training/desk-breaks";
 
 export interface Setup {
   /** 0 = Sunday … 6 = Saturday */
@@ -22,6 +23,10 @@ export interface Setup {
   startLevel: number;
   /** Usual workout time, "HH:MM", for calendar reminders. */
   workoutTime?: string;
+  /** When the workout happens (a key of WORKOUT_CUES), for the if-then plan. */
+  cue?: string;
+  /** The day the plan was first set up. */
+  startedOn?: ISODate;
 }
 
 /** Only the outcome of the safety questions is kept, never the answers. */
@@ -94,6 +99,10 @@ export interface PocketState {
   calendar?: Record<ISODate, boolean>;
   /** The first-ride guide was dismissed. */
   introDone?: boolean;
+  /** Desk breaks done per day. */
+  breaks?: Record<ISODate, number>;
+  /** Desk-break reminders were added to the calendar. */
+  breakReminders?: boolean;
 }
 
 export const EMPTY_STATE: PocketState = { v: 1, setup: null, safety: null, weeks: {}, checkins: {}, logs: {} };
@@ -367,4 +376,52 @@ export function rpeRange(text: string): [number, number] | null {
   if (!m) return null;
   const lo = Number(m[1]);
   return [lo, m[2] ? Number(m[2]) : lo];
+}
+
+// ---------------------------------------------------------------- sticking with it
+
+/**
+ * Planned workout days in a row, ending yesterday, with nothing done. Looks
+ * back at most 7 days and never before the plan started.
+ */
+export function missedInARow(s: PocketState, today: ISODate): number {
+  if (!s.setup || isOnHold(s)) return 0;
+  // Plans set up before startedOn existed: count from the first thing recorded.
+  const first = s.setup.startedOn ?? [...Object.keys(s.checkins), ...Object.values(s.logs).map((l) => l.date)].sort()[0];
+  let n = 0;
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(today, -i);
+    if (!first || d < first) break;
+    const planned = sessionsFor(s, d).filter((x) => x.kind !== "rest" && x.targetMinutes > 0);
+    const doneAny = Object.values(s.logs).some((l) => l.date === d && l.status === "done");
+    if (doneAny) break;
+    if (!planned.length) continue;
+    n++;
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------- desk breaks
+
+/**
+ * Today's desk breaks, or null when there are none to show: no setup, a
+ * safety hold, a non-desk day, or a check-in that turned today into rest.
+ * A check-in that reported pain leaves only walking.
+ */
+export function deskBreaksFor(s: PocketState, date: ISODate): { breaks: DeskBreak[]; goal: number; done: number } | null {
+  if (!s.setup || isOnHold(s)) return null;
+  const ci = s.checkins[date];
+  if (ci && (ci.status === "hold" || ci.status === "red")) return null;
+  const breaks = breaksForDay(date, s.safety?.constraints, { walkOnly: ci?.pain === true });
+  if (!breaks.length) return null;
+  return { breaks, goal: DESK_BREAK_GOAL, done: s.breaks?.[date] ?? 0 };
+}
+
+/** Count one more desk break (or one fewer), keeping the last 30 days. */
+export function logDeskBreak(s: PocketState, date: ISODate, delta: 1 | -1): PocketState {
+  const from = addDays(date, -30);
+  const breaks: Record<ISODate, number> = {};
+  for (const [d, n] of Object.entries(s.breaks ?? {})) if (d >= from) breaks[d] = n;
+  breaks[date] = Math.max(0, Math.min(12, (breaks[date] ?? 0) + delta));
+  return { ...s, breaks };
 }

@@ -21,8 +21,10 @@ import type { RoutineDef } from "@/core/types";
 import { getGlossaryEntry } from "@/core/training/glossary";
 import { HABITS, HABIT_WINDOW_DAYS, getHabit } from "@/core/nutrition/habits";
 import { importAppleHealthExport } from "@/integrations/apple-health";
+import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
+import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
 import {
-  EMPTY_HABITS, EMPTY_STATE, ensureWeek, habitView, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
+  EMPTY_HABITS, EMPTY_STATE, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
   planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
@@ -62,20 +64,21 @@ import {
   /** Split the state into one main document and one document per month. */
   function docsOf(s: PocketState): Map<string, Record<string, unknown>> {
     const out = new Map<string, Record<string, unknown>>();
-    out.set("main", { v: 1, setup: s.setup, safety: s.safety, weeks: s.weeks, habits: s.habits ?? null, calendar: s.calendar ?? {}, introDone: s.introDone ?? false });
+    out.set("main", { v: 1, setup: s.setup, safety: s.safety, weeks: s.weeks, habits: s.habits ?? null, calendar: s.calendar ?? {}, introDone: s.introDone ?? false, breakReminders: s.breakReminders ?? false });
     const month = (m: string) => {
       const id = `m-${m}`;
-      if (!out.has(id)) out.set(id, { checkins: {}, logs: {}, health: {} });
-      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown>; health: Record<string, unknown> };
+      if (!out.has(id)) out.set(id, { checkins: {}, logs: {}, health: {}, breaks: {} });
+      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown>; health: Record<string, unknown>; breaks: Record<string, unknown> };
     };
     for (const [d, h] of Object.entries(s.health ?? {})) month(d.slice(0, 7)).health[d] = h;
     for (const [d, c] of Object.entries(s.checkins)) month(d.slice(0, 7)).checkins[d] = c;
+    for (const [d, n] of Object.entries(s.breaks ?? {})) month(d.slice(0, 7)).breaks[d] = n;
     for (const [k, l] of Object.entries(s.logs)) month(l.date.slice(0, 7)).logs[k] = l;
     return out;
   }
 
   function mergeRemote(local: PocketState, docs: { id: string; data(): Record<string, unknown> | undefined }[]): PocketState {
-    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs }, health: { ...local.health }, calendar: { ...local.calendar } };
+    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs }, health: { ...local.health }, calendar: { ...local.calendar }, breaks: { ...local.breaks } };
     for (const d of docs) {
       const body = d.data() ?? {};
       if (d.id === "main") {
@@ -85,10 +88,13 @@ import {
         if (body.habits) s.habits = body.habits as PocketState["habits"];
         Object.assign(s.calendar!, body.calendar ?? {});
         if (body.introDone) s.introDone = true;
+        if (body.breakReminders) s.breakReminders = true;
       } else if (d.id.startsWith("m-")) {
         Object.assign(s.checkins, body.checkins ?? {});
         Object.assign(s.logs, body.logs ?? {});
         Object.assign(s.health!, body.health ?? {});
+        // A count can only have gone up on another device, so keep the larger one.
+        for (const [d, n] of Object.entries((body.breaks ?? {}) as Record<string, number>)) s.breaks![d] = Math.max(s.breaks![d] ?? 0, n);
       }
     }
     return s;
@@ -281,6 +287,22 @@ import {
       <p>${esc(g.explanation)}</p>${g.whyItMatters ? `<p class="mute">${esc(g.whyItMatters)}</p>` : ""}</details></section>`;
   }
 
+  let breakNote = "";
+  function deskBreakCard(date: ISODate): string {
+    if (date !== today()) return "";
+    const db = deskBreaksFor(S, date);
+    if (!db) return "";
+    const left = Math.max(0, db.goal - db.done);
+    const ideas = db.breaks.map((b) => `<details class="ex"><summary>${esc(b.title)} <span>${b.minutes} min</span></summary><ul>${b.moves.map((m) => `<li>${esc(m.label)}: ${esc(m.dose)}</li>`).join("")}</ul></details>`).join("");
+    return `<section class="card"><div class="head"><h3>Desk breaks</h3><span class="mins">${db.done} of ${db.goal}</span></div>
+      <p>Your workout is the short part of the day. Get up for two or three minutes about once an hour or two. No change of clothes, no sweat.</p>
+      ${ideas}
+      <p class="small" role="status">${left ? `${plural(left, "break")} to go today.` : "That's all three. Nice work, and more is fine."}</p>
+      <div class="row"><button class="btn" data-act="break-add">I took a break</button>${db.done ? ` <button class="link" data-act="break-undo">Undo</button>` : ""}</div>
+      ${S.breakReminders ? "" : `<p class="after"><button class="btn ghost" data-act="break-cal">Remind me on work days</button></p>`}
+      ${breakNote ? `<p class="small" role="status">${esc(breakNote)}</p>` : ""}</section>`;
+  }
+
   function habitMini(date: ISODate): string {
     if (date !== today()) return "";
     const hv = habitView(S, date);
@@ -355,10 +377,62 @@ import {
       <p class="small">In MyFitnessPal, open its connected apps (usually More, then Apps &amp; Devices), choose Apple Health and allow it to write nutrition. Menu names change between versions. Once it's on, your daily food totals come in with the Apple Health file. If nothing shows up, check in the Health app that MyFitnessPal is allowed to write data.</p></section>`;
   }
 
-  async function addWeekToCalendar() {
+  type Mcp = { callTool(s: string, t: string, i: unknown): Promise<unknown> };
+  async function calendarTool(): Promise<Mcp | null> {
     const c = (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude;
-    const mcp = c?.use ? ((await c.use("mcp")) as { callTool(s: string, t: string, i: unknown): Promise<unknown> } | null) : null;
-    if (!mcp) { calNote = "Calendar reminders work when this page is open in Claude with Google Calendar connected."; render(); return; }
+    try {
+      return c?.use ? ((await c.use("mcp")) as Mcp | null) : null;
+    } catch {
+      return null;
+    }
+  }
+  const NO_CALENDAR = "Calendar reminders work when this page is open in Claude with Google Calendar connected.";
+  function calendarError(e: unknown): string {
+    const code = (e as { code?: string }).code;
+    const msg: Record<string, string> = {
+      server_not_connected: "Google Calendar isn't connected. Add it in claude.ai Settings → Connectors, then try again.",
+      needs_reauth: "Reconnect Google Calendar in claude.ai Settings → Connectors, then try again.",
+      approval_required: "Calendar access needs your OK. Tap the button again and allow it when Claude asks.",
+      not_in_manifest: "Google Calendar is turned off for this page. Turn it back on from the page's connector settings in Claude.",
+    };
+    return msg[code ?? ""] ?? "Couldn't add everything to your calendar. Check it before trying again, so nothing is added twice.";
+  }
+  const isoLocal = (t: Date) => `${localDate(t)}T${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:00`;
+
+  /** Three repeating weekday reminders, created once. They don't block time on the calendar. */
+  async function addDeskBreakReminders() {
+    const mcp = await calendarTool();
+    if (!mcp) { breakNote = NO_CALENDAR; render(); return; }
+    let first = today();
+    while (!DESK_DAYS.includes(new Date(`${first}T12:00:00`).getDay())) first = addDays(first, 1);
+    const ideas = deskBreaksFor(S, first)?.breaks.map((b) => `${b.title}: ${b.moves.map((m) => `${m.label}, ${m.dose}`).join("; ")}`).join("\n") ?? "";
+    let added = 0;
+    for (const time of DESK_BREAK_TIMES) {
+      const start = new Date(`${first}T${time}:00`);
+      try {
+        await mcp.callTool("Google Calendar", "create_event", {
+          summary: "Desk break: stand up and move, 3 min",
+          startTime: isoLocal(start),
+          endTime: isoLocal(new Date(start.getTime() + 3 * 60_000)),
+          recurrenceData: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
+          availability: "AVAILABILITY_FREE",
+          description: `Two or three minutes of light movement. Ideas:\n${ideas}`,
+          overrideReminders: [{ method: "popup", minutes: 0 }],
+        });
+        added++;
+      } catch (e) {
+        breakNote = calendarError(e) + (added ? ` ${plural(added, "reminder")} added before that.` : "");
+        update(added ? { ...S, breakReminders: true } : S);
+        return;
+      }
+    }
+    breakNote = `Added reminders at ${DESK_BREAK_TIMES.join(", ")} on work days. They repeat and don't block your calendar; move or delete them in Google Calendar.`;
+    update({ ...S, breakReminders: true });
+  }
+
+  async function addWeekToCalendar() {
+    const mcp = await calendarTool();
+    if (!mcp) { calNote = NO_CALENDAR; render(); return; }
     const ws = weekStart(sel);
     const time = S.setup?.workoutTime || "18:00";
     const cal = { ...(S.calendar ?? {}) };
@@ -371,27 +445,19 @@ import {
         const key = logKey(d, x.slot);
         const end = new Date(start.getTime() + x.targetMinutes * 60_000);
         if (cal[key]) { start = end; continue; }
-        const iso = (t: Date) => `${localDate(t)}T${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:00`;
         const steps = x.classSearch ? searchGuide(x.classSearch) : "";
         try {
           await mcp.callTool("Google Calendar", "create_event", {
             summary: `${x.title}, ${x.targetMinutes} min`,
-            startTime: iso(start),
-            endTime: iso(end),
-            description: `${x.detail.howHard} ${steps}`.trim(),
+            startTime: isoLocal(start),
+            endTime: isoLocal(end),
+            description: `${getCue(S.setup?.cue) ? `Your plan: ${getCue(S.setup?.cue)!.plan}\n\n` : ""}${x.detail.howHard} ${steps}`.trim(),
             overrideReminders: [{ method: "popup", minutes: 15 }],
           });
           cal[key] = true;
           added++;
         } catch (e) {
-          const code = (e as { code?: string }).code;
-          const msg: Record<string, string> = {
-            server_not_connected: "Google Calendar isn't connected. Add it in claude.ai Settings → Connectors, then try again.",
-            needs_reauth: "Reconnect Google Calendar in claude.ai Settings → Connectors, then try again.",
-            approval_required: "Calendar access needs your OK. Tap the button again and allow it when Claude asks.",
-            not_in_manifest: "Google Calendar is turned off for this page. Turn it back on from the page's connector settings in Claude.",
-          };
-          calNote = (msg[code ?? ""] ?? "Couldn't add everything to your calendar. Check it before trying again, so nothing is added twice.") + (added ? ` ${plural(added, "workout")} added before that.` : "");
+          calNote = calendarError(e) + (added ? ` ${plural(added, "workout")} added before that.` : "");
           update({ ...S, calendar: cal });
           return;
         }
@@ -410,9 +476,11 @@ import {
     const when = sel === today() ? "Today" : fmtDay(sel, { weekday: "long" });
     if (!list.length) return `<p class="kicker">${esc(when)}</p><h1>Rest day</h1><p class="lede">Recovery is when your body adapts. A relaxed walk is a bonus, not a must.</p>`;
     const main = list[0]!;
+    const cue = getCue(S.setup.cue);
     const more = list.slice(1).map((s) => `${s.title.toLowerCase()} (${s.targetMinutes} min)`).join(" and ");
     return `<p class="kicker">${esc(when)}</p><h1><span class="big">${main.targetMinutes}</span> min ${esc(main.title.toLowerCase())}</h1>
-      ${meter(main.rpeTarget)}<p class="lede">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard)}${more ? ` Then ${esc(more)}.` : ""}</p>`;
+      ${meter(main.rpeTarget)}<p class="lede">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard)}${more ? ` Then ${esc(more)}.` : ""}</p>
+      ${cue && sel === today() ? `<p class="plan">Your plan: ${esc(cue.plan)}</p>` : ""}`;
   }
 
   function todayView(): string {
@@ -427,9 +495,14 @@ import {
     }
     const sessions = sessionsFor(S, sel);
     const training = sessions.some((s) => s.kind !== "rest");
+    if (sel === today()) {
+      const note = missedNote(missedInARow(S, sel));
+      if (note && training) out.push(`<section class="card"><h3>${esc(note.title)}</h3><p>${esc(note.text)}</p></section>`);
+    }
     if (training && sel === today()) out.push(firstRideCard());
     if (training || S.checkins[sel]) out.push(checkinCard(sel));
     for (const s of sessions) out.push(sessionCard(sel, s));
+    out.push(deskBreakCard(sel));
     out.push(habitMini(sel));
     if (sel === today()) out.push(learnCard(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
@@ -518,6 +591,8 @@ import {
         <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
         <label>Time on a normal day ${sel("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label>
         <label>Time on a busy day ${sel("busy", [10, 15, 20], st.busyDayMinutes)}</label>
+        <label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
+        <p class="small mute">People who decide when and where in advance are much more likely to follow through.</p>
         <label>Usual workout time, for calendar reminders <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label>
         ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
           <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
@@ -599,7 +674,7 @@ import {
       for (const [k] of SAFETY_QS) (answers as unknown as Record<string, boolean>)[k] = qs.has(k);
       answers.bloodPressureMedication = false;
       const res = evaluateScreening(answers);
-      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00" };
+      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today() };
       const first = !S.setup;
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
       if (first || res.level === "stop_and_see_clinician") location.hash = "today";
@@ -641,6 +716,15 @@ import {
       update(swapHabit(S, b.dataset.key!, today()), "Switched. The old one is there whenever you want it.");
     } else if (act === "habit-keep") {
       update(keepHabit(S, today()), "Kept. Here's your next small habit.");
+    } else if (act === "break-add") {
+      breakNote = "";
+      update(logDeskBreak(S, today(), 1));
+    } else if (act === "break-undo") {
+      update(logDeskBreak(S, today(), -1));
+    } else if (act === "break-cal") {
+      breakNote = "Adding reminders…";
+      render();
+      void addDeskBreakReminders();
     } else if (act === "calendar") {
       calNote = "Adding to your calendar…";
       render();
@@ -663,6 +747,12 @@ import {
   document.addEventListener("change", async (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id === "health" && t.files?.[0]) { void importHealthFile(t.files[0]); return; }
+    if (t.id === "su-cue") {
+      const cue = getCue(t.value);
+      const time = document.getElementById("su-time") as HTMLInputElement | null;
+      if (cue && time) time.value = cue.defaultTime;
+      return;
+    }
     if (t.id !== "csv" || !t.files?.[0]) return;
     const text = await t.files[0].text();
     const { records, errors } = parsePelotonCsv(text);

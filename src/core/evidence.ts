@@ -215,6 +215,25 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Leidy HJ, Clifton PM, Astrup A, et al. The role of protein in weight loss and maintenance. American Journal of Clinical Nutrition. 2015;101(6):1320S-1329S.",
     usedFor: "Including protein at meals, breakfast especially, helps with fullness while losing weight.",
   },
+  gollwitzer2006: {
+    id: "gollwitzer2006",
+    short: "If-then plans (Gollwitzer & Sheeran 2006)",
+    citation: "Gollwitzer PM, Sheeran P. Implementation intentions and goal achievement: a meta-analysis of effects and processes. Advances in Experimental Social Psychology. 2006;38:69-119.",
+    usedFor: "Deciding in advance when and where you'll act ('When X happens, I will do Y') makes people much more likely to follow through.",
+  },
+  dempsey2016: {
+    id: "dempsey2016",
+    short: "Breaking up sitting (Dempsey 2016)",
+    citation: "Dempsey PC, Larsen RN, Sethi P, et al. Benefits for type 2 diabetes of interrupting prolonged sitting with brief bouts of light walking or simple resistance activities. Diabetes Care. 2016;39(6):964-972.",
+    usedFor: "Three-minute breaks of light walking or simple bodyweight moves (half-squats, calf raises) during long sitting improved blood sugar after meals compared with sitting straight through.",
+  },
+  who2020: {
+    id: "who2020",
+    short: "WHO guidelines on physical activity and sedentary behaviour (2020)",
+    citation: "Bull FC, Al-Ansari SS, Biddle S, et al. World Health Organization 2020 guidelines on physical activity and sedentary behaviour. British Journal of Sports Medicine. 2020;54(24):1451-1462.",
+    url: "https://www.who.int/publications/i/item/9789240015128",
+    usedFor: "Adults should limit time spent sitting; replacing sitting with activity of any intensity, even light, has health benefits.",
+  },
   fdaAllergens: {
     id: "fdaAllergens",
     short: "FDA food allergen labeling (FALCPA, FASTER Act) & guidance",

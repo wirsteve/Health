@@ -52,7 +52,7 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 
 The pocket ride coach page (`src/pocket/`) has no server. When it runs as a claude.ai artifact, it saves your setup, the safety-check result (not your answers), check-ins and workout logs to the viewer's private area of the artifact's storage on claude.ai. Elsewhere it uses the browser's local storage. A Peloton CSV you pick is read in the browser. Only the date, type, minutes and title of each workout are kept. An Apple Health export is also read in the browser and never uploaded. From it the page keeps daily sleep, resting heart rate, steps, weight and food totals for the last 120 days, plus the date, type and minutes of workouts, in the same private storage. Food-habit progress (which habit and the days ticked) is stored there too.
 
-The page's one outbound call is optional: "Add this week to Google Calendar" sends each workout's title, length and time to Google through the viewer's own claude.ai connector, after claude.ai asks for approval. Nothing about health, sleep or food goes into the event.
+The page's one outbound call is optional: "Add this week to Google Calendar" sends each workout's title, length and time to Google through the viewer's own claude.ai connector, after claude.ai asks for approval. Nothing about health, sleep or food goes into the event. The desk-break reminders send only a title, the times and the break ideas. The page also stores the if-then plan you picked and a daily count of desk breaks.
 
 Food product images from Open Food Facts load directly in the browser (CSP `img-src https:`). That reveals your IP address to their image host.
 

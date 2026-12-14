@@ -24,6 +24,8 @@ It is **not** a medical device and does not diagnose, prescribe or adjust medica
 
 - **Today:** the Peloton class to take, as step-by-step filters for the Peloton app, plus an effort meter and bodyweight strength and stretching routines. It also has a morning check-in and logging.
 - **For beginners:** a first-ride guide to setting up the bike, and one short lesson a day from the glossary.
+- **Sticking with it:** you pick when you'll ride (for example after the kids are in bed), and Today shows that as an if-then plan. After a missed day it says "don't miss twice" and points to the short version; it never asks you to catch up.
+- **Desk breaks:** on weekdays, three 2–3 minute movement breaks for a sitting day, filtered for joints you flagged, with a counter. One button adds repeating weekday reminders to Google Calendar.
 - **Week:** the weekly level-up review. A button adds the week's workouts to Google Calendar with a reminder.
 - **Food:** one small eating habit at a time, such as water with every meal or swapping one sugary drink. It has no calorie counting and no diet overhaul. You keep a habit once you've done it on 10 of the last 14 days, then add the next one.
 - **Progress:** imports for Apple Health's `export.zip` and the Peloton CSV. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
@@ -216,7 +218,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
 | Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
-| Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar button; a full-size export on a real iPhone. |
+| Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar buttons (workouts and desk-break reminders); a full-size export on a real iPhone. |
 
 [INTEGRATIONS.md](INTEGRATIONS.md) has the details and the fallback for each.
 
