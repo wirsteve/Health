@@ -16,3 +16,5 @@ uploads
 *.pem
 *.key
 public/vendor
+*.age
+backup-key*.txt

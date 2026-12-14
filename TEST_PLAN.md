@@ -64,6 +64,10 @@ Each test runs on a freshly migrated database.
   - The device list marks the current device, stores no full user agent, and "sign out of all other devices" keeps only this one.
   - Sessions that ended over 30 days ago are pruned.
 
+## Backup round trip (`scripts/backup-roundtrip.sh`, CI)
+
+After the integration tests, CI backs up the test database with `scripts/backup.sh` to a throwaway age key, checks that the file is encrypted and decrypts to a valid archive, restores it into a fresh database with `scripts/restore.sh`, and compares the row count of every table.
+
 ## End-to-end (`tests/e2e/app.spec.ts`)
 
 This is a single serial journey through the production build. It runs on Chromium with an iPhone 13 viewport and touch, Peloton in fixture mode and no AI model. Every secret is generated for the run, and the database is recreated before it starts. Any uncaught browser error fails the step that caused it.
@@ -93,7 +97,7 @@ These can't run in CI. Record results in INTEGRATIONS.md when done.
 | Barcode scanning | Nutrition → Scan on a packaged food | Product found; nut warning or label reminder shown |
 | Apple Health Shortcut | Run the Shortcut from INTEGRATIONS.md | Weight appears on Progress the same day |
 | AI coach | Set `LLM_PROVIDER` and ask the eight canonical questions | Answers match the app's numbers; no links except verified classes; red flags still stop exercise |
-| Restore from backup | Restore a `pg_dump` into a fresh stack with the same `.env` | Login works and encrypted health notes are readable |
+| Restore from backup | `scripts/restore.sh FILE --into compose` on a fresh stack with the same `.env` | Login works and encrypted health notes are readable |
 
 ## Adding tests
 

@@ -26,4 +26,7 @@ peloton-*.csv
 public/vendor/
 *.sql.gz
 *.dump
+*.age
+*.partial
+backup-key*.txt
 /*.sql

@@ -142,11 +142,29 @@ See [TEST_PLAN.md](TEST_PLAN.md) for what each suite covers, [ARCHITECTURE.md](A
 
 ## Backups
 
+`scripts/backup.sh` streams `pg_dump` straight into [age](https://age-encryption.org), so no unencrypted copy touches the disk. It encrypts to an age **public** key: the server can make backups but can't read them.
+
 ```bash
-docker compose exec db pg_dump -U coach coach | gzip > coach-$(date +%F).sql.gz
+# once, on your own computer (not the server): create the key pair
+age-keygen -o backup-key.txt          # keep this file in your password manager
+age-keygen -y backup-key.txt          # prints the public key, age1...
+
+# on the server
+BACKUP_AGE_RECIPIENT=age1... scripts/backup.sh
 ```
 
-A dump contains personal health information. Store it encrypted and never in this repository. The `.gitignore` blocks common names such as `backups/` and `*.sql.gz`, and CI rejects them as well. To restore, pipe it into `psql` against an empty database. You need the same `APP_ENCRYPTION_KEY` to read encrypted fields.
+Backups go to `./backups` (ignored by Git; set `BACKUP_DIR` to change it), and ones older than 30 days are deleted (`BACKUP_KEEP_DAYS`). To run it nightly, add a crontab line such as `15 3 * * * cd /path/to/app && BACKUP_AGE_RECIPIENT=age1... scripts/backup.sh`, and copy `./backups` somewhere off the server.
+
+Check or restore a backup on a machine that has `backup-key.txt`:
+
+```bash
+BACKUP_AGE_IDENTITY=backup-key.txt scripts/restore.sh backups/coach-<date>.dump.age --check
+docker compose stop app worker
+BACKUP_AGE_IDENTITY=backup-key.txt scripts/restore.sh backups/coach-<date>.dump.age --into compose
+docker compose up -d
+```
+
+A backup holds personal health information and never belongs in this repository; `.gitignore` and CI block `*.age`, `*.dump`, `*.sql.gz` and `backups/`. It does not include `.env`. You need the `APP_ENCRYPTION_KEY` that was in use when the backup was made to read encrypted fields, so keep old keys as long as their backups. CI runs a backup-and-restore round trip on every push.
 
 ## Rotating the encryption key
 

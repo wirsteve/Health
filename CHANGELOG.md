@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **Encrypted backups.** `scripts/backup.sh` streams `pg_dump` into age (public-key encryption, no plaintext on disk) with 30-day retention; `scripts/restore.sh` checks or restores a backup. CI runs a backup-and-restore round trip and compares row counts.
 - **`pnpm rotate-key`.** Re-encrypts health details and connection credentials under a new `APP_ENCRYPTION_KEY` in one transaction, with a dry-run mode. Safe to run twice.
 - **Signed-in devices.** Settings lists each signed-in device (a coarse label such as "Safari on iPhone" and when it was last active) and can sign out one device or all others.
 

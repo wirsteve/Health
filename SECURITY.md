@@ -14,7 +14,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | Passphrase guessing | scrypt hash (N=16384, r=8, p=1, random salt) compared in constant time. Login is rate-limited to 8 attempts per IP and 30 overall per 15 minutes. Failures are audit-logged. |
 | Cross-site request forgery | `src/proxy.ts` rejects state-changing `/api/*` requests whose `Origin` is not this host. `SameSite=Lax` keeps the cookie off cross-site POSTs. |
 | Cross-site scripting, clickjacking | React escaping; CSP `default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`; `X-Frame-Options: DENY`; `nosniff`. |
-| Database or backup leak | Highest-risk fields are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY`, which lives only in `.env`: private health answers (conditions, medications, limitations, clinician notes) and every integration credential. PostgreSQL publishes no port in Compose. |
+| Database or backup leak | Highest-risk fields are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY`, which lives only in `.env`: private health answers (conditions, medications, limitations, clinician notes) and every integration credential. PostgreSQL publishes no port in Compose. `scripts/backup.sh` encrypts every dump to an age public key, so the server can't read its own backups. |
 | Secrets reaching the browser | All keys are read in `src/server/env.ts` (server-only). No `NEXT_PUBLIC_*` variable carries a secret; the VAPID *public* key is the only key sent to the browser. Integration credentials are never returned by any API, export or log. |
 | Peloton password exposure | Used once to obtain a token, then discarded. Only the encrypted token is stored. It never appears in errors or logs (covered by an end-to-end test). Paste-a-token and CSV import avoid giving the app a password at all. |
 | Server-side request forgery (recipe import) | http/https only, ports 80/443, no credentials in URLs. Every redirect hop is re-checked. Every DNS answer must be a public unicast address, and the connection uses only the answers that passed (the address is pinned, so DNS rebinding can't swap in a private one). 2 MB and 10 s limits, applied after decompression. |
@@ -29,6 +29,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 |---|---|---|
 | `APP_PASSPHRASE_HASH` | `.env` | Offline guessing becomes possible. Change the passphrase (`pnpm hash-passphrase`) |
 | `SESSION_SECRET` | `.env` | Signatures can be forged, but a forged token still needs a live session id from the database. Rotate it, which signs everyone out |
+| Backup identity (`backup-key.txt`) | Your password manager, never the server | Anyone with it and a backup file can read the whole database. |
 | `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. Rotate it with `pnpm rotate-key` (see README, "Rotating the encryption key"). Keep the old key while old backups exist. |
 | `POSTGRES_PASSWORD` | `.env` | Only reachable from the Compose network |
 | `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
@@ -63,7 +64,7 @@ These are accepted for a single-user deployment behind Tailscale or HTTPS. Revis
 
 1. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
 2. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
-3. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server and encrypt your backups.
+3. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server. Backups made with `scripts/backup.sh` are encrypted.
 4. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
 
 ## For contributors

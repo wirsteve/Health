@@ -35,7 +35,7 @@ jobs:
 
       - name: Refuse committed secrets or personal data
         run: |
-          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|(^|/)(data|private|backups|exports|uploads)/|export\.xml$|\.sql\.gz$|\.dump$' | grep -v -e '^\.env\.example$' -e '^tests/fixtures/' || true)
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|(^|/)(data|private|backups|exports|uploads)/|export\.xml$|\.sql\.gz$|\.dump$|\.age$|backup-key[^/]*\.txt$' | grep -v -e '^\.env\.example$' -e '^tests/fixtures/' || true)
           if [ -n "$bad" ]; then echo "These files must not be committed:"; echo "$bad"; exit 1; fi
 
       - uses: pnpm/action-setup@v4
@@ -49,6 +49,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm test:integration
+      - name: Encrypted backup restores with identical row counts
+        run: |
+          sudo apt-get install -y --no-install-recommends age
+          SOURCE_URL=$TEST_DATABASE_URL ADMIN_URL=$TEST_DATABASE_URL scripts/backup-roundtrip.sh
 
       - run: pnpm build
 

@@ -219,3 +219,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** Recipe import fetches through a small client built on `node:http`/`node:https` whose `lookup` option resolves the name, rejects the connection if any answer isn't a public unicast address, and passes only the checked answers to the socket. It decompresses gzip, deflate and br, follows no redirects (the caller re-checks each hop) and ignores proxy settings.
 
 **Why.** The platform fetch resolves DNS again when it connects, which left a rebinding gap. An undici `Agent` with `connect.lookup` would also work, but needs undici as a direct dependency whose version must match the one inside Node. Node's built-in `lookup` option closes the gap with no new dependency, and TLS still verifies the certificate against the hostname.
+
+### D-027: Backups use age with a public key
+
+**Decision.** `scripts/backup.sh` pipes `pg_dump --format=custom` into `age -r <public key>`. The private identity stays off the server. Restores need the identity and the `APP_ENCRYPTION_KEY` that was in use when the backup was made. A cron line, not the worker, schedules it, because the worker image has no `pg_dump` and backups should land on the host.
+
+**Why.** age is small, audited, widely packaged and has no passphrase prompts to automate. Encrypting to a public key means a compromised server can't read past backups. The custom format restores into an empty database with `pg_restore --clean --if-exists` in one transaction.
