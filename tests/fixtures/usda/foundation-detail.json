@@ -1,0 +1,15 @@
+{
+  "fdcId": 2346404,
+  "dataType": "Foundation",
+  "description": "Broccoli, raw",
+  "foodNutrients": [
+    { "type": "FoodNutrient", "nutrient": { "id": 1003, "number": "203", "name": "Protein", "unitName": "g" }, "amount": 2.57 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1004, "number": "204", "name": "Total lipid (fat)", "unitName": "g" }, "amount": 0.34 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1005, "number": "205", "name": "Carbohydrate, by difference", "unitName": "g" }, "amount": 6.27 },
+    { "type": "FoodNutrient", "nutrient": { "id": 2047, "number": "957", "name": "Energy (Atwater General Factors)", "unitName": "kcal" }, "amount": 39 },
+    { "type": "FoodNutrient", "nutrient": { "id": 2048, "number": "958", "name": "Energy (Atwater Specific Factors)", "unitName": "kcal" }, "amount": 31 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1079, "number": "291", "name": "Fiber, total dietary", "unitName": "g" }, "amount": 2.4 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1063, "number": "269.3", "name": "Sugars, Total", "unitName": "g" }, "amount": 1.4 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1093, "number": "307", "name": "Sodium, Na", "unitName": "mg" }, "amount": 36 }
+  ]
+}

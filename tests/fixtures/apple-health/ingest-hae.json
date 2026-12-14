@@ -1,0 +1,14 @@
+{
+  "data": {
+    "metrics": [
+      { "name": "weight_body_mass", "units": "lb", "data": [{ "date": "2024-01-15 07:00:00 -0500", "qty": 220, "source": "Smart Scale" }] },
+      { "name": "resting_heart_rate", "units": "count/min", "data": [{ "date": "2024-01-15 00:00:00 -0500", "qty": 58 }] },
+      { "name": "step_count", "units": "count", "data": [{ "date": "2024-01-15 00:00:00 -0500", "qty": 7000 }, { "date": "2024-01-16 00:00:00 -0500", "qty": 9100.4 }] },
+      { "name": "sleep_analysis", "units": "hr", "data": [{ "date": "2024-01-16 00:00:00 -0500", "totalSleep": 7.4, "asleep": 0, "inBed": 8.1, "sleepStart": "2024-01-15 23:00:00 -0500", "sleepEnd": "2024-01-16 06:40:00 -0500" }] },
+      { "name": "heart_rate_variability", "units": "ms", "data": [{ "date": "2024-01-15 00:00:00 -0500", "qty": 42.5 }] },
+      { "name": "active_energy", "units": "kJ", "data": [{ "date": "2024-01-15 00:00:00 -0500", "qty": 1673.6 }] },
+      { "name": "dietary_water", "units": "fl_oz_us", "data": [{ "date": "2024-01-15 00:00:00 -0500", "qty": 64 }] }
+    ],
+    "workouts": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "fdcId": 2345678,
+  "dataType": "Branded",
+  "description": "WHOLE WHEAT TORTILLAS",
+  "brandOwner": "Sample Bakery Inc.",
+  "brandName": "SAMPLE",
+  "gtinUpc": "012345000111",
+  "ingredients": "WHOLE WHEAT FLOUR, WATER, CANOLA OIL, SALT. MAY CONTAIN SOY.",
+  "servingSize": 45,
+  "servingSizeUnit": "GRM",
+  "householdServingFullText": "1 tortilla",
+  "foodNutrients": [
+    { "type": "FoodNutrient", "nutrient": { "id": 1003, "number": "203", "name": "Protein", "unitName": "g" }, "amount": 8.89 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1004, "number": "204", "name": "Total lipid (fat)", "unitName": "g" }, "amount": 6.67 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1005, "number": "205", "name": "Carbohydrate, by difference", "unitName": "g" }, "amount": 48.9 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1008, "number": "208", "name": "Energy", "unitName": "kcal" }, "amount": 289 },
+    { "type": "FoodNutrient", "nutrient": { "id": 1093, "number": "307", "name": "Sodium, Na", "unitName": "mg" }, "amount": 622 }
+  ],
+  "labelNutrients": {
+    "fat": { "value": 3.0 },
+    "saturatedFat": { "value": 0.5 },
+    "transFat": { "value": 0 },
+    "sodium": { "value": 280 },
+    "carbohydrates": { "value": 22 },
+    "fiber": { "value": 4 },
+    "sugars": { "value": 1 },
+    "protein": { "value": 4 },
+    "calories": { "value": 130 }
+  }
+}

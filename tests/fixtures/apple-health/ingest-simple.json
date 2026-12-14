@@ -1,0 +1,12 @@
+{
+  "weights": [
+    { "date": "2024-02-01", "value": 220, "unit": "lb" },
+    { "date": "2024-02-02", "value": 99.2, "unit": "kg" },
+    { "date": "2024-02-03", "value": 900, "unit": "lb" }
+  ],
+  "restingHeartRate": [{ "date": "2024-02-01", "value": 61 }],
+  "sleepHours": [{ "date": "2024-02-02", "value": 7.25 }],
+  "steps": [{ "date": "2024-02-01", "value": 8432 }],
+  "hrv": [{ "date": "2024-02-01", "value": 48 }],
+  "activeEnergy": [{ "date": "2024-02-01", "value": 410 }]
+}

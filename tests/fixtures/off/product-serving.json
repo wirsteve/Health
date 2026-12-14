@@ -1,0 +1,36 @@
+{
+  "code": "0012345678905",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "0012345678905",
+    "product_name": "Crunchy Oat Granola Bar",
+    "brands": "Sample Mills, Sample Co",
+    "serving_size": "1 bar (40 g)",
+    "serving_quantity": 40,
+    "nutrition_data_per": "serving",
+    "ingredients_text": "Whole grain oats, sugar, wheat flour, honey, soy lecithin, salt.",
+    "allergens_tags": ["en:gluten", "en:soybeans"],
+    "traces_tags": ["en:peanuts", "en:almonds", "en:milk"],
+    "nutriments": {
+      "energy-kcal_serving": 190,
+      "energy-kcal_100g": 475,
+      "proteins_serving": 3,
+      "proteins_100g": 7.5,
+      "carbohydrates_serving": 29,
+      "carbohydrates_100g": 72.5,
+      "fat_serving": 7,
+      "fat_100g": 17.5,
+      "fiber_serving": 2,
+      "fiber_100g": 5,
+      "saturated-fat_serving": 1,
+      "saturated-fat_100g": 2.5,
+      "sodium_serving": 0.16,
+      "sodium_100g": 0.4,
+      "sugars_serving": 12,
+      "sugars_100g": 30,
+      "added-sugars_serving": 11,
+      "added-sugars_100g": 27.5
+    }
+  }
+}
