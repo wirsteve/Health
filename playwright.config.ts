@@ -28,8 +28,6 @@ export default defineConfig({
     command: `node .next/standalone/server.js`,
     port: PORT,
     reuseExistingServer: false,
-    stdout: "pipe",
-    stderr: "pipe",
     timeout: 60_000,
     env: {
       PORT: String(PORT),

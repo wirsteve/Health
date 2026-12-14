@@ -10,10 +10,25 @@ test.describe.configure({ mode: "serial" });
 
 let page: Page;
 const pageErrors: string[] = [];
+let cancelledPrefetches = 0;
+
+/**
+ * WebKit rejects a fetch that a full page load cancels with a TypeError ("Load failed", or
+ * "… due to access control checks") instead of an AbortError, and Next.js lets that escape
+ * for in-flight tab prefetches. The tests navigate with page.goto, which cancels them; people
+ * using the app move between tabs with client-side links. Only that case is ignored: the
+ * error must name an _rsc prefetch, or be a bare "Load failed" in a test where an _rsc
+ * prefetch was cancelled. Every other page error still fails the test.
+ */
+function isCancelledPrefetch(message: string): boolean {
+  if (/_rsc=/.test(message) && /access control checks|Load failed/.test(message)) return true;
+  return message === "Load failed" && cancelledPrefetches > 0;
+}
 
 test.afterEach(() => {
   // Any uncaught exception in the browser fails the test that triggered it.
-  const errs = pageErrors.splice(0);
+  const errs = pageErrors.splice(0).filter((m) => !isCancelledPrefetch(m));
+  cancelledPrefetches = 0;
   expect(errs, "uncaught page errors").toEqual([]);
 });
 
@@ -26,19 +41,14 @@ async function go(path: string) {
 test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   page = await ctx.newPage();
+  page.on("requestfailed", (r) => {
+    if (r.url().includes("_rsc=")) cancelledPrefetches++;
+  });
   page.on("pageerror", (e) => {
     pageErrors.push(e.message);
-    console.log(`[pageerror] ${e.message}\n${e.stack ?? ""}`);
+    if (!/_rsc=|^Load failed$/.test(e.message)) console.log(`[pageerror] ${e.message}\n${e.stack ?? ""}`);
   });
-  page.on("requestfailed", (r) => console.log(`[requestfailed] ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
-  page.on("console", (m) => (m.type() === "error" || m.text().startsWith("[diag]")) && console.log(`[console] ${m.text()}`));
-  page.on("response", (r) => {
-    if (r.url().includes("_rsc=") || r.status() >= 400) console.log(`[response] ${r.status()} ${r.request().method()} ${r.url()}`);
-  });
-  // Diagnostics for the WebKit run: when the service worker takes control of the page.
-  await page.addInitScript(() => {
-    navigator.serviceWorker?.addEventListener("controllerchange", () => console.log("[diag] service worker took control"));
-  });
+  page.on("console", (m) => m.type() === "error" && console.log(`[console] ${m.text()}`));
 });
 
 test("rejects a wrong passphrase and accepts the right one", async () => {
