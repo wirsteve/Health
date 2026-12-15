@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cron-auth";
-import { runCatalogRefresh, runPelotonSyncAnyHour, runPelotonSync, runTick } from "@/server/services/jobs";
+import { runCatalogRefresh, runHousekeeping, runPelotonSyncAnyHour, runPelotonSync, runTick } from "@/server/services/jobs";
 
 /** Hosted schedules (Vercel Cron) call this instead of a worker process. Public path: CRON_SECRET is its authentication. */
 export const maxDuration = 60;
@@ -13,7 +13,7 @@ const JOBS: Record<string, () => Promise<unknown>> = {
   /** Vercel's free plan runs a schedule once a day, so the daily run does everything. */
   daily: async () => {
     const results: Record<string, string> = {};
-    for (const [name, fn] of [["peloton-sync", runPelotonSyncAnyHour], ["peloton-catalog", runCatalogRefresh], ["tick", runTick]] as const) {
+    for (const [name, fn] of [["peloton-sync", runPelotonSyncAnyHour], ["peloton-catalog", runCatalogRefresh], ["tick", runTick], ["housekeeping", runHousekeeping]] as const) {
       try {
         await fn();
         results[name] = "ok";

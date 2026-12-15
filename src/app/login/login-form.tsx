@@ -15,7 +15,7 @@ export function LoginForm() {
     try {
       await api("/api/auth/login", { body: { passphrase: pass } });
       const next = params.get("next");
-      window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/today";
+      window.location.href = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/today";
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Claude connector: Settings → Claude app gives an address to add as a custom connector in Claude. After you press Allow on the coach's own sign-in page, Claude (on the web, phone or desktop) can read your plan, workouts, progress, weight, sleep and food, and answer questions about them. Read-only; nothing is shared until you allow it; Disconnect works at once. Private health notes are never shared (D-050).
 - Food from MyFitnessPal (or any app that writes food to Apple Health) now arrives with the nightly Shortcut: the steps add calories and protein, the full app shows them on the Nutrition page ("From your food app, through Apple Health"), and the phone app adds them to its weekly averages.
 - `scripts/peloton_catalog.py`: exports Peloton's class catalog (cycling, strength, running and more) to a CSV through Peloton's JSON API, with polite paging, rate-limit waits and sign-in again on an expired session.
 - The Apple Health Shortcut steps limit weight and resting heart rate to today, so a day without a weigh-in no longer repeats the last weight under a new date (which would have dragged the weight trend). A smart scale that writes to Health, such as one using the VeSync app, needs nothing else.
@@ -42,6 +43,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- A sign-in test could fail about once in 64 runs: it "tampered" with a token by changing its last two characters to `xx`, which sometimes left it unchanged. It now always changes a character in the signature.
+- After signing in, the app returns to the full address you asked for, including its query (needed by the Claude connector's sign-in page); addresses starting `/\` are refused like `//`.
 - The phone app's workout list now uses the kettlebell you entered in setup (the weekly plan already did).
 - Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.
 

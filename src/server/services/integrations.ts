@@ -3,7 +3,7 @@ import { getDb, schema } from "@/db/client";
 import { decryptJson, encryptJson } from "@/server/crypto";
 import { audit } from "./audit";
 
-export type IntegrationId = "peloton" | "usda" | "openfoodfacts" | "llm" | "apple_health" | "webhook";
+export type IntegrationId = "peloton" | "usda" | "openfoodfacts" | "llm" | "apple_health" | "webhook" | "claude";
 
 /** Default permissions — the user turns each one on explicitly in Settings. */
 export const DEFAULT_PERMISSIONS: Record<IntegrationId, Record<string, boolean>> = {
@@ -13,6 +13,8 @@ export const DEFAULT_PERMISSIONS: Record<IntegrationId, Record<string, boolean>>
   llm: { coachChat: true, photoEstimates: true, shareNutritionSummaries: true, shareTrainingSummaries: true, shareHealthConditions: false },
   apple_health: { ingest: true },
   webhook: { send: false },
+  // Off until the owner presses Allow on the connector consent page; these narrow what Claude may read.
+  claude: { readTraining: true, readHealth: true, readNutrition: true },
 };
 
 export async function getIntegration(id: IntegrationId) {

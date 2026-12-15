@@ -249,6 +249,98 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(status).toHaveText(/^Sync is off\. Last data received/);
 });
 
+test("Claude connector: discovery, sign-in with consent, read-only tools, disconnect", async ({ playwright, baseURL }) => {
+  const claude = await playwright.request.newContext({ baseURL });
+  // Without a token: 401 that points at the sign-in metadata.
+  const denied = await claude.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "initialize", params: {} } });
+  expect(denied.status()).toBe(401);
+  const meta = /resource_metadata="([^"]+)"/.exec(denied.headers()["www-authenticate"] ?? "")?.[1];
+  expect(meta).toBeTruthy();
+  const pr = await (await claude.get(new URL(meta!).pathname)).json();
+  expect(pr.resource).toBe(`${baseURL}/api/mcp`);
+  const as = await (await claude.get("/.well-known/oauth-authorization-server")).json();
+  expect(as.code_challenge_methods_supported).toEqual(["S256"]);
+
+  // Registration only accepts Claude's callback (or loopback).
+  expect((await claude.post("/api/oauth/register", { data: { redirect_uris: ["https://evil.example/cb"] } })).status()).toBe(400);
+  const reg = await claude.post("/api/oauth/register", { data: { client_name: "Claude", redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] } });
+  expect(reg.status()).toBe(201);
+  const { client_id } = await reg.json();
+
+  const { createHash, randomBytes } = await import("node:crypto");
+  const verifier = randomBytes(40).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const q = new URLSearchParams({ response_type: "code", client_id, redirect_uri: "https://claude.ai/api/mcp/auth_callback", code_challenge: challenge, code_challenge_method: "S256", state: "xyz", scope: "read" });
+
+  // Signed out, the sign-in page keeps the whole request for after login.
+  const stranger = await playwright.request.newContext({ baseURL });
+  const bounce = await stranger.get(`/connect/authorize?${q}`, { maxRedirects: 0 });
+  expect(bounce.status()).toBe(307);
+  expect(new URL(bounce.headers().location!, baseURL).searchParams.get("next")).toBe(`/connect/authorize?${q}`);
+  await stranger.dispose();
+
+  // Signed in: the consent page, then Allow sends the code back to Claude.
+  await go("/settings");
+  await expect(page.getByRole("status", { name: "Claude connector status" })).toHaveText("Off. Nothing is shared with Claude.");
+  await expect(page.locator("code").filter({ hasText: /\/api\/mcp$/ })).toHaveText(`${baseURL}/api/mcp`);
+  let landed = "";
+  await page.route("https://claude.ai/**", (r) => {
+    landed = r.request().url();
+    return r.fulfill({ status: 200, contentType: "text/html", body: "<p>back in Claude</p>" });
+  });
+  await go(`/connect/authorize?${q}`);
+  await expect(page.getByRole("heading", { name: "Connect Claude to your coach?" })).toBeVisible();
+  await expect(page.getByText(/It can only read/)).toBeVisible();
+  await page.getByRole("button", { name: "Allow Claude" }).click();
+  await expect.poll(() => landed).toContain("code=");
+  const back = new URL(landed);
+  expect(back.searchParams.get("state")).toBe("xyz");
+  await page.unroute("https://claude.ai/**");
+
+  const form = (o: Record<string, string>) => ({ headers: { "content-type": "application/x-www-form-urlencoded" }, data: new URLSearchParams(o).toString() });
+  const code = back.searchParams.get("code")!;
+  expect((await claude.post("/api/oauth/token", form({ grant_type: "authorization_code", code, code_verifier: "x".repeat(50), redirect_uri: "https://claude.ai/api/mcp/auth_callback", client_id }))).status()).toBe(400);
+  // The wrong verifier burned that code; sign in again.
+  await go(`/connect/authorize?${q}`);
+  landed = "";
+  await page.route("https://claude.ai/**", (r) => {
+    landed = r.request().url();
+    return r.fulfill({ status: 200, contentType: "text/html", body: "<p>back in Claude</p>" });
+  });
+  await page.getByRole("button", { name: "Allow Claude" }).click();
+  await expect.poll(() => landed).toContain("code=");
+  await page.unroute("https://claude.ai/**");
+  const tok = await claude.post("/api/oauth/token", form({ grant_type: "authorization_code", code: new URL(landed).searchParams.get("code")!, code_verifier: verifier, redirect_uri: "https://claude.ai/api/mcp/auth_callback", client_id }));
+  expect(tok.status()).toBe(200);
+  const t = await tok.json();
+  expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600 });
+
+  const rpc = (body: unknown, token = t.access_token) => claude.post("/api/mcp", { data: body, headers: { authorization: `Bearer ${token}`, "mcp-protocol-version": "2025-06-18" } });
+  const init = await (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } })).json();
+  expect(init.result.serverInfo.name).toBe("fitness-coach");
+  expect((await rpc({ jsonrpc: "2.0", method: "notifications/initialized" })).status()).toBe(202);
+  const list = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
+  expect(list.result.tools.map((x: { name: string }) => x.name)).toContain("get_today");
+  const today = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_health_trends", arguments: { days: 7 } } })).json();
+  expect(today.result.isError).toBeFalsy();
+  expect(JSON.stringify(today.result.structuredContent)).toContain("8412");
+  // A sign-in cookie is not an access token.
+  const cookie = (await page.context().cookies()).find((c) => c.name === "coach_session")!.value;
+  expect((await rpc({ jsonrpc: "2.0", id: 4, method: "ping" }, cookie)).status()).toBe(401);
+
+  // Refresh rotates; then disconnecting in Settings ends access at once.
+  const refreshed = await (await claude.post("/api/oauth/token", form({ grant_type: "refresh_token", refresh_token: t.refresh_token, client_id }))).json();
+  expect(refreshed.access_token).toBeTruthy();
+  await go("/settings");
+  await expect(page.getByRole("status", { name: "Claude connector status" })).toHaveText("Connected: Claude.");
+  await page.getByRole("button", { name: "Disconnect Claude" }).click();
+  await expect(page.getByRole("status", { name: "Claude connector status" })).toHaveText("On, waiting for Claude to sign in.");
+  expect((await rpc({ jsonrpc: "2.0", id: 5, method: "ping" }, refreshed.access_token)).status()).toBe(401);
+  await page.getByRole("button", { name: "Turn off and disconnect everything" }).click();
+  await expect(page.getByRole("status", { name: "Claude connector status" })).toHaveText("Off. Nothing is shared with Claude.");
+  await claude.dispose();
+});
+
 test("signing out ends the session on the server, not just in the browser", async ({ playwright, baseURL }) => {
   await go("/settings");
   await expect(page.getByRole("heading", { name: "Signed-in devices" })).toBeVisible();

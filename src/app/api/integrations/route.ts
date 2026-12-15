@@ -16,7 +16,7 @@ export const GET = route(async () => ({
 }));
 
 export const PATCH = route(async (req) => {
-  const b = await body(req, z.object({ id: z.enum(["peloton", "usda", "openfoodfacts", "llm", "apple_health", "webhook"]), permissions: z.record(z.string().max(40), z.boolean()).optional(), enabled: z.boolean().optional() }));
+  const b = await body(req, z.object({ id: z.enum(["peloton", "usda", "openfoodfacts", "llm", "apple_health", "webhook", "claude"]), permissions: z.record(z.string().max(40), z.boolean()).optional(), enabled: z.boolean().optional() }));
   await upsertIntegration(b.id as IntegrationId, { permissions: b.permissions, enabled: b.enabled });
   return { ok: true };
 });

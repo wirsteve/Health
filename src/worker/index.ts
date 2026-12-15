@@ -10,7 +10,7 @@
 import { PgBoss } from "pg-boss";
 import { runMigrations } from "@/db/migrate";
 import { closeDb } from "@/db/client";
-import { runTick, runPelotonSync, runCatalogRefresh } from "@/server/services/jobs";
+import { runTick, runPelotonSync, runCatalogRefresh, runHousekeeping } from "@/server/services/jobs";
 
 export { runTick, runPelotonSync, runCatalogRefresh };
 
@@ -28,6 +28,7 @@ async function main() {
     ["tick", "*/5 * * * *", runTick],
     ["peloton-sync", "*/30 * * * *", runPelotonSync],
     ["peloton-catalog", "17 4 * * *", runCatalogRefresh],
+    ["housekeeping", "41 3 * * *", runHousekeeping],
   ];
   for (const [name, cron, fn] of jobs) {
     await boss.createQueue(name).catch(() => undefined);

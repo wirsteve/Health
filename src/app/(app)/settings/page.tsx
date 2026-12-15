@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices } from "@/components/settings-sections";
+import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices, ClaudeConnector } from "@/components/settings-sections";
 import { getProfile, getSafetyStatus, getPrivateHealth } from "@/server/services/profile";
 import { listIntegrationsPublic } from "@/server/services/integrations";
 import { pelotonStatus } from "@/server/services/peloton";
@@ -12,6 +12,9 @@ import { fmtWeight, timeAgo } from "@/lib/format";
 import { listSessions } from "@/server/services/sessions";
 import { currentSessionId } from "@/server/current-session";
 import { healthLinkStatus } from "@/server/services/health-link";
+import { headers } from "next/headers";
+import { MCP_PATH, publicOrigin } from "@/server/oauth";
+import { connectorEnabled, listConnectedApps } from "@/server/services/connector";
 
 async function devices() {
   const now = Date.now();
@@ -23,6 +26,16 @@ async function healthLinkView() {
   const now = Date.now();
   const l = await healthLinkStatus();
   return { configured: l.configured, fromServerSetting: l.fromServerSetting, lastReceived: l.lastReceivedAt ? timeAgo(l.lastReceivedAt, now) : null, lastKinds: l.lastKinds };
+}
+
+async function claudeView() {
+  const now = Date.now();
+  const [enabled, apps, h] = await Promise.all([connectorEnabled(), listConnectedApps(), headers()]);
+  return {
+    url: `${publicOrigin(h, process.env.APP_BASE_URL ?? "http://localhost:3000")}${MCP_PATH}`,
+    enabled,
+    apps: apps.map((a) => ({ id: a.id, name: a.name, connected: timeAgo(a.connectedAt.toISOString(), now), lastUsed: a.lastUsedAt ? timeAgo(a.lastUsedAt.toISOString(), now) : null })),
+  };
 }
 
 export const dynamic = "force-dynamic";
@@ -55,7 +68,7 @@ const EDIT_LINKS = [
 ];
 
 export default async function SettingsPage() {
-  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView()]);
+  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink, claude] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView(), claudeView()]);
   const ct = (profile.clinicianTargets ?? {}) as { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; note?: string };
   const meta = peloton.meta as { username?: string };
   const stats = catalog as { total?: number; count?: number };
@@ -117,6 +130,10 @@ export default async function SettingsPage() {
 
         <Section id="apple" title="Apple Health">
           <AppleHealthImport link={healthLink} />
+        </Section>
+
+        <Section id="claude" title="Claude app">
+          <ClaudeConnector url={claude.url} enabled={claude.enabled} apps={claude.apps} />
         </Section>
 
         <Section id="permissions" title="What each connection may do">

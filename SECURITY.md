@@ -35,6 +35,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
 | Apple Health sync key | Made in Settings → Apple Health and shown once; the server keeps only its SHA-256 hash. Lives in your iPhone Shortcut | Someone could post fake weight or steps, but can't read anything. Settings → Apple Health → Make a new key (or Turn off sync), then update the Shortcut |
 | `HEALTH_INGEST_TOKEN` (optional) | `.env`, and the iOS Shortcut | Same as the sync key. Rotate it and update the Shortcut |
+| Claude connector tokens | Held by Claude after you press Allow. The server keeps only SHA-256 hashes of sign-in codes and refresh tokens; access tokens are signed, last an hour and name their sign-in | Someone could read your plan, workouts, weight, sleep and food (never private health notes) until you press Disconnect or "Turn off and disconnect everything" in Settings → Claude app, which works at once |
 | `VAPID_PRIVATE_KEY` | `.env` | Someone could send push messages to your subscribed devices |
 | Peloton token | Database, encrypted | Disconnect in Settings and change your Peloton password |
 
@@ -44,6 +45,7 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 
 - **First sign-in.** With no `APP_PASSPHRASE_HASH`, the passphrase is chosen through a one-time link carrying `SETUP_CODE`. The code is compared in constant time, attempts are rate-limited, the first passphrase wins (a database insert that can't be repeated), and only its scrypt hash is stored, in `app_settings`. After that the code does nothing.
 - **Scheduled jobs.** `/api/cron/*` is a public path that requires `Authorization: Bearer <CRON_SECRET>` (constant-time check; closed if the secret is missing or shorter than 16 characters). Responses carry only the job name and ok/failed.
+- **Claude connector.** `/api/mcp` and the OAuth endpoints are public paths with their own authentication (bearer access token, PKCE) and are exempt from the CSRF origin check because they never use the sign-in cookie. The consent page and its Allow action need the normal signed-in session and the same-origin check. A sign-in cookie can't be used as an access token or the other way round: they are signed with different keys derived from `SESSION_SECRET` and carry different subjects. Codes may only be sent to Claude's callback or a loopback address. Sign-ins are audited (`connector.allowed`, `connector.revoked`, `connector.turned_off`) and pruned 30 days after they end.
 - **Where data lives.** The database is Neon (a hosted PostgreSQL); the app runs on Vercel. Both providers can technically access what they host. Sensitive health notes and integration credentials stay encrypted with `APP_ENCRYPTION_KEY`, which is stored only as a Vercel sensitive variable.
 
 ## What leaves the server
@@ -54,6 +56,7 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 | Open Food Facts | Barcode lookups and packaged-food search | The barcode or search text, with a generic User-Agent |
 | USDA FoodData Central | Food search, if a key is set | The search text |
 | AI provider | Coach chat, briefings, photo and label estimates, if enabled | The computed facts for that request (targets, plan, recent totals) and recent chat turns; photos you choose to analyze. Health conditions only if you enable that permission. |
+| Anthropic, through your Claude account | Only after you add the connector in Claude and press Allow, then whenever Claude calls a tool in a chat | The tool results: plan, workouts, weight, sleep, steps, heart rate, food log and targets, as allowed in Settings → What each connection may do → Claude app. Never private health notes, screening answers, memories or credentials. Anthropic handles it under your Claude account's privacy settings |
 | Recipe sites | When you import a recipe URL | A GET request to that URL |
 | Your push service (Apple) and webhook | Notifications | Short notification text. Keep the webhook on a host you control. |
 

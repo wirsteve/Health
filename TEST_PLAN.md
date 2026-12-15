@@ -12,7 +12,7 @@ External services are never called by tests. Fixtures and injected `fetch` funct
 |---|---|---|---|
 | Unit | `pnpm test:unit` | 184 tests | Node only |
 | Integration | `pnpm test:integration` | 16 tests | PostgreSQL; `TEST_DATABASE_URL` (default `postgres://coach:coach@localhost:5432/coach_test`) |
-| End-to-end | `pnpm build && pnpm test:e2e` | 13 steps of one journey | PostgreSQL; `E2E_DATABASE_URL` (default `…/coach_e2e`); Chromium |
+| End-to-end | `pnpm build && pnpm test:e2e` | 14 steps of one journey | PostgreSQL; `E2E_DATABASE_URL` (default `…/coach_e2e`); Chromium |
 | Static | `pnpm lint && pnpm typecheck` | n/a | Node only |
 
 CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. It also runs a guard against committed secrets and personal data, and builds both Docker images.
@@ -46,6 +46,7 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `habits.test.ts` | Eating habits: unique keys and real evidence ids; no habit text mentions peanuts or tree nuts (checked against the guardrail list) or calorie targets, fasting, detoxes or supplements; a habit can't be kept before 14 days, is kept at 10 of 14 and not at 9, and only the last 14 days count; the next-habit order. The pocket SHA-256 shim matches `node:crypto`. |
 | `sticking.test.ts` | Desk breaks use only library exercises and last 3 minutes at most; three different breaks on a weekday, none at the weekend, rotating daily; moves contraindicated for flagged joints are left out, and a pain check-in leaves only walking; none after a red check-in or without a plan. Break counts go up and down, never below zero, and keep 30 days. If-then cues have a plan sentence and a valid time. Missed days: no note after none, "don't miss twice" after one, "restart small" after more, never catch-up work; days before the plan started don't count. |
 | `equipment.test.ts` | Light, medium and heavy pairs from the owned dumbbells (a 60 lb pair is never a beginner's heavy pair); the weight guide keeps the heavy pair off presses and overhead work. Routines stay bodyweight before level 3 or without dumbbells; swaps name the weight, never repeat a move and never add a move flagged for the user's joints; rows are added where there's no pulling. Class extras: unchanged plan when none are chosen, dumbbell strength classes from level 3 with a weight guide, walk and cardio swaps only on easy rides and with the same minutes, cardio/arms/yoga left out for knee/shoulder/wrist problems, arms only with a light pair, rest-day extras never during a safety hold, and none after a red check-in. Kettlebell: only a sensible weight counts; the deadlift replaces the hinge drill from level 3 and loses to a dumbbell deadlift when a heavy pair fits; swings only on upper-body days from level 5; neither with a sore back, swings not with a sore shoulder; the swing warns about kids and cites real studies. |
+| `connector.test.ts` | Claude connector sign-in: only Claude's callbacks and loopback addresses are accepted (look-alike hosts, http, credentials in the address and non-URLs are not); PKCE S256 accepts only the matching verifier; client ids round-trip and refuse edits or forged addresses; access tokens verify only for their own audience and a sign-in cookie is never an access token; discovery metadata uses the caller's address behind a proxy. MCP handler: version negotiation, the ground rules in the server instructions (nuts, red-flag symptoms, estimates, real classes only), read-only tool listing with JSON Schema inputs, argument validation, internal errors hidden, notifications ignored, unknown methods refused. |
 | `apple-health.test.ts` | Streaming `export.xml`/`export.zip` parsing: daily aggregation, unit conversion, sleep stages, Peloton de-duplication. Food totals from food apps (summed per app, larger app wins, kJ and mg converted, impossible values dropped) and reading from an async stream as the browser does. JSON ingest in both the simple and the Health Auto Export formats; malformed payloads are rejected. |
 
 ## Integration tests (`tests/integration/`)
@@ -86,6 +87,11 @@ Each test runs on a freshly migrated database.
   - A key made in Settings works, a changed or empty one doesn't, and only its SHA-256 hash is stored.
   - A Shortcut's flat body ("8,412" steps, "201.4 lb", "61 count/min", sleep in seconds) is stored as steps, weight, resting heart rate, 7.5 hours of sleep, calories and protein (shown for that day only), and the status records when and what arrived.
   - Making a new key stops the old one; turning sync off stops the key; `HEALTH_INGEST_TOKEN` still works.
+- **Claude connector (`connector.test.ts`).**
+  - Off until Allow; only hashes of codes are stored; a code works once and only with its verifier, address and client; a wrong verifier burns it.
+  - Refresh tokens rotate and the old one stops working; another client can't use them.
+  - Disconnecting one sign-in or turning the connector off ends access at once.
+  - The tools report today's plan, steps, weight in pounds and food-app calories; class links come only from the Peloton catalog; private health notes never appear; a permission turned off stops its tool with a plain message.
 - **Sign-in sessions (`sessions.test.ts`).**
   - A token works only while its session is active; ending it refuses the same token.
   - Tampered tokens, unknown ids, tokens without an id and expired sessions are refused.
@@ -112,7 +118,8 @@ This is a single serial journey through the production build. It runs with an iP
 10. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
 11. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
 12. Apple Health: Settings says "Not connected yet", "Set up automatic sync" shows the address, the key and the Shortcut steps; a request with a wrong key gets 401, and the Shortcut's flat body with the key is stored, and Nutrition shows its calories and protein under "From your food app, through Apple Health"; after a reload the status says "Connected. Last data received just now" with steps; "Turn off sync" turns it off.
-13. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
+13. Claude connector, acting as Claude: `/api/mcp` without a token gets 401 pointing at the metadata; registration refuses a non-Claude callback; signed out, the consent address survives the trip through login; signed in, the consent page lists what Claude can read and Allow sends the code back to Claude with the state; a wrong verifier is refused and burns the code; a fresh code gives tokens; initialize, tools/list and a tool call work and return the Apple Health steps; a sign-in cookie is refused as a token; refresh works; Settings shows "Connected: Claude.", Disconnect ends access at once, and "Turn off and disconnect everything" returns it to off.
+14. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
 
 ## Manual checks (need real accounts or devices)
 
@@ -127,6 +134,7 @@ These can't run in CI. Record results in INTEGRATIONS.md when done.
 | Barcode scanning | Nutrition → Scan on a packaged food | Product found; nut warning or label reminder shown |
 | Apple Health Shortcut | Build the Shortcut from Settings → Apple Health and run it | Settings says "Last data received just now"; weight appears on Progress the same day |
 | Phone app paste | Build the copy-to-clipboard Shortcut, run it, then You → Paste from Apple Health in the installed app | "Brought in today's …" and the numbers show under Last 7 days |
+| Claude connector | On claude.ai, Settings → Connectors → Add custom connector with the address from Settings → Claude app, then Connect and Allow; ask "what's my workout today?" in a chat with the connector on | Claude answers with today's session from the app; Settings → Claude app shows it as connected and "last read just now"; Disconnect makes the next question fail to read |
 | AI coach | Set `LLM_PROVIDER` and ask the eight canonical questions | Answers match the app's numbers; no links except verified classes; red flags still stop exercise |
 | Restore from backup | `scripts/restore.sh FILE --into compose` on a fresh stack with the same `.env` | Login works and encrypted health notes are readable |
 

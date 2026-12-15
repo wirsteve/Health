@@ -140,8 +140,11 @@ const PERMISSION_LABEL: Record<string, string> = {
   shareHealthConditions: "Share my private health notes with the AI",
   ingest: "Accept data from the Apple Health shortcut",
   send: "Send notifications to my webhook",
+  readTraining: "Let Claude read my plan and workouts",
+  readHealth: "Let Claude read my weight, sleep, steps and heart rate",
+  readNutrition: "Let Claude read my food log and targets",
 };
-const INTEGRATION_LABEL: Record<string, string> = { peloton: "Peloton", usda: "USDA FoodData Central", openfoodfacts: "Open Food Facts", llm: "AI provider", apple_health: "Apple Health", webhook: "Webhook" };
+const INTEGRATION_LABEL: Record<string, string> = { peloton: "Peloton", usda: "USDA FoodData Central", openfoodfacts: "Open Food Facts", llm: "AI provider", apple_health: "Apple Health", webhook: "Webhook", claude: "Claude app" };
 
 export function PermissionToggles({ integrations }: { integrations: Integration[] }) {
   const router = useRouter();
@@ -640,6 +643,64 @@ export function SignedInDevices({ sessions }: { sessions: Array<{ id: string; de
         </button>
       )}
       {others.length === 0 && <p className="hint mt-2 text-[13px]">No other devices are signed in.</p>}
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+export interface ConnectedAppView {
+  id: string;
+  name: string;
+  connected: string;
+  lastUsed: string | null;
+}
+
+/** Let the Claude app read this coach's data (an MCP connector). Off until the owner presses Allow. */
+export function ClaudeConnector({ url, enabled, apps }: { url: string; enabled: boolean; apps: ConnectedAppView[] }) {
+  const { msg, busy, save } = useSave();
+  const on = enabled && apps.length > 0;
+  return (
+    <div className="space-y-4 text-[15px]">
+      <p>Ask Claude about your real numbers, for example &ldquo;how did my rides go this month?&rdquo;. Claude can read your plan, workouts, weight, sleep and food here; it can&apos;t change anything.</p>
+      <p role="status" aria-label="Claude connector status" className="font-medium">
+        {on ? `Connected: ${apps.map((a) => a.name).join(", ")}.` : enabled ? "On, waiting for Claude to sign in." : "Off. Nothing is shared with Claude."}
+      </p>
+      {apps.length > 0 && (
+        <ul className="divide-y divide-line" aria-label="Connected Claude apps">
+          {apps.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 py-2">
+              <div>
+                <p>{a.name}</p>
+                <p className="hint text-[13px]">
+                  Connected {a.connected}
+                  {a.lastUsed ? `, last read ${a.lastUsed}` : ", not used yet"}
+                </p>
+              </div>
+              <button className="btn-quiet" disabled={busy} aria-label={`Disconnect ${a.name}`} onClick={() => save(() => api("/api/integrations/claude", { body: { action: "disconnect", id: a.id } }), "Disconnected.")}>
+                Disconnect
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="space-y-2">
+        <h3 className="text-[15px] font-semibold">Set it up once</h3>
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>On claude.ai, open Settings, then Connectors, and choose Add custom connector. (Custom connectors need a paid Claude plan.)</li>
+          <li>Name it &ldquo;Fitness coach&rdquo; and paste this address:</li>
+        </ol>
+        <CopyRow label="Address" value={url} />
+        <ol start={3} className="list-decimal space-y-1.5 pl-5">
+          <li>Choose Connect. This coach&apos;s sign-in page opens; press Allow.</li>
+          <li>The connector then works in the Claude app on your phone too. Turn it on in a chat from the tools menu.</li>
+        </ol>
+      </div>
+      <p className="hint text-[13px]">What Claude reads goes to Anthropic under your Claude account&apos;s settings. Your private health notes are never shared. Choose what it may read under &ldquo;What each connection may do&rdquo;.</p>
+      {enabled && (
+        <button className="btn-quiet" disabled={busy} onClick={() => save(() => api("/api/integrations/claude", { body: { action: "off" } }), "Turned off. Claude can no longer read anything.")}>
+          Turn off and disconnect everything
+        </button>
+      )}
       <Msg m={msg} />
     </div>
   );

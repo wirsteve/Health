@@ -2,13 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, authBypassEnabled } from "@/server/session";
 import { activeSessionId } from "@/server/services/sessions";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/setup", "/api/cron", "/api/health", "/api/ingest/health", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
+/** Endpoints with their own authentication (a bearer token or key) that other apps call. */
+const TOKEN_PATHS = ["/api/ingest/health", "/api/mcp", "/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke"];
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/setup", "/api/cron", "/api/health", ...TOKEN_PATHS, "/.well-known", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  // CSRF defence: state-changing API calls must come from this origin (the token-authenticated
-  // health ingest endpoint is called by other apps and is exempt).
-  if (pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method) && pathname !== "/api/ingest/health") {
+  // CSRF defence: state-changing API calls must come from this origin (token-authenticated
+  // endpoints that other apps call are exempt; they don't use the sign-in cookie).
+  if (pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method) && !TOKEN_PATHS.includes(pathname)) {
     const origin = req.headers.get("origin");
     const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
     if (origin && host && new URL(origin).host !== host) {
@@ -31,7 +33,9 @@ export async function proxy(req: NextRequest) {
   }
   const url = req.nextUrl.clone();
   url.pathname = "/login";
-  url.searchParams.set("next", pathname);
+  url.search = "";
+  // Keep the query too: the Claude connector's sign-in page needs it after login.
+  url.searchParams.set("next", pathname + req.nextUrl.search);
   return NextResponse.redirect(url);
 }
 

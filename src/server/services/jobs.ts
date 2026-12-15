@@ -8,6 +8,7 @@ import { syncWorkouts, refreshCatalog } from "@/server/services/peloton";
 import { getIntegration } from "@/server/services/integrations";
 import { getProfile } from "@/server/services/profile";
 import { localTimeIn } from "@/core/dates";
+import { pruneGrants } from "@/server/services/connector";
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), "[jobs]", ...a);
 
@@ -47,4 +48,11 @@ export async function runPelotonSyncAnyHour() {
   const r = await syncWorkouts();
   if (r.ok) for (const id of r.newWorkoutIds) await postWorkoutBriefing(id);
   return r;
+}
+
+/** Daily housekeeping: forget Claude connector sign-ins that expired or were revoked over 30 days ago. */
+export async function runHousekeeping() {
+  const n = await pruneGrants();
+  if (n) log("pruned connector sign-ins", n);
+  return n;
 }

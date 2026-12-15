@@ -140,6 +140,7 @@ You can also manage these in the app under **Settings**:
 - notification times and quiet hours
 - the Peloton connection
 - Apple Health: automatic evening sync through an iPhone Shortcut (the app makes the key and lists the steps), and the full export import
+- the Claude app: an address to add as a custom connector in Claude, so Claude can read your plan, workouts, weight, sleep and food (read-only; off until you press Allow), and a Disconnect button
 - per-integration permissions
 - clinician limits that override calculated targets
 - saved coach memories
@@ -245,6 +246,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | Docker images and the scheduler | Built and run locally against PostgreSQL |
 | **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
+| Claude connector (MCP) | Sign-in (OAuth with PKCE), the tools and disconnecting are covered by unit, integration and end-to-end tests that act as Claude would. **Not yet tested** with claude.ai itself or the Claude phone app. |
 | Web Push on iPhone, the Apple Health Shortcut | Implemented to the standards; the sync endpoint and key are covered by tests. Not yet tested on a device. |
 | Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar buttons (workouts and desk-break reminders); a full-size export on a real iPhone. |
 | Installable phone app | Calendar file, backup and restore covered by unit tests. Checked in Chromium at iPhone size from a local web server: manifest, setup, calendar file contents, backup, restore (and refusing a wrong file), and reopening offline through the service worker. **Not yet tested:** Add to Home Screen and opening the calendar file on a real iPhone (Safari isn't available here); the Pages deploy, which waits for Pages to be turned on. |

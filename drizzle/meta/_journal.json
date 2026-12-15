@@ -43,6 +43,13 @@
       "when": 1797354731699,
       "tag": "0005_silly_the_fallen",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797364625493,
+      "tag": "0006_connector_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -592,6 +592,30 @@ export const sessions = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Claude connector (MCP) sign-ins. One row per app the owner allowed. Codes and
+// refresh tokens are stored only as SHA-256 hashes; access tokens are short-lived
+// signed tokens that name this row, so revoking it cuts every token at once.
+// ---------------------------------------------------------------------------
+export const connectorGrants = pgTable(
+  "connector_grants",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name").notNull().default(""),
+    redirectUri: text("redirect_uri").notNull(),
+    codeHash: text("code_hash"),
+    codeChallenge: text("code_challenge"),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    refreshHash: text("refresh_hash"),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("connector_grants_code_idx").on(t.codeHash), uniqueIndex("connector_grants_refresh_idx").on(t.refreshHash)],
+);
+
+// ---------------------------------------------------------------------------
 // Small server settings that must survive redeploys, such as the passphrase
 // hash chosen through the one-time setup link. Never holds a plain secret.
 // ---------------------------------------------------------------------------

@@ -150,6 +150,40 @@ A malformed body returns an error naming the problem, and nothing is stored.
 
 The phone app has no server to send to, so its version of the Shortcut ends with **Dictionary** and **Copy to Clipboard** instead of Get Contents of URL. Under You → Connect your data, **Paste from Apple Health** reads the clipboard and adds today's numbers. If the phone doesn't share the clipboard, "Paste it yourself" offers a box to paste into. It accepts the same simple format, or plain lines such as `steps: 8412`. Nothing leaves the phone.
 
+## Claude app (MCP connector)
+
+Status: **tested with a simulated client** (the end-to-end tests register, sign in, call the tools and disconnect the way Claude does). Not yet tried from claude.ai.
+
+The hosted app is also a remote MCP server, so the Claude app on your phone or computer can read your real data and answer questions such as "how did my rides go this month?" or "am I eating enough protein?". You don't need an AI key in the app for this: Claude does the talking, under your own Claude plan.
+
+Set it up once (custom connectors need a paid Claude plan):
+
+1. In Settings → Claude app, copy the address (`https://<your app>/api/mcp`).
+2. On claude.ai: Settings → Connectors → Add custom connector. Name it "Fitness coach", paste the address, and choose Connect.
+3. The coach's own sign-in page opens (sign in with your passphrase if asked) and says what Claude will be able to read. Press **Allow**.
+4. In a chat, turn the connector on from the tools menu. Connectors added on claude.ai also work in the Claude phone and desktop apps.
+
+What Claude can call. Every tool only reads, and each reports numbers the app already computed:
+
+| Tool | Returns | Permission |
+|---|---|---|
+| `get_today` | Today's sessions (how hard, the trainer's moves, shorter options), a Peloton class only when it came from Peloton's catalog, meal ideas, food so far against targets | Plan and workouts (food part: food log) |
+| `get_week` | This week's sessions and status, minutes, average effort and sleep from check-ins | Plan and workouts |
+| `get_recent_workouts` | Workouts done in the last 1–90 days: duration, output, heart rate, effort | Plan and workouts |
+| `get_progress` | Consistency by week, like-for-like ride trends, milestones, weight trend | Plan and workouts (weight part: health) |
+| `get_health_trends` | Daily scale and trend weight, steps, sleep, resting heart rate, HRV, active calories, 7–90 days | Weight, sleep, steps and heart rate |
+| `get_nutrition` | Food logged per day, the estimated targets, and totals from a food app through Apple Health, 1–30 days | Food log |
+| `get_plan_changes` | The decision log: each automatic plan or target change and why | Plan and workouts |
+
+How it works and what it refuses:
+
+- **Off by default.** Nothing is readable until you press Allow on the consent page. Settings → What each connection may do → Claude app narrows what it may read; a turned-off kind returns a plain "turned off in Settings" message.
+- **Sign-in.** OAuth 2.1: dynamic client registration, authorization code with PKCE (S256 only), refresh tokens that rotate on every use. Codes last 5 minutes and work once; a wrong verifier burns the code. Access tokens last an hour and name the sign-in they came from, so Disconnect (or turning the connector off) stops them at once. Only hashes of codes and refresh tokens are stored (`connector_grants`).
+- **Where codes may go.** Registration and sign-in accept only Claude's callback (`https://claude.ai/api/mcp/auth_callback` or the `claude.com` one) or a loopback address for desktop apps such as Claude Code. Any other address is refused before anything is sent.
+- **Never shared.** Private health notes, screening answers, medications, coach memories and integration credentials have no tool.
+- **The app's rules travel with it.** The server's instructions to Claude say: repeat the app's numbers instead of working out new targets, call estimates estimates, no peanuts or tree nuts and never "nut-free", no diagnosis, medication, supplements, very-low-calorie diets, detoxes or fasting, stop and get help for chest pain and similar symptoms, and a Peloton class is real only if a tool returned it with a link. Claude is a separate product, so the app can't enforce what Claude writes; the app's own guardrails still apply to everything inside the app.
+- **Endpoints.** `/api/mcp` (Streamable HTTP, JSON replies), `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/api/oauth/register`, `/connect/authorize` (consent page), `/api/oauth/token`, `/api/oauth/revoke`.
+
 ## AI providers
 
 | `LLM_PROVIDER` | Settings | Notes |

@@ -39,7 +39,7 @@ The optional language model sits at the edge. It can phrase things, but it never
 | `src/integrations/` | Adapters for external systems | Validate every payload with zod. Never log secrets. Fail with typed errors the services can degrade on. Each has a fixture or fake for tests. |
 | `src/pocket/` | The standalone pocket ride coach page: `logic.ts` (state, weekly bookkeeping, imports and food habits over core), `app.ts` (DOM), `index.html` (shell and styles), `shims/node-crypto.ts` (SHA-256 so workout ids match the server). Bundled by `scripts/build-pocket.mjs`. | Browser-only. May import `src/core`, the Peloton CSV and Apple Health export parsers and the simple Shortcut format (`apple-health-flat.ts`), but not `apple-health-ingest.ts`, which pulls in zod); never the server or database. Decisions come from core. |
 | `src/server/services/` | Read and write the database, call core and integrations, record decisions | Server-only. The only layer that imports `@/db`. |
-| `src/server/` | `env.ts` config, `crypto.ts` (AES-256-GCM fields, scrypt passphrase), `session.ts` (signed cookie carrying a session id), `services/sessions.ts` (the server-side session list the proxy checks), `rate-limit.ts`, `api.ts` (route wrapper and error mapping) | Never imported by client components |
+| `src/server/` | `env.ts` config, `crypto.ts` (AES-256-GCM fields, scrypt passphrase), `session.ts` (signed cookie carrying a session id), `services/sessions.ts` (the server-side session list the proxy checks), `rate-limit.ts`, `api.ts` (route wrapper and error mapping), `oauth.ts` and `mcp.ts` (the Claude connector's sign-in helpers and MCP protocol handler; its tools are in `services/connector-tools.ts`) | Never imported by client components |
 | `src/app/` | Pages, API routes, onboarding, login, offline page | Pages are server components that read through services. Interactive pieces live in `src/components/*` (client). |
 | `src/worker/` | pg-boss jobs | Runs migrations on start. Jobs are idempotent and safe to retry. |
 | `src/db/` | Drizzle schema, client and migrator | SQL migrations live in `drizzle/` |
@@ -52,7 +52,7 @@ The optional language model sits at the edge. It can phrase things, but it never
 - **Food:** `nutrition_targets` (versioned with a rationale), `foods` (cached OFF/USDA/manual items with their source), `food_logs`, `favorite_meals`, `water_logs`
 - **Meals:** `recipes`, `meal_plans`, `pantry_items`, `grocery_lists`
 - **Coach:** `coach_messages`, `memories`, `decisions` (the decision log), `briefings`
-- **Plumbing:** `integrations` (encrypted credentials and permissions), `push_subscriptions`, `notifications`, `audit_log`
+- **Plumbing:** `integrations` (encrypted credentials and permissions), `push_subscriptions`, `notifications`, `audit_log`, `sessions`, `app_settings`, `connector_grants` (Claude connector sign-ins; hashes only, D-050)
 
 Every automated change to the plan or targets writes a row to `decisions`, with what changed, why and which evidence ids apply. Settings → Why the plan changed shows them.
 
