@@ -11,13 +11,26 @@ import { today } from "@/server/services/profile";
  */
 export async function POST(req: NextRequest) {
   if (!(await healthLinkStatus()).configured) return NextResponse.json({ error: "Apple Health sync is not set up. Make a key in Settings first." }, { status: 404 });
-  const got = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!(await healthKeyMatches(got))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!(await getPermissions("apple_health")).ingest) return NextResponse.json({ error: "Ingest disabled in Settings" }, { status: 403 });
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > 20 * 1024 * 1024) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  let payload: unknown;
   try {
-    const result = await ingestJson(await req.json(), await today());
+    payload = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Send the numbers as JSON (Request Body: JSON)." }, { status: 400 });
+  }
+  // The key goes in the Authorization header, or (simpler to set up in Shortcuts) as a "key"
+  // field in the JSON body, which is removed before the numbers are read.
+  let got = (req.headers.get("authorization") ?? "").replace(/^(Authorization:?\s*)?Bearer\s+/i, "").trim();
+  if (payload && typeof payload === "object" && !Array.isArray(payload) && "key" in payload) {
+    const { key, ...rest } = payload as Record<string, unknown>;
+    if (!got && typeof key === "string") got = key.replace(/^Bearer\s+/i, "").trim();
+    payload = rest;
+  }
+  if (!(await healthKeyMatches(got))) return NextResponse.json({ error: "unauthorized: the key is missing or wrong. Copy it again from Settings, Apple Health." }, { status: 401 });
+  if (!(await getPermissions("apple_health")).ingest) return NextResponse.json({ error: "Ingest disabled in Settings" }, { status: 403 });
+  try {
+    const result = await ingestJson(payload, await today());
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message.slice(0, 200) : "Invalid payload" }, { status: 400 });

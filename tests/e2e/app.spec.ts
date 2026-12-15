@@ -240,6 +240,10 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   const ok = await phone.post("/api/ingest/health", { data: { steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000, calories: "1,850 kcal", protein: "96 g" }, headers: { authorization: auth } });
   expect(ok.status()).toBe(200);
   expect(await ok.json()).toMatchObject({ ok: true });
+  // No header: the key as a "key" field in the body works too, and a wrong one doesn't.
+  expect((await phone.post("/api/ingest/health", { data: { key: "ah_wrong", steps: 1 } })).status()).toBe(401);
+  const inBody = await phone.post("/api/ingest/health", { data: { key: auth.replace(/^Bearer /, ""), steps: "8,412" } });
+  expect(inBody.status()).toBe(200);
   await phone.dispose();
 
   await page.getByRole("button", { name: "Done" }).click();

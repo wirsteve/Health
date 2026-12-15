@@ -44,6 +44,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Apple Health sync: the Shortcut can send its key as a `key` field in the JSON body instead of a header, because a header with no name made the iPhone fail with "The network connection was lost". A wrong or missing key now says so in plain words.
 - A sign-in test could fail about once in 64 runs: it "tampered" with a token by changing its last two characters to `xx`, which sometimes left it unchanged. It now always changes a character in the signature.
 - After signing in, the app returns to the full address you asked for, including its query (needed by the Claude connector's sign-in page); addresses starting `/\` are refused like `//`.
 - The phone app's workout list now uses the kettlebell you entered in setup (the weekly plan already did).

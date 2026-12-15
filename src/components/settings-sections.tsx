@@ -492,7 +492,7 @@ function ShortcutSteps() {
         If you log food in MyFitnessPal or another app that writes to Health: add <b>Find Health Samples</b> with Type Dietary Energy, Start Date is Today, then <b>Calculate Statistics</b> with Sum. Do the same for Protein. Skip this step if you don&apos;t.
       </li>
       <li>
-        Add <b>Get Contents of URL</b>. Paste the address. Tap Show More: Method POST. Under Headers, add Authorization and paste the key (it starts with &ldquo;Bearer&rdquo;). Request Body JSON, with text fields <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, plus <code>calories</code> and <code>protein</code> if you did the food step. Fill each with the matching result from the steps above (tap the field, then Select Variable).
+        Add <b>Get Contents of URL</b>. Paste the address. Tap Show More: Method POST, Request Body JSON. Add a text field named <code>key</code> and paste the key into it. Then add text fields <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, plus <code>calories</code> and <code>protein</code> if you did the food step, and fill each with the matching result from the steps above (tap the field, then Select Variable). No headers are needed.
       </li>
       <li>Tap the play button. Allow access to Health when asked. You should see &ldquo;ok&rdquo;, and the status above changes after you reload this page.</li>
       <li>
