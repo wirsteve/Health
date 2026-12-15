@@ -297,3 +297,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** The installed app keeps a short list of people on the phone, each with their own saved plan under their own storage key (the first keeps the original key, so an existing plan carries over). A switcher at the top changes who is using it, and Today shows the others' day under "Together today". In claude.ai there is one person per account, so the list isn't offered there. Backups and "Start over" cover the person currently selected.
 
 **Why.** The owner and their spouse want to train together. Partners influence each other's activity (Jackson 2015), and seeing the other's day is a light, positive nudge. There is no server, so sharing one phone's storage is the simplest way to see both plans; each person can also install it on their own phone and use it alone.
+
+### D-040: Set up in four short steps, with an example of a day first
+
+**Decision.** First-time setup in the phone app is a short welcome (what the app does, an example of a day labelled as an example, and the Home Screen hint) followed by four steps: about you, your week, your time, your gear. Each step has Back and Next, and the week step needs at least two days before moving on. "Change your plan" on the You tab keeps the same questions on one page. The level ladder on the You tab is grouped into five plainly named phases.
+
+**Why.** One long form asked a beginner for everything at once before showing anything of value. Short steps with a visible end are easier to finish, and seeing an example day first explains why the questions matter. Editing later is quicker on one page, where people already know what each question means.

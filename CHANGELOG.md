@@ -18,6 +18,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.
+
 - The phone app publishes from the `main` branch, which now holds the finished work; working branches no longer deploy.
 - The phone app no longer has a health questionnaire in setup. It asks only which joints are sore, so the plan can skip moves that load them. A pause or light-intensity cap left by an older answer is lifted. The daily check-in still says to stop and get help if you report chest pain or other warning signs.
 - Pocket imports: a Peloton or Apple Health cardio class is kept (it was dropped before), and an outdoor walk or cardio class fills the easy ride it was offered as a swap for that day. Only planned sessions count toward the week's completed minutes, as on the server, so meditation, arms add-ons and other extras never push a level-up.

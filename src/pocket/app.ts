@@ -630,6 +630,7 @@ import {
     savePeople();
     S = ensureWeek(liftScreeningHold(readLocal()), today());
     sel = today();
+    setupStep = 0;
     flash = calNote = breakNote = "";
     calHtml = breakHtml = backupHtml = importNote = "";
   }
@@ -701,11 +702,26 @@ import {
       ${ws >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to ${IN_CLAUDE ? "Google Calendar" : "my calendar"}</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : calHtml ? `<p class="small" role="status">${calHtml}</p>` : ""}` : ""}`;
   }
 
+  /** The five phases of the year in plain words. */
+  const PHASE_PLAIN: Record<number, string> = { 1: "Build the habit", 2: "Build your engine", 3: "Add some structure", 4: "Get properly fit", 5: "Keep it for life" };
+
   let backupHtml = "";
   function youView(): string {
     if (!S.setup) return setupView();
     const cur = S.weeks[weekStart(today())]?.level ?? S.setup.startLevel;
-    const ladder = LEVELS.map((l) => `<li class="${l.level === cur ? "now" : l.level < cur ? "past" : ""}"><b>${l.level}</b><div><span>${esc(l.phaseName)}</span><small>${esc(l.nominalWeeks)}</small></div></li>`).join("");
+    const phases = LEVELS.reduce<{ name: string; levels: number[]; span: string[] }[]>((acc, l) => {
+      const last = acc[acc.length - 1];
+      const name = PHASE_PLAIN[l.phase] ?? l.phaseName;
+      if (last && last.name === name) { last.levels.push(l.level); last.span.push(l.nominalWeeks); } else acc.push({ name, levels: [l.level], span: [l.nominalWeeks] });
+      return acc;
+    }, []);
+    /** "Weeks 1–2" and "Weeks 3–4" become "Weeks 1–4". */
+    const spanOf = (sp: string[]) => { const a = /^(\S+) (\d+)/.exec(sp[0]!); const z = /(\d+)\s*$/.exec(sp[sp.length - 1]!); return a && z ? `${a[1]} ${a[2]}–${z[1]}` : sp.join(", "); };
+    const ladder = phases.map((ph) => {
+      const lo = ph.levels[0]!, hi = ph.levels[ph.levels.length - 1]!;
+      const state = cur > hi ? "past" : cur >= lo ? "now" : "";
+      return `<li class="${state}"><b>${lo === hi ? lo : `${lo}–${hi}`}</b><div><span>${esc(ph.name)}</span><small>${state === "now" ? `You're at level ${cur}. ` : ""}${esc(spanOf(ph.span))}</small></div></li>`;
+    }).join("");
     const weeks = Object.keys(S.weeks).sort().slice(-8);
     const stats = weeks.map((w) => weekStats(S, w));
     const max = Math.max(30, ...stats.map((s) => Math.max(s.plannedMinutes, s.completedMinutes)));
@@ -716,7 +732,7 @@ import {
     return `<h1>Your progress</h1>
       <div class="figs big"><div><b>${done.length}</b><span>workouts</span></div><div><b>${total}</b><span>minutes</span></div><div><b>${cur}</b><span>level of 10</span></div></div>
       <section class="card"><h3>Minutes each week</h3>${bars ? `<p class="small mute"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars}` : `<p class="mute">Your weeks show up here.</p>`}</section>
-      <section class="card"><h3>Your year, level by level</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
+      <section class="card"><h3>Your year</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
       <section class="card" id="why"><details class="sub"><summary>Why this plan works</summary>
         ${PRINCIPLES.map((p) => `<h4>${esc(p.title)}</h4><p>${esc(p.text)}</p><p class="small mute">${p.evidence.map((id) => esc(EVIDENCE[id]!.short)).join("; ")}</p>`).join("")}
@@ -732,6 +748,9 @@ import {
 
   const JOINTS = ["knee", "hip", "low_back", "shoulder", "neck", "ankle", "wrist"];
 
+  /** Which onboarding step is showing, so a re-render keeps the place. */
+  let setupStep = 0;
+
   function setupForm(): string {
     const st = S.setup ?? { days: [1, 2, 3, 4, 6], restDay: 0, typicalMinutes: 20, busyDayMinutes: 10, startLevel: 1 };
     const dayOrder = [1, 2, 3, 4, 5, 6, 0];
@@ -741,35 +760,52 @@ import {
     const sore = new Set((S.safety?.constraints.limitations ?? []).map((l) => l.replace(/_pain$/, "")));
     const joints = JOINTS.map((j) => `<label class="seg"><input type="checkbox" name="joint" value="${j}"${sore.has(j) ? " checked" : ""}><span>${j.replace("_", " ")}</span></label>`).join("");
     const me = people.list.find((p) => p.id === people.active);
-    return `<form id="setup">
-      ${IN_CLAUDE ? "" : `<label>Your first name <input name="pname" maxlength="24" autocomplete="given-name" value="${esc(me?.name ?? "")}" placeholder="Optional"></label>`}
-      <h3>Your week</h3>
-      <fieldset><legend>Days you can work out</legend><div class="segs seven">${days}</div></fieldset>
-      <fieldset><legend>Longest workout you can fit</legend><div class="pair"><label>Weekdays ${pick("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label><label>Weekends ${pick("weekend", [15, 20, 30, 45, 60], st.weekendMinutes ?? 45)}</label></div></fieldset>
-      <p class="small mute">Every workout fits inside this. Once you're fitter, short on time means harder minutes rather than fewer workouts.</p>
-      <label>On a really busy day ${pick("busy", [10, 15, 20], st.busyDayMinutes)}</label>
-      <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
-      <div class="pair"><label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
-      <label>Usual time <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label></div>
-      <p class="small mute">Deciding when in advance makes you much more likely to follow through. The time is used for calendar reminders.</p>
-      ${S.setup ? "" : `<fieldset><legend>Where are you starting?</legend>
-        <label class="chk"><input type="radio" name="start" value="1" checked> New to exercise, or it's been a while</label>
-        <label class="chk"><input type="radio" name="start" value="3"> I already ride 2–3 times a week</label></fieldset>`}
-      <h3>Your gear</h3>
-      <fieldset><legend>Dumbbell pairs you own (lb)</legend><div class="segs">${DUMBBELL_SIZES_LB.map((n) => `<label class="seg"><input type="checkbox" name="db" value="${n}"${st.dumbbellsLb?.includes(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
-      <p class="small mute">Tick every pair, or none. Weights come in after four weeks of learning the moves without them.</p>
-      <fieldset><legend>Peloton classes besides the bike</legend>${PELOTON_EXTRAS.map((x) => `<label class="chk"><input type="checkbox" name="extra" value="${x.key}"${(st.extras ?? ALL_EXTRAS).includes(x.key) ? " checked" : ""}> <span><b>${esc(x.label)}.</b> ${esc(x.what)}</span></label>`).join("")}</fieldset>
-      <h3>Anything sore?</h3>
-      <fieldset><legend>Joints that give you trouble</legend><div class="segs">${joints}</div></fieldset>
-      <p class="small mute">The plan skips moves that load these.</p>
-      <button class="btn wide">${S.setup ? "Save changes" : "Build my plan"}</button>
+    const first = !S.setup;
+    const steps: [string, string][] = [
+      ["About you", `${IN_CLAUDE ? "" : `<label>First name <input name="pname" maxlength="24" autocomplete="given-name" value="${esc(me?.name ?? "")}" placeholder="Optional"></label>`}
+        ${first ? `<fieldset><legend>Where are you starting?</legend>
+        <label class="chk"><input type="radio" name="start" value="1" checked> <span><b>New to exercise, or it's been a while.</b> Start with short, easy sessions.</span></label>
+        <label class="chk"><input type="radio" name="start" value="3"> <span><b>I already ride 2–3 times a week.</b> Skip the first few weeks.</span></label></fieldset>` : ""}
+        <fieldset><legend>Any joints that give you trouble?</legend><div class="segs">${joints}</div></fieldset>
+        <p class="small mute">The plan skips moves that load these. Leave them all off if nothing bothers you.</p>`],
+      ["Your week", `<fieldset><legend>Days you can work out</legend><div class="segs seven">${days}</div></fieldset>
+        <p class="small mute">Pick at least two. Three to five is the sweet spot while you build the habit.</p>
+        <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
+        <div class="pair"><label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
+        <label>Usual time <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label></div>
+        <p class="small mute">Deciding when in advance makes you much more likely to follow through. The time is used for calendar reminders.</p>`],
+      ["Your time", `<fieldset><legend>Longest workout you can fit</legend><div class="pair"><label>Weekdays ${pick("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label><label>Weekends ${pick("weekend", [15, 20, 30, 45, 60], st.weekendMinutes ?? 45)}</label></div></fieldset>
+        <p class="small mute">Every workout fits inside this. Once you're fitter, short on time means harder minutes rather than fewer workouts.</p>
+        <label>On a really busy day ${pick("busy", [10, 15, 20], st.busyDayMinutes)}</label>
+        <p class="small mute">Bad days happen, especially with kids. A short session keeps the streak alive and counts.</p>`],
+      ["Your gear", `<fieldset><legend>Dumbbell pairs you own (lb)</legend><div class="segs">${DUMBBELL_SIZES_LB.map((n) => `<label class="seg"><input type="checkbox" name="db" value="${n}"${st.dumbbellsLb?.includes(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
+        <p class="small mute">Tick every pair, or none. Weights come in after four weeks of learning the moves without them.</p>
+        <fieldset><legend>Peloton classes besides the bike</legend>${PELOTON_EXTRAS.map((x) => `<label class="chk"><input type="checkbox" name="extra" value="${x.key}"${(st.extras ?? ALL_EXTRAS).includes(x.key) ? " checked" : ""}> <span><b>${esc(x.label)}.</b> ${esc(x.what)}</span></label>`).join("")}</fieldset>`],
+    ];
+    if (!first) return `<form id="setup">${steps.map(([h, b]) => `<h3>${h}</h3>${b}`).join("")}<button class="btn wide">Save changes</button></form>`;
+    const n = steps.length;
+    const at = Math.min(setupStep, n - 1);
+    return `<form id="setup" class="stepped" data-step="${at}">
+      <div class="stepper" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= at ? "on" : ""}"></i>`).join("")}</div>
+      ${steps.map(([h, b], i) => `<fieldset class="step${i === at ? " on" : ""}" data-i="${i}" aria-labelledby="st-${i}">
+        <p class="kicker">Step ${i + 1} of ${n}</p><h2 id="st-${i}" tabindex="-1">${h}</h2>${b}
+        <p class="step-err alert" role="alert"></p>
+        <div class="row">${i ? `<button type="button" class="btn ghost" data-act="step" data-to="${i - 1}">Back</button>` : ""}${i < n - 1 ? `<button type="button" class="btn" data-act="step" data-to="${i + 1}">Next</button>` : `<button class="btn">Build my plan</button>`}</div>
+      </fieldset>`).join("")}
     </form>`;
   }
 
+  /** What a day looks like, shown before setup. A made-up example, labelled as one. */
+  function sampleConsole(): string {
+    return `<section class="console sample" aria-label="Example of a day"><p class="when">Example: a Tuesday in week one</p><h1>Easy ride</h1>
+      <div class="readouts"><div><b>15</b><span>minutes</span></div><div><b>3–4</b><span>effort of 10</span></div><div><b>30–40</b><span>resistance</span></div></div>
+      ${meter("3–4 out of 10")}<p class="talk">Pick a 15-minute low-impact ride. You should be able to talk the whole time.</p></section>`;
+  }
+
   function setupView(): string {
-    return `<p class="kicker">Ride coach</p><h1>Let's build your plan</h1>
-      <p class="lede">Pick your days and your gear. Then each day this tells you which Peloton class to take, and how hard to go.</p>
-      ${installHint(true)}${setupForm()}`;
+    return `<div class="welcome"><h1>A coach for the bike you already have</h1>
+      <p class="lede">Tell it your days, your time and your gear. Each day it says which Peloton class to take and how hard to go, using what exercise research says works for beginners.</p>
+      ${sampleConsole()}${installHint(true)}</div>${setupForm()}`;
   }
 
   function render() {
@@ -852,7 +888,7 @@ import {
       const first = !S.setup;
       if (!IN_CLAUDE && fd.get("pname") !== null) { people = renamePerson(people, people.active, String(fd.get("pname"))); savePeople(); }
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
-      if (first) location.hash = "today";
+      if (first) { setupStep = 0; location.hash = "today"; }
     }
   });
 
@@ -860,6 +896,24 @@ import {
     const b = (e.target as HTMLElement).closest("[data-act]") as HTMLElement | null;
     if (!b) return;
     const act = b.dataset.act;
+    if (act === "step") {
+      const f = b.closest("form") as HTMLFormElement;
+      const to = Number(b.dataset.to);
+      const cur = Number(f.dataset.step ?? 0);
+      const err = f.querySelector(`.step[data-i="${cur}"] .step-err`) as HTMLElement | null;
+      if (to > cur && f.querySelector(`.step[data-i="${cur}"] input[name="days"]`) && new FormData(f).getAll("days").length < 2) {
+        if (err) err.textContent = "Pick at least two days.";
+        return;
+      }
+      if (err) err.textContent = "";
+      setupStep = to;
+      f.dataset.step = String(to);
+      f.querySelectorAll<HTMLElement>(".step").forEach((x) => x.classList.toggle("on", x.dataset.i === String(to)));
+      f.querySelectorAll(".stepper i").forEach((x, i) => x.classList.toggle("on", i <= to));
+      window.scrollTo(0, 0);
+      document.getElementById(`st-${to}`)?.focus();
+      return;
+    }
     if (act === "undo") {
       const logs = { ...S.logs };
       delete logs[b.dataset.key!];
@@ -940,6 +994,7 @@ import {
       if (db && uid && remoteReady) for (const id of keep) { const ref = db.doc(`data/users/${uid}/${id}`); written.set(id, "{}"); writing = writing.then(() => ref.set({})).catch(() => undefined); }
       try { localStorage.removeItem(keyOf(people.active)); } catch { /* ignore */ }
       sel = today();
+      setupStep = 0;
       location.hash = "setup";
       render();
     }

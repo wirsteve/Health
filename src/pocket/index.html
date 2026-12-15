@@ -43,6 +43,7 @@ header{padding-top:max(10px,env(safe-area-inset-top))}
 .row .grow{flex:1;margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 h1{font:700 clamp(36px,10vw,48px)/1.02 var(--cond);margin:0 0 10px}
+h2{font:700 32px/1.05 var(--cond);margin:0 0 16px}h2:focus{outline:none}
 h3{font-size:19px;line-height:1.25;margin:0 0 8px}
 h4{font-size:16px;margin:18px 0 6px}
 p{margin:0 0 12px}
@@ -68,6 +69,20 @@ ul,ol{padding-left:22px;margin:0 0 12px}li{margin-bottom:4px}
 .console .plan{margin:12px 0 0;padding:11px 14px;border-radius:14px;background:var(--con-well);font-weight:600}
 .console.hold{background:var(--alert-wash);color:var(--ink)}
 .console.hold h1,.console.hold .when{color:var(--alert)}
+
+/* first run: a short welcome, then one step at a time */
+.welcome h1{font-size:clamp(40px,11.5vw,54px);margin:6px 0 12px}
+.console.sample{margin-top:4px}
+.console.sample .when{display:inline-block;background:var(--con-well);border-radius:99px;padding:3px 10px;font-size:14px;margin-bottom:10px}
+main:has(#setup.stepped:not([data-step="0"])) .welcome{display:none}
+#setup.stepped{gap:0;margin-top:8px}
+.stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 18px}
+.stepper i{height:5px;border-radius:99px;background:var(--line)}.stepper i.on{background:var(--acc)}
+.step{display:none;gap:16px}.step.on{display:grid}
+.step .kicker{margin:0}.step h2{margin:0}
+.step .row{margin:4px 0 0}
+#setup.stepped:not([data-step="0"]) .step .row{position:sticky;bottom:0;margin:4px -16px 0;padding:12px 16px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 22%)}
+.step-err{margin:0;font-weight:600}.step-err:empty{display:none}
 
 /* the rest of the day, as a checklist */
 .items{border-top:1px solid var(--line);margin-bottom:24px}
@@ -189,8 +204,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px;margin:0}
 .track i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}.track .plan{background:var(--line)}.track .done{background:var(--acc)}
 .key{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 8px}.key.done{background:var(--acc)}.key.plan{background:var(--line)}
 .ladder{list-style:none;padding:0;margin:0}
-.ladder li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;margin:0;color:var(--mute)}
-.ladder li b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font:700 17px var(--cond)}
+.ladder li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;margin:0;color:var(--mute)}
+.ladder li b{width:46px;height:32px;border-radius:99px;display:grid;place-items:center;background:var(--soft);font:700 17px var(--cond)}
 .ladder li span{display:block;font-weight:600}.ladder li small{font-size:14px}
 .ladder li.past b{background:var(--ink);color:var(--bg)}
 .ladder li.now{color:var(--ink)}.ladder li.now b{background:var(--acc);color:var(--on-acc)}
