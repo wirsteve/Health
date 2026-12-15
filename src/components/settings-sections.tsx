@@ -277,7 +277,7 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
   );
 }
 
-const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories" };
+const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories", diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber" };
 
 /** Plain-language list of what arrived: "weight, steps and sleep". */
 function kindsText(kinds: string[]): string {
@@ -360,7 +360,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
           {status}
         </p>
         <p className="text-slate">
-          A web app can&apos;t read Apple Health by itself, so a free iPhone Shortcut sends your steps, weight, sleep and resting heart rate here once a day. It takes about five minutes to build, once.
+          A web app can&apos;t read Apple Health by itself, so a free iPhone Shortcut sends your steps, weight, sleep, resting heart rate and, if you use a food app, calories and protein here once a day. It takes about five minutes to build, once.
         </p>
         {!made && (
           <div className="flex flex-wrap gap-2">
@@ -446,7 +446,10 @@ function ShortcutSteps() {
         For sleep, add <b>Find Health Samples</b>: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b> and choose Duration, then <b>Calculate Statistics</b> with Sum.
       </li>
       <li>
-        Add <b>Get Contents of URL</b>. Paste the address. Tap Show More: Method POST. Under Headers, add Authorization and paste the key (it starts with &ldquo;Bearer&rdquo;). Request Body JSON, with four text fields: <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>. Fill each with the matching result from the steps above (tap the field, then Select Variable).
+        If you log food in MyFitnessPal or another app that writes to Health: add <b>Find Health Samples</b> with Type Dietary Energy, Start Date is Today, then <b>Calculate Statistics</b> with Sum. Do the same for Protein. Skip this step if you don&apos;t.
+      </li>
+      <li>
+        Add <b>Get Contents of URL</b>. Paste the address. Tap Show More: Method POST. Under Headers, add Authorization and paste the key (it starts with &ldquo;Bearer&rdquo;). Request Body JSON, with text fields <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, plus <code>calories</code> and <code>protein</code> if you did the food step. Fill each with the matching result from the steps above (tap the field, then Select Variable).
       </li>
       <li>Tap the play button. Allow access to Health when asked. You should see &ldquo;ok&rdquo;, and the status above changes after you reload this page.</li>
       <li>

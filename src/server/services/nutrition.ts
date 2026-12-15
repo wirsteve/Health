@@ -274,6 +274,35 @@ export async function daySummary(date?: string, localHour?: number): Promise<Day
   };
 }
 
+export interface HealthFoodDay {
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  fiberG: number | null;
+}
+
+/**
+ * Food totals a diary app (MyFitnessPal, Lose It!, ...) wrote to Apple Health
+ * for one day, as they arrived with the last sync. Shown beside the in-app log;
+ * they don't feed adaptive expenditure, because an evening sync can miss food
+ * logged later that night and an undercounted day would pull targets down (D-049).
+ */
+export async function healthFoodTotals(date: string): Promise<HealthFoodDay | null> {
+  const rows = await getDb()
+    .select({ kind: schema.healthMetrics.kind, value: schema.healthMetrics.value })
+    .from(schema.healthMetrics)
+    .where(and(eq(schema.healthMetrics.date, date), sql`${schema.healthMetrics.kind} like 'diet_%'`));
+  if (!rows.length) return null;
+  // Several sources for one day (the export file and the Shortcut): the larger total is the more complete one.
+  const best = (kind: string) => {
+    const v = rows.filter((r) => r.kind === kind).map((r) => r.value);
+    return v.length ? Math.max(...v) : null;
+  };
+  const out = { kcal: best("diet_kcal"), proteinG: best("diet_protein_g"), carbsG: best("diet_carbs_g"), fatG: best("diet_fat_g"), fiberG: best("diet_fiber_g") };
+  return Object.values(out).some((v) => v !== null) ? out : null;
+}
+
 export function toNutrients(l: FoodLogRow): Nutrients & { confidence: string } {
   return { kcal: l.kcal, proteinG: l.proteinG, carbsG: l.carbsG, fatG: l.fatG, fiberG: l.fiberG ?? 0, satFatG: l.satFatG ?? 0, sodiumMg: l.sodiumMg ?? 0, addedSugarG: l.addedSugarG ?? 0, confidence: l.confidence };
 }

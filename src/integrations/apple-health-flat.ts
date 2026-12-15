@@ -2,7 +2,7 @@
  * The simple one-day format an iPhone Shortcut sends (or copies) from Apple
  * Health: a flat object such as
  *
- *   { "weight": "201.4 lb", "steps": "8,412", "sleep": 25200, "resting_hr": 61 }
+ *   { "weight": "201.4 lb", "steps": "8,412", "sleep": 25200, "resting_hr": 61, "calories": "1,850 kcal", "protein": "96 g" }
  *
  * Shortcuts often turn numbers into text with units or thousands separators,
  * so every value may be a number or text; the first number in the text is
@@ -20,6 +20,12 @@ const KEYS = {
   restingHr: ["resting_hr", "resting_heart_rate", "restinghr", "rhr"],
   hrv: ["hrv", "heart_rate_variability"],
   activeKcal: ["active_kcal", "active_energy", "active_calories", "move"],
+  // Food a diary app such as MyFitnessPal wrote to Health.
+  dietKcal: ["calories", "food_calories", "calories_eaten", "dietary_energy", "energy_consumed"],
+  protein: ["protein", "protein_g", "dietary_protein"],
+  carbs: ["carbs", "carbs_g", "carbohydrates"],
+  fat: ["fat", "fat_g", "total_fat"],
+  fiber: ["fiber", "fibre", "fiber_g"],
 } as const;
 const ALL_KEYS = new Set<string>(Object.values(KEYS).flat());
 
@@ -100,6 +106,19 @@ export function parseFlatHealth(raw: unknown, today: string): HealthImportResult
   if (ak) {
     const n = numberIn(o[ak]);
     take(n !== null && n <= 10_000 && agg.addSourceSum("active_kcal", date, "shortcut", n));
+  }
+  const ck = first(KEYS.dietKcal);
+  if (ck) {
+    const n = numberIn(o[ck]);
+    const kj = typeof o[ck] === "string" && /\bkj\b/i.test(o[ck] as string);
+    const kcal = n === null ? null : kj ? n / 4.184 : n;
+    take(kcal !== null && kcal <= 15_000 && agg.addSourceSum("diet_kcal", date, "shortcut", Math.round(kcal)));
+  }
+  for (const [names, kind] of [[KEYS.protein, "diet_protein_g"], [KEYS.carbs, "diet_carbs_g"], [KEYS.fat, "diet_fat_g"], [KEYS.fiber, "diet_fiber_g"]] as const) {
+    const k = first(names);
+    if (!k) continue;
+    const n = numberIn(o[k]);
+    take(n !== null && n <= 2_000 && agg.addSourceSum(kind, date, "shortcut", Math.round(n * 10) / 10));
   }
   const r = agg.result(stats);
   if (!r.weights.length && !r.metrics.length) throw new Error("The Apple Health numbers were missing or outside believable ranges, so nothing was saved.");

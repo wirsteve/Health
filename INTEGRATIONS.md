@@ -122,10 +122,10 @@ The endpoint is `POST /api/ingest/health`. It also needs "Accept data from the A
 **The simple format** the in-app steps produce, dated today in the app's time zone unless it has a `date`:
 
 ```json
-{ "steps": "8,412", "weight": "201.4 lb", "resting_hr": "61 count/min", "sleep": 25200 }
+{ "steps": "8,412", "weight": "201.4 lb", "resting_hr": "61 count/min", "sleep": 25200, "calories": "1,850 kcal", "protein": "96 g" }
 ```
 
-Shortcuts often turn numbers into text with units or thousands separators, so each value may be a number or text, and the first number is used (`src/integrations/apple-health-flat.ts`). Weight is in pounds unless the key is `weight_kg` or the text or a `weight_unit` field says kg. Sleep is read as hours, minutes or seconds from the unit in the text or the key (`sleep_hours`, `sleep_minutes`, `sleep_seconds`); a bare number over 1,440 is seconds and over 24 is minutes. Other accepted keys: `hrv`, `active_energy`, and common spellings such as "Step Count" or "Resting Heart Rate". Empty values and values outside believable ranges are skipped; if nothing usable is left, the request fails with a message saying so and nothing is stored.
+Shortcuts often turn numbers into text with units or thousands separators, so each value may be a number or text, and the first number is used (`src/integrations/apple-health-flat.ts`). Weight is in pounds unless the key is `weight_kg` or the text or a `weight_unit` field says kg. Sleep is read as hours, minutes or seconds from the unit in the text or the key (`sleep_hours`, `sleep_minutes`, `sleep_seconds`); a bare number over 1,440 is seconds and over 24 is minutes. Food totals that a diary app such as MyFitnessPal wrote to Health: `calories` (kcal, or kJ if the text says so), `protein`, `carbs`, `fat` and `fiber` in grams. The hosted app shows them on the Nutrition page as "From your food app, through Apple Health", beside the in-app log, but they don't feed the weekly target recalibration (D-049). Other accepted keys: `hrv`, `active_energy`, and common spellings such as "Step Count" or "Resting Heart Rate". Empty values and values outside believable ranges are skipped; if nothing usable is left, the request fails with a message saying so and nothing is stored.
 
 **The list format**, for several days at once:
 

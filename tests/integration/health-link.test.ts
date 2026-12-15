@@ -34,7 +34,10 @@ describe("Apple Health sync key (hosted)", () => {
     const status0 = await link.healthLinkStatus();
     expect(status0).toMatchObject({ configured: true, lastReceivedAt: null });
 
-    await ingestJson({ steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000 }, "2026-12-15");
+    await ingestJson({ steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000, calories: "1,850 kcal", protein: "96 g" }, "2026-12-15");
+    const { healthFoodTotals } = await import("@/server/services/nutrition");
+    expect(await healthFoodTotals("2026-12-15")).toMatchObject({ kcal: 1850, proteinG: 96, carbsG: null });
+    expect(await healthFoodTotals("2026-12-14")).toBeNull();
     const metrics = await getDb().select().from(schema.healthMetrics).where(eq(schema.healthMetrics.date, "2026-12-15"));
     expect(Object.fromEntries(metrics.map((m) => [m.kind, m.value]))).toMatchObject({ steps: 8412, resting_hr: 61, sleep_hours: 7.5 });
     const weights = await getDb().select().from(schema.weightEntries).where(eq(schema.weightEntries.date, "2026-12-15"));
@@ -42,7 +45,7 @@ describe("Apple Health sync key (hosted)", () => {
 
     const status1 = await link.healthLinkStatus();
     expect(status1.lastReceivedAt).not.toBeNull();
-    expect(status1.lastKinds.sort()).toEqual(["resting_hr", "sleep_hours", "steps", "weight"]);
+    expect(status1.lastKinds.sort()).toEqual(["diet_kcal", "diet_protein_g", "resting_hr", "sleep_hours", "steps", "weight"]);
 
     const second = await link.createHealthKey();
     expect(await link.healthKeyMatches(key)).toBe(false);

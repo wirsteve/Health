@@ -565,7 +565,7 @@ import {
       <ol class="steps"><li>On your iPhone, open the Health app and tap your picture at the top right.</li><li>Tap Export All Health Data, then Save to Files.</li><li>Pick that export.zip here. It can take a minute or two.</li></ol>
       <label class="file">Choose Apple Health export<input id="health" type="file" accept=".zip,.xml,application/zip,text/xml"></label>
       <h4>Today's numbers, without the big file</h4>
-      <p>A free iPhone Shortcut can copy today's steps, weight, sleep and resting heart rate. Run it, come back here and tap the button.</p>
+      <p>A free iPhone Shortcut can copy today's steps, weight, sleep, resting heart rate and food totals. Run it, come back here and tap the button.</p>
       <button class="btn ghost wide" data-act="health-paste">Paste from Apple Health</button>
       <p class="small" id="paste-status" role="status">${esc(pasteNote)}</p>
       <details class="sub"><summary>Paste it yourself</summary>
@@ -578,7 +578,8 @@ import {
           <li>Add <b>Find Health Samples</b>: Type is Weight, Start Date is Today, Sort by Start Date, Latest First, Limit 1. ("Today" matters: on a day you skip the scale, no old weight is copied.)</li>
           <li>Again: Type is Resting Heart Rate, Start Date is Today, Latest First, Limit 1.</li>
           <li>For sleep: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b>, Duration, then <b>Calculate Statistics</b>, Sum.</li>
-          <li>Add <b>Dictionary</b> with four text items: <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, each filled with the matching result (tap the value, then Select Variable).</li>
+          <li>If you log food in MyFitnessPal or another app that writes to Health: <b>Find Health Samples</b>, Type Dietary Energy, Start Date is Today, then <b>Calculate Statistics</b>, Sum. The same for Protein.</li>
+          <li>Add <b>Dictionary</b> with text items <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, plus <code>calories</code> and <code>protein</code> if you did the food step, each filled with the matching result (tap the value, then Select Variable).</li>
           <li>Add <b>Copy to Clipboard</b>. Run it once and allow access to Health.</li>
           <li>Add it to your Home Screen from the shortcut's menu. Each evening: tap it, open this app, tap Paste from Apple Health.</li>
         </ol></details>
@@ -1280,7 +1281,7 @@ import {
   });
 
   function pasteHealth(text: string) {
-    const names: Record<string, string> = { steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories" };
+    const names: Record<string, string> = { steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories", diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber" };
     try {
       const result = parseHealthText(text, today());
       const r = importHealth(S, result, today());

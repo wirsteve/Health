@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { Meter } from "@/components/meter";
 import { FoodComposer } from "@/components/food/food-composer";
 import { DeleteLog, MealActions, WaterButtons, WeightEntry, CanIHave } from "@/components/food/day-tools";
-import { daySummary, weightOverview } from "@/server/services/nutrition";
+import { daySummary, healthFoodTotals, weightOverview } from "@/server/services/nutrition";
 import { getProfile, today } from "@/server/services/profile";
 import { getPermissions } from "@/server/services/integrations";
 import { getLlm } from "@/integrations/llm";
@@ -19,7 +19,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= t ? sp.date : t;
   const profile = await getProfile();
   const hour = date === t ? hourIn(profile.timezone) : 21;
-  const [day, weight, perms] = await Promise.all([daySummary(date, hour), weightOverview(30), getPermissions("llm")]);
+  const [day, weight, perms, fromHealth] = await Promise.all([daySummary(date, hour), weightOverview(30), getPermissions("llm"), healthFoodTotals(date)]);
   const llmVision = Boolean(getLlm()) && perms.photoEstimates === true;
   const tg = day.targets;
   const method = (tg?.method ?? {}) as { isEstimate?: boolean; source?: string; clinicianOverride?: boolean };
@@ -75,6 +75,25 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           </section>
         ) : (
           <p className="rounded-lg bg-paper p-4 text-[15px]">Log your weight below to get calorie and protein targets.</p>
+        )}
+
+        {fromHealth && (
+          <section aria-labelledby="health-food-title" className="space-y-1 rounded-lg bg-paper p-4 text-[15px]">
+            <h2 id="health-food-title" className="font-semibold">
+              From your food app, through Apple Health
+            </h2>
+            <p>
+              {[
+                fromHealth.kcal !== null && `${Math.round(fromHealth.kcal).toLocaleString()} kcal`,
+                fromHealth.proteinG !== null && `${Math.round(fromHealth.proteinG)} g protein`,
+                fromHealth.fiberG !== null && `${Math.round(fromHealth.fiberG)} g fiber`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              {tg && fromHealth.kcal !== null ? <span className="text-slate"> (target about {tg.calories.toLocaleString()} kcal)</span> : null}
+            </p>
+            <p className="hint text-[13px]">As of the last Apple Health sync, so food logged after it may be missing. These totals are shown here but not added to what you log in this app.</p>
+          </section>
         )}
 
         <FoodComposer date={date} llmVision={llmVision} initialMeal={date === t ? defaultMeal(hour) : "dinner"} />

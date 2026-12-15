@@ -235,12 +235,14 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   // The Shortcut: no session cookie, only the key.
   const phone = await playwright.request.newContext({ baseURL });
   expect((await phone.post("/api/ingest/health", { data: { steps: 9000 }, headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
-  const ok = await phone.post("/api/ingest/health", { data: { steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000 }, headers: { authorization: auth } });
+  const ok = await phone.post("/api/ingest/health", { data: { steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000, calories: "1,850 kcal", protein: "96 g" }, headers: { authorization: auth } });
   expect(ok.status()).toBe(200);
   expect(await ok.json()).toMatchObject({ ok: true });
   await phone.dispose();
 
   await page.getByRole("button", { name: "Done" }).click();
+  await go("/nutrition");
+  await expect(page.getByRole("region", { name: "From your food app, through Apple Health" })).toContainText("1,850 kcal, 96 g protein");
   await go("/settings");
   await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
   await page.getByRole("button", { name: "Turn off sync" }).click();

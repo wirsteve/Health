@@ -55,6 +55,23 @@ describe("parseFlatHealth", () => {
     expect(metric(r, "active_kcal")).toBe(350);
   });
 
+  it("takes food totals a diary app wrote to Health, in kcal or kJ", () => {
+    const r = parseFlatHealth({ calories: "1,850 kcal", protein: "96.4 g", carbs: 210, fat: "70 g", fiber: "22 g" }, TODAY);
+    expect(metric(r, "diet_kcal")).toBe(1850);
+    expect(metric(r, "diet_protein_g")).toBe(96.4);
+    expect(metric(r, "diet_carbs_g")).toBe(210);
+    expect(metric(r, "diet_fat_g")).toBe(70);
+    expect(metric(r, "diet_fiber_g")).toBe(22);
+    expect(metric(parseFlatHealth({ "Dietary Energy": "8368 kJ" }, TODAY), "diet_kcal")).toBe(2000);
+    expect(parseFlatHealth({ calories: 20000, protein: 5000, steps: 10 }, TODAY).metrics.map((m) => m.kind)).toEqual(["steps"]);
+  });
+
+  it("keeps calories burned and calories eaten apart", () => {
+    const r = parseFlatHealth({ active_energy: 400, calories: 1800 }, TODAY);
+    expect(metric(r, "active_kcal")).toBe(400);
+    expect(metric(r, "diet_kcal")).toBe(1800);
+  });
+
   it("uses the date in the payload when there is one", () => {
     expect(parseFlatHealth({ date: "2026-12-14T21:00:00-05:00", steps: 9000 }, TODAY).metrics[0]!.date).toBe("2026-12-14");
     expect(parseFlatHealth({ date: "yesterday", steps: 9000 }, TODAY).metrics[0]!.date).toBe(TODAY);
