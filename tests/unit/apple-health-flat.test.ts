@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFlatHealth, numberIn, parseFlatHealth, parseHealthText, sleepHoursFrom } from "@/integrations/apple-health-flat";
+import { isFlatHealth, numberIn, parseFlatHealth, partsOf, sumIn, parseHealthText, sleepHoursFrom } from "@/integrations/apple-health-flat";
 import { normalizeIngest } from "@/integrations/apple-health-ingest";
 
 const TODAY = "2026-12-15";
@@ -87,6 +87,43 @@ describe("parseFlatHealth", () => {
     expect(() => parseFlatHealth({ foo: 1 }, TODAY)).toThrow(/No Apple Health numbers/);
     expect(() => parseFlatHealth({ steps: "", weight: "none" }, TODAY)).toThrow(/missing or outside believable ranges/);
     expect(() => parseFlatHealth([1, 2], TODAY)).toThrow();
+  });
+});
+
+describe("lists of samples from a Shortcut", () => {
+  it("splits one sample per line or a JSON array, and keeps a single value whole", () => {
+    expect(partsOf("523 count\n1,204 count\r\n\n80")).toEqual(["523 count", "1,204 count", "80"]);
+    expect(partsOf([1, "2", [3]])).toEqual([1, "2", 3]);
+    expect(partsOf("8,412")).toEqual(["8,412"]);
+    expect(sumIn("523 count\n1,204 count\n80")).toBe(1807);
+    expect(sumIn(["10", 20])).toBe(30);
+    expect(sumIn("no numbers\nhere")).toBeNull();
+  });
+
+  it("adds up step, sleep, energy and food samples but keeps the latest weight and heart rate", () => {
+    const r = parseFlatHealth(
+      {
+        steps: "2,000 count\n3,500 count\n412 count",
+        sleep: "3 hr\n4.5 hr",
+        active_kcal: "120 kcal\n80 kcal",
+        calories: "600\n700",
+        protein: ["30 g", "45 g"],
+        weight: "201.4 lb\n202.0 lb",
+        resting_hr: "61\n64",
+      },
+      TODAY,
+    );
+    expect(metric(r, "steps")).toBe(5912);
+    expect(metric(r, "sleep_hours")).toBe(7.5);
+    expect(metric(r, "active_kcal")).toBe(200);
+    expect(metric(r, "diet_kcal")).toBe(1300);
+    expect(metric(r, "diet_protein_g")).toBe(75);
+    expect(metric(r, "resting_hr")).toBe(61);
+    expect(r.weights[0]!.weightKg).toBeCloseTo(91.35, 1);
+  });
+
+  it("still rejects a total outside believable ranges", () => {
+    expect(() => parseFlatHealth({ steps: "90000\n90000" }, TODAY)).toThrow(/missing or outside believable ranges/);
   });
 });
 

@@ -39,6 +39,23 @@ export function numberIn(v: unknown): number | null {
   return m ? Number(m[0]) : null;
 }
 
+/**
+ * The parts of a value that may hold several samples: a JSON array, or the
+ * text a Shortcut writes when a list of Health samples goes in one field (one
+ * sample per line). A single value comes back as one part.
+ */
+export function partsOf(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v.flatMap(partsOf);
+  if (typeof v === "string" && /[\r\n]/.test(v)) return v.split(/\r?\n|\r/).map((l) => l.trim()).filter((l) => l !== "");
+  return [v];
+}
+
+/** The total of every sample in a value (see `partsOf`), or null when none is a number. */
+export function sumIn(v: unknown): number | null {
+  const ns = partsOf(v).map(numberIn).filter((n): n is number => n !== null);
+  return ns.length ? ns.reduce((a, b) => a + b, 0) : null;
+}
+
 /** Sleep in hours from hours, minutes or seconds: the key or the size of the number decides. */
 export function sleepHoursFrom(key: string, v: unknown): number | null {
   const n = numberIn(v);
@@ -84,12 +101,13 @@ export function parseFlatHealth(raw: unknown, today: string): HealthImportResult
   }
   const sk = first(KEYS.steps);
   if (sk) {
-    const n = numberIn(o[sk]);
+    const n = sumIn(o[sk]);
     take(n !== null && n <= 100_000 && agg.addSourceSum("steps", date, "shortcut", Math.round(n)));
   }
   const slk = first(KEYS.sleep);
   if (slk) {
-    const h = sleepHoursFrom(slk, o[slk]);
+    const hs = partsOf(o[slk]).map((p) => sleepHoursFrom(slk, p)).filter((n): n is number => n !== null);
+    const h = hs.length ? hs.reduce((a, b) => a + b, 0) : null;
     take(h !== null && h <= 16 && agg.addSleepHours(date, Math.round(h * 100) / 100));
   }
   const rk = first(KEYS.restingHr);
@@ -104,12 +122,12 @@ export function parseFlatHealth(raw: unknown, today: string): HealthImportResult
   }
   const ak = first(KEYS.activeKcal);
   if (ak) {
-    const n = numberIn(o[ak]);
+    const n = sumIn(o[ak]);
     take(n !== null && n <= 10_000 && agg.addSourceSum("active_kcal", date, "shortcut", n));
   }
   const ck = first(KEYS.dietKcal);
   if (ck) {
-    const n = numberIn(o[ck]);
+    const n = sumIn(o[ck]);
     const kj = typeof o[ck] === "string" && /\bkj\b/i.test(o[ck] as string);
     const kcal = n === null ? null : kj ? n / 4.184 : n;
     take(kcal !== null && kcal <= 15_000 && agg.addSourceSum("diet_kcal", date, "shortcut", Math.round(kcal)));
@@ -117,7 +135,7 @@ export function parseFlatHealth(raw: unknown, today: string): HealthImportResult
   for (const [names, kind] of [[KEYS.protein, "diet_protein_g"], [KEYS.carbs, "diet_carbs_g"], [KEYS.fat, "diet_fat_g"], [KEYS.fiber, "diet_fiber_g"]] as const) {
     const k = first(names);
     if (!k) continue;
-    const n = numberIn(o[k]);
+    const n = sumIn(o[k]);
     take(n !== null && n <= 2_000 && agg.addSourceSum(kind, date, "shortcut", Math.round(n * 10) / 10));
   }
   const r = agg.result(stats);

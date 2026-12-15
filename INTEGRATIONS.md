@@ -142,7 +142,7 @@ Also accepted: `hrv` and `activeEnergy`, as lists of `{date, value}`. Any key ca
 
 The JSON format of the "Health Auto Export" app (a paid third-party app) is also accepted unchanged, with its `data.metrics[]` layout and metric names such as `weight_body_mass`, `step_count`, `sleep_analysis`, `resting_heart_rate`, `heart_rate_variability` and `active_energy`, plus food totals (`dietary_energy` in kcal or kJ, `protein`, `carbohydrates`, `total_fat`, `fiber`), which are shown and not used for recalibration (D-049).
 
-The key can also go in the JSON body as a `key` field instead of the `Authorization` header (it is removed before the numbers are read); the Shortcut steps use that, because the Shortcuts header editor proved easy to fill in wrongly.
+The key can also go in the JSON body as a `key` field instead of the `Authorization` header (it is removed before the numbers are read); the Shortcut steps use that, because the Shortcuts header editor proved easy to fill in wrongly. When a field holds a list of samples (Shortcuts writes one per line), steps, sleep, active energy and food are added up and weight and resting heart rate use the first value, so the Shortcut needs no Calculate Statistics step.
 
 Settings → Apple Health offers that app first, because it needs no building: a REST API automation with the address, an `Authorization: Bearer <key>` header, the metrics ticked, JSON grouped by day, sent daily. The app's own menu names can differ slightly between versions. Status: tested with recorded payloads in its format; not yet run from the app on a phone.
 
