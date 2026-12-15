@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { DailyAggregator, LB_TO_KG, parseAppleDate, toKcal } from "./apple-health";
 import type { HealthImportResult } from "./types";
+import { isFlatHealth, parseFlatHealth } from "./apple-health-flat";
 
 // ---------------------------------------------------------------------------
 // JSON push ingest (Shortcuts / Health Auto Export)
@@ -55,8 +56,13 @@ function weightToKg(value: number, unit: string | undefined): number {
   return value;
 }
 
-/** Validate and normalise a pushed JSON payload. Throws a ZodError when the shape is wrong. */
-export function normalizeIngest(payload: unknown): HealthImportResult {
+/**
+ * Validate and normalise a pushed JSON payload: Health Auto Export, the list
+ * format, or the flat one-day format a simple Shortcut sends (dated `today`
+ * unless it says otherwise). Throws when the shape is wrong.
+ */
+export function normalizeIngest(payload: unknown, today?: string): HealthImportResult {
+  if (today && isFlatHealth(payload) && !("data" in payload) && !Object.values(payload).some(Array.isArray)) return parseFlatHealth(payload, today);
   const parsed = HealthIngestSchema.parse(payload);
   const agg = new DailyAggregator();
   const stats = { recordsSeen: 0, recordsUsed: 0, skipped: 0 };

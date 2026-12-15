@@ -33,7 +33,8 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | `APP_ENCRYPTION_KEY` | `.env`, plus your own offline backup | Encrypted fields readable by whoever also has the database. Rotate it with `pnpm rotate-key` (see README, "Rotating the encryption key"). Keep the old key while old backups exist. |
 | `POSTGRES_PASSWORD` | `.env` | Only reachable from the Compose network |
 | `ANTHROPIC_API_KEY` / `OPENAI_COMPATIBLE_API_KEY` / `USDA_FDC_API_KEY` | `.env` | Revoke the key at the provider |
-| `HEALTH_INGEST_TOKEN` | `.env`, and the iOS Shortcut | Someone could post fake weight or steps. Rotate it and update the Shortcut |
+| Apple Health sync key | Made in Settings → Apple Health and shown once; the server keeps only its SHA-256 hash. Lives in your iPhone Shortcut | Someone could post fake weight or steps, but can't read anything. Settings → Apple Health → Make a new key (or Turn off sync), then update the Shortcut |
+| `HEALTH_INGEST_TOKEN` (optional) | `.env`, and the iOS Shortcut | Same as the sync key. Rotate it and update the Shortcut |
 | `VAPID_PRIVATE_KEY` | `.env` | Someone could send push messages to your subscribed devices |
 | Peloton token | Database, encrypted | Disconnect in Settings and change your Peloton password |
 

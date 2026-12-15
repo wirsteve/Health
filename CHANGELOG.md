@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Apple Health sync in the hosted app: Settings → Apple Health → "Set up automatic sync" makes a sync key (stored only as a hash), shows the address and step-by-step iPhone Shortcut instructions, and reports when data last arrived and what it was. "Make a new key" and "Turn off sync" replace or remove the key. No server setting is needed any more.
+- The sync endpoint accepts a simple one-day format, `{"steps": "8,412", "weight": "201.4 lb", "sleep": 25200}`, forgiving of units, thousands separators and common key spellings (`src/integrations/apple-health-flat.ts`).
+- Phone app: "Paste from Apple Health" under Connect your data brings in today's numbers that a Shortcut copied, with a paste box as a fallback and the Shortcut steps.
 - Phone app for two: add a person under You, switch at the top of the screen, and see the other's day under "Together today". Each person has their own plan, check-ins and progress.
 - A time budget: setup asks for the longest workout on weekdays and weekends, and the plan trims every session to fit. From level 7 a ride cut by 15 minutes or more becomes a short interval class, once a week, never next to another hard ride (`src/core/training/time-budget.ts`).
 - "Why this plan works" on the You tab: seven principles behind the plan, each with its research sources, and eight new evidence entries (Ekelund 2019, Iversen 2021, Momma 2022, Milanović 2015, Wewege 2017, Noetel 2024, Campbell & Hausenblas 2009, Jackson 2015).

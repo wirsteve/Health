@@ -97,11 +97,29 @@ The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, un
 
 **Status:** implemented, not yet tested end to end. As a claude.ai artifact, the Week tab's "Add this week to Google Calendar" button calls the viewer's own Google Calendar connector (`create_event` only). It creates one event per workout at the time set in Setup, with a 15-minute reminder. claude.ai asks the viewer to connect and approve; the page never sees a Google credential. Events it added are remembered, so pressing the button again doesn't duplicate them. It cannot edit or delete events. On Today, "Remind me on work days" creates three repeating weekday events (10:30, 13:30, 15:30, three minutes each, marked free so they don't block meetings) with a pop-up at the start, once.
 
-### Automatic daily push (iOS Shortcut)
+### Automatic daily sync (iOS Shortcut)
 
-The endpoint is `POST /api/ingest/health` with the header `Authorization: Bearer <HEALTH_INGEST_TOKEN>`. Turn on "Accept data from the Apple Health shortcut" in Settings → What each connection may do.
+**Status:** the endpoint, the key handling and the forgiving format are covered by unit, integration and end-to-end tests. The Shortcut itself has not been built and run on a real iPhone yet, so the exact step names in the Shortcuts app may differ slightly between iOS versions.
 
-The simplest body is:
+A web app can't read HealthKit, so a free iPhone Shortcut sends the numbers. Set it up from the app:
+
+1. Settings → Apple Health → **Set up automatic sync**. The app makes a sync key, shows it once with the address to send to, and lists the Shortcut steps. Only a SHA-256 hash of the key is stored (`app_settings`, key `health_ingest_token_sha256`).
+2. Build the Shortcut as listed (about five minutes): steps today (sum), latest weight, latest resting heart rate, last night's sleep (sum of durations, leaving out In Bed and Awake), then **Get Contents of URL** with method POST, header `Authorization: Bearer <key>` and a JSON body.
+3. Add a daily Time of Day automation (for example 9:00 PM) set to Run Immediately.
+
+Settings then shows "Connected. Last data received …" with what arrived. **Make a new key** replaces the key (the old Shortcut stops working); **Turn off sync** deletes it. `HEALTH_INGEST_TOKEN` in the server's environment still works alongside the key made in Settings.
+
+The endpoint is `POST /api/ingest/health`. It also needs "Accept data from the Apple Health shortcut" on in Settings → What each connection may do (on by default).
+
+**The simple format** the in-app steps produce, dated today in the app's time zone unless it has a `date`:
+
+```json
+{ "steps": "8,412", "weight": "201.4 lb", "resting_hr": "61 count/min", "sleep": 25200 }
+```
+
+Shortcuts often turn numbers into text with units or thousands separators, so each value may be a number or text, and the first number is used (`src/integrations/apple-health-flat.ts`). Weight is in pounds unless the key is `weight_kg` or the text or a `weight_unit` field says kg. Sleep is read as hours, minutes or seconds from the unit in the text or the key (`sleep_hours`, `sleep_minutes`, `sleep_seconds`); a bare number over 1,440 is seconds and over 24 is minutes. Other accepted keys: `hrv`, `active_energy`, and common spellings such as "Step Count" or "Resting Heart Rate". Empty values and values outside believable ranges are skipped; if nothing usable is left, the request fails with a message saying so and nothing is stored.
+
+**The list format**, for several days at once:
 
 ```json
 {
@@ -114,24 +132,15 @@ The simplest body is:
 
 Also accepted: `hrv` and `activeEnergy`, as lists of `{date, value}`. Any key can be left out.
 
-The JSON format of the "Health Auto Export" app is also accepted unchanged, with its `data.metrics[]` layout and metric names such as `weight_body_mass`, `step_count`, `sleep_analysis`, `resting_heart_rate`, `heart_rate_variability` and `active_energy`.
+The JSON format of the "Health Auto Export" app (a paid third-party app) is also accepted unchanged, with its `data.metrics[]` layout and metric names such as `weight_body_mass`, `step_count`, `sleep_analysis`, `resting_heart_rate`, `heart_rate_variability` and `active_energy`.
 
-To build the Shortcut on the iPhone:
+A malformed body returns an error naming the problem, and nothing is stored.
 
-1. In the Shortcuts app, create a new shortcut.
-2. Add **Find Health Samples**: Type *Weight*, sorted by *Start Date*, latest first, limit 1.
-3. Add **Find Health Samples** again: Type *Steps*, start date *is yesterday*. Add **Calculate Statistics** → *Sum*.
-4. Add **Dictionary** and build the body above:
-   - a `weights` list containing one dictionary with `date` (Format Date → ISO 8601), `value` and `unit`
-   - a `steps` list built the same way
-5. Add **Get Contents of URL** with:
-   - URL `https://<your-server>/api/ingest/health`
-   - Method POST
-   - Header `Authorization` = `Bearer <your token>`
-   - Request Body JSON = the dictionary
-6. In Shortcuts → Automation, create a daily time automation (for example 7:30 AM) that runs the shortcut, and turn off "Ask Before Running".
+### Phone app: "Paste from Apple Health"
 
-The server only accepts requests over the same HTTPS address you use for the app. A malformed body returns an error naming the problem, and nothing is stored.
+**Status:** checked in Chromium with the clipboard and typed text; not yet tried with a real Shortcut on an iPhone.
+
+The phone app has no server to send to, so its version of the Shortcut ends with **Dictionary** and **Copy to Clipboard** instead of Get Contents of URL. Under You → Connect your data, **Paste from Apple Health** reads the clipboard and adds today's numbers. If the phone doesn't share the clipboard, "Paste it yourself" offers a box to paste into. It accepts the same simple format, or plain lines such as `steps: 8412`. Nothing leaves the phone.
 
 ## AI providers
 

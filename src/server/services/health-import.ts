@@ -4,6 +4,7 @@ import { importAppleHealthExport } from "@/integrations/apple-health";
 import { normalizeIngest } from "@/integrations/apple-health-ingest";
 import { matchWorkouts } from "./training";
 import { audit } from "./audit";
+import { upsertIntegration } from "./integrations";
 
 /** Store parsed Apple Health data. Workouts already imported from Peloton are not duplicated. */
 export async function storeHealthImport(r: HealthImportResult, source = "apple_health") {
@@ -41,6 +42,11 @@ export async function importExportFile(buf: Buffer, isZip: boolean) {
   return storeHealthImport(r);
 }
 
-export async function ingestJson(payload: unknown) {
-  return storeHealthImport(normalizeIngest(payload), "apple_health");
+/** Data pushed by the iPhone Shortcut or Health Auto Export. Records when it last arrived, for the Settings status line. */
+export async function ingestJson(payload: unknown, today?: string) {
+  const r = normalizeIngest(payload, today);
+  const saved = await storeHealthImport(r, "apple_health");
+  const kinds = [...new Set([...(r.weights.length ? ["weight"] : []), ...r.metrics.map((m) => m.kind)])];
+  await upsertIntegration("apple_health", { enabled: true, status: "connected", lastSyncAt: new Date(), lastError: null, meta: { lastIngest: { kinds, days: [...new Set([...r.weights.map((w) => w.date), ...r.metrics.map((m) => m.date)])].length } } });
+  return saved;
 }

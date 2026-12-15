@@ -277,33 +277,182 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
   );
 }
 
-export function AppleHealthImport({ ingestConfigured }: { ingestConfigured: boolean }) {
-  const { msg, busy, save } = useSave();
+const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories" };
+
+/** Plain-language list of what arrived: "weight, steps and sleep". */
+function kindsText(kinds: string[]): string {
+  const names = kinds.filter((k) => HEALTH_KIND_LABEL[k]).map((k) => HEALTH_KIND_LABEL[k]!);
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const [done, setDone] = useState(false);
   return (
-    <div className="space-y-2 text-[15px]">
-      <p>On iPhone: Health app, your picture, Export All Health Data. Then choose the export.zip here. Only weight, resting heart rate, HRV, sleep, steps and non-Peloton workouts are imported.</p>
-      <input
-        type="file"
-        accept=".zip,.xml,application/zip,text/xml"
-        disabled={busy}
-        className="block text-[14px]"
-        aria-label="Apple Health export"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const form = new FormData();
-          form.set("file", f);
-          await save(async () => {
-            const r = await api<{ weights?: number; metrics?: number; workouts?: number }>("/api/import/apple-health", { form });
-            return r;
-          }, "Apple Health data imported.");
-          e.target.value = "";
-        }}
-      />
-      {busy && <p className="text-slate">Importing… large exports can take a minute.</p>}
-      <p className="hint text-[13px]">{ingestConfigured ? "Automatic daily sync via an iOS Shortcut is set up on the server; see INTEGRATIONS.md for the Shortcut steps." : "For automatic daily sync, set HEALTH_INGEST_TOKEN on the server and follow the Shortcut steps in INTEGRATIONS.md."}</p>
-      <Msg m={msg} />
+    <div className="space-y-1">
+      <p className="text-[13px] text-slate">{label}</p>
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 break-all rounded-md bg-wash px-2 py-1.5 text-[13px]">{value}</code>
+        <button
+          type="button"
+          className="btn-quiet shrink-0"
+          aria-label={`Copy ${label.toLowerCase()}`}
+          onClick={async () => {
+            await navigator.clipboard?.writeText(value).catch(() => undefined);
+            setDone(true);
+            setTimeout(() => setDone(false), 2000);
+          }}
+        >
+          {done ? "Copied" : "Copy"}
+        </button>
+      </div>
     </div>
+  );
+}
+
+export interface HealthLinkView {
+  configured: boolean;
+  fromServerSetting: boolean;
+  lastReceived: string | null;
+  lastKinds: string[];
+}
+
+/**
+ * Apple Health: automatic sync through an iPhone Shortcut (a key made here,
+ * shown once), plus the one-off export upload.
+ */
+export function AppleHealthImport({ link }: { link: HealthLinkView }) {
+  const { msg, busy, save } = useSave();
+  const [made, setMade] = useState<{ key: string; url: string } | null>(null);
+  const [working, setWorking] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function keyAction(action: "create" | "revoke") {
+    setWorking(true);
+    setNote(null);
+    try {
+      const r = await api<{ key?: string; url?: string }>("/api/integrations/apple-health", { body: { action } });
+      setMade(r.key && r.url ? { key: r.key, url: r.url } : null);
+      setNote(action === "create" ? "Key made. Copy it into the shortcut now: it is shown only once." : "Automatic sync is off. The old shortcut can no longer send data.");
+      router.refresh();
+    } catch (e) {
+      setNote((e as Error).message);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  const what = link.lastKinds.length ? `: ${kindsText(link.lastKinds)}` : "";
+  const status = !link.configured
+    ? link.lastReceived
+      ? `Sync is off. Last data received ${link.lastReceived}.`
+      : "Not connected yet."
+    : link.lastReceived
+      ? `Connected. Last data received ${link.lastReceived}${what}.`
+      : "Waiting for the first data from your iPhone.";
+
+  return (
+    <div className="space-y-4 text-[15px]">
+      <div className="space-y-2">
+        <h3 className="font-semibold">Sync every evening</h3>
+        <p role="status" aria-label="Apple Health sync status" className={link.configured && link.lastReceived ? "text-ink" : "text-slate"}>
+          {status}
+        </p>
+        <p className="text-slate">
+          A web app can&apos;t read Apple Health by itself, so a free iPhone Shortcut sends your steps, weight, sleep and resting heart rate here once a day. It takes about five minutes to build, once.
+        </p>
+        {!made && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={link.configured ? "btn-quiet" : "btn"} disabled={working} onClick={() => keyAction("create")}>
+              {link.configured ? "Make a new key" : "Set up automatic sync"}
+            </button>
+            {link.configured && !link.fromServerSetting && (
+              <button type="button" className="btn-quiet" disabled={working} onClick={() => keyAction("revoke")}>
+                Turn off sync
+              </button>
+            )}
+          </div>
+        )}
+        {link.configured && !made && <p className="hint text-[13px]">Making a new key stops the old one working; put the new key in your shortcut.</p>}
+        {note && (
+          <p role="status" className="text-[14px]">
+            {note}
+          </p>
+        )}
+        {made && (
+          <div className="space-y-3 rounded-lg border border-line p-3">
+            <CopyRow label="Address" value={made.url} />
+            <CopyRow label="Key" value={`Bearer ${made.key}`} />
+            <p className="hint text-[13px]">Keep the key private: anyone with it can add health numbers to this app. It can&apos;t read anything.</p>
+            <ShortcutSteps />
+            <button type="button" className="btn-quiet" onClick={() => setMade(null)}>
+              Done
+            </button>
+          </div>
+        )}
+        {!made && link.configured && (
+          <details className="text-[14px]">
+            <summary className="cursor-pointer py-1 font-medium">How to build the shortcut</summary>
+            <p className="hint my-2 text-[13px]">You&apos;ll need the address and key: tap Make a new key to see them.</p>
+            <ShortcutSteps />
+          </details>
+        )}
+      </div>
+
+      <div className="space-y-2 border-t border-line pt-3">
+        <h3 className="font-semibold">Bring in your history</h3>
+        <p>On iPhone: Health app, your picture, Export All Health Data. Then choose the export.zip here. Only weight, resting heart rate, HRV, sleep, steps and non-Peloton workouts are imported.</p>
+        <input
+          type="file"
+          accept=".zip,.xml,application/zip,text/xml"
+          disabled={busy}
+          className="block text-[14px]"
+          aria-label="Apple Health export"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const form = new FormData();
+            form.set("file", f);
+            await save(async () => {
+              const r = await api<{ weights?: number; metrics?: number; workouts?: number }>("/api/import/apple-health", { form });
+              return r;
+            }, "Apple Health data imported.");
+            e.target.value = "";
+          }}
+        />
+        {busy && <p className="text-slate">Importing… large exports can take a minute.</p>}
+        <Msg m={msg} />
+      </div>
+    </div>
+  );
+}
+
+/** The Shortcut, step by step, in the words the Shortcuts app uses. */
+function ShortcutSteps() {
+  return (
+    <ol className="list-decimal space-y-2 pl-5 text-[14px]">
+      <li>Open the Shortcuts app, tap +, and name the shortcut &ldquo;Send to coach&rdquo;.</li>
+      <li>
+        Add <b>Find Health Samples</b>: Type is Steps, Start Date is Today. Then add <b>Calculate Statistics</b> and choose Sum.
+      </li>
+      <li>
+        Add <b>Find Health Samples</b> again: Type is Weight, Sort by Start Date, Latest First, Limit 1.
+      </li>
+      <li>
+        Add it once more: Type is Resting Heart Rate, Sort by Start Date, Latest First, Limit 1.
+      </li>
+      <li>
+        For sleep, add <b>Find Health Samples</b>: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b> and choose Duration, then <b>Calculate Statistics</b> with Sum.
+      </li>
+      <li>
+        Add <b>Get Contents of URL</b>. Paste the address. Tap Show More: Method POST. Under Headers, add Authorization and paste the key (it starts with &ldquo;Bearer&rdquo;). Request Body JSON, with four text fields: <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>. Fill each with the matching result from the steps above (tap the field, then Select Variable).
+      </li>
+      <li>Tap the play button. Allow access to Health when asked. You should see &ldquo;ok&rdquo;, and the status above changes after you reload this page.</li>
+      <li>
+        In the Automation tab, tap +, choose Time of Day, set 9:00 PM Daily, choose Run Immediately, and pick &ldquo;Send to coach&rdquo;.
+      </li>
+    </ol>
   );
 }
 

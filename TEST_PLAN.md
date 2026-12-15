@@ -12,7 +12,7 @@ External services are never called by tests. Fixtures and injected `fetch` funct
 |---|---|---|---|
 | Unit | `pnpm test:unit` | 184 tests | Node only |
 | Integration | `pnpm test:integration` | 16 tests | PostgreSQL; `TEST_DATABASE_URL` (default `postgres://coach:coach@localhost:5432/coach_test`) |
-| End-to-end | `pnpm build && pnpm test:e2e` | 10 steps of one journey | PostgreSQL; `E2E_DATABASE_URL` (default `…/coach_e2e`); Chromium |
+| End-to-end | `pnpm build && pnpm test:e2e` | 13 steps of one journey | PostgreSQL; `E2E_DATABASE_URL` (default `…/coach_e2e`); Chromium |
 | Static | `pnpm lint && pnpm typecheck` | n/a | Node only |
 
 CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. It also runs a guard against committed secrets and personal data, and builds both Docker images.
@@ -38,6 +38,7 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `peloton-history.test.ts` | Peloton favorites: a class's length is stripped from its title; instructors are ranked per discipline and need at least two classes; class types need two; the usual length is the median; classes outside the last year, in the future or with no length are ignored. `pocket.test.ts` also checks the instructor is kept on import and added to rows imported without one. |
 | `move-demo.test.ts` | Move drawings: every exercise has one and every drawing is for a real exercise; two or more positions pinned at the same joint; no body part goes through the floor; the markup has an animated and a still version, screen-reader labels, a 4:3 frame and no NaN; the move's name is escaped; a bent spine bows the back up (cat) or down (cow) without moving the hip or shoulder. `pnpm exec tsx scripts/demo-sheet.ts [keys]` writes a preview sheet for checking drawings by eye. |
 | `move-feel.test.ts` | The trainer listens: one easy answer changes nothing, two in a row add a step, a hard answer takes one off; reps and seconds stay in range; past the top or bottom the move swaps to its harder or easier version and then follows that move's own answers; it never swaps into a move flagged for a sore joint, needing other gear or held back by the plan (the kettlebell deadlift never becomes a swing); swapping straight back keeps the original at its top dose; only strength routines change, nothing is duplicated, and an unchanged routine is returned as is. |
+| `apple-health-flat.test.ts` | The simple Shortcut format: numbers read from text with units and thousands separators; sleep from hours, minutes or seconds; pounds or kilograms; other spellings of the keys; a date in the body wins over today; empty and unbelievable values are skipped and an empty result says why; the phone app's paste reads JSON or plain lines; the server picks this format only for a flat body and still validates the list format. |
 | `pocket-repair.test.ts` | Phone app data safety: a healthy state comes back unchanged; anything that isn't a saved state starts fresh; a broken setup is dropped; damaged logs, weeks, desk-break counts, answers and backup dates are dropped one by one while the rest is kept; backups still refuse other files and repair the rest. "How did it feel" answers are set, changed and cleared, and only earlier days count, oldest first. The backup reminder waits for four workouts and comes back two weeks after the last backup. |
 | `trainer.test.ts` | The trainer's workout: doses read like a coach ("2 × 8", "1 × 30 sec each side"); the busy-day routine becomes rounds with rest and easier versions; a lighter day says "go light"; every move of every strength and stretching routine is covered; video links are YouTube searches and the evidence ids are real. |
 | `family.test.ts` | Family activities: unique keys, at least five minutes, real evidence ids, no nut words and no targets or calories; the parents principle cites the parenthood review. |
@@ -81,6 +82,10 @@ Each test runs on a freshly migrated database.
   - Two "too easy" answers on earlier sessions add 2 reps to today's move, with a note, and log a decision; one answer alone changes nothing; today's own answer waits for the next session; taking an answer back undoes the change.
   - Answers are refused for a future session, an unknown move or a missing workout.
   - Answers are in the data export and are erased with training data.
+- **Apple Health sync key (`health-link.test.ts`).**
+  - A key made in Settings works, a changed or empty one doesn't, and only its SHA-256 hash is stored.
+  - A Shortcut's flat body ("8,412" steps, "201.4 lb", "61 count/min", sleep in seconds) is stored as steps, weight, resting heart rate and 7.5 hours of sleep, and the status records when and what arrived.
+  - Making a new key stops the old one; turning sync off stops the key; `HEALTH_INGEST_TOKEN` still works.
 - **Sign-in sessions (`sessions.test.ts`).**
   - A token works only while its session is active; ending it refuses the same token.
   - Tampered tokens, unknown ids, tokens without an id and expired sessions are refused.
@@ -106,7 +111,8 @@ This is a single serial journey through the production build. It runs with an iP
 9. "I have chest pain" produces the stop-and-call-911 reply (the test waits for the reply itself, not the footer) and pauses workouts.
 10. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
 11. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
-12. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
+12. Apple Health: Settings says "Not connected yet", "Set up automatic sync" shows the address, the key and the Shortcut steps; a request with a wrong key gets 401, and the Shortcut's flat body with the key is stored; after a reload the status says "Connected. Last data received just now" with steps; "Turn off sync" turns it off.
+13. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
 
 ## Manual checks (need real accounts or devices)
 
@@ -119,7 +125,8 @@ These can't run in CI. Record results in INTEGRATIONS.md when done.
 | iPhone install | Safari → Share → Add to Home Screen over HTTPS | Opens full-screen with the app icon; the offline page shows when the server is unreachable |
 | Push notifications | Settings → Briefings and notifications → Turn on push for this device → Send a test notification | The test notification arrives with the app closed; quiet hours hold non-urgent ones |
 | Barcode scanning | Nutrition → Scan on a packaged food | Product found; nut warning or label reminder shown |
-| Apple Health Shortcut | Run the Shortcut from INTEGRATIONS.md | Weight appears on Progress the same day |
+| Apple Health Shortcut | Build the Shortcut from Settings → Apple Health and run it | Settings says "Last data received just now"; weight appears on Progress the same day |
+| Phone app paste | Build the copy-to-clipboard Shortcut, run it, then You → Paste from Apple Health in the installed app | "Brought in today's …" and the numbers show under Last 7 days |
 | AI coach | Set `LLM_PROVIDER` and ask the eight canonical questions | Answers match the app's numbers; no links except verified classes; red flags still stop exercise |
 | Restore from backup | `scripts/restore.sh FILE --into compose` on a fresh stack with the same `.env` | Login works and encrypted health notes are readable |
 

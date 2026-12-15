@@ -23,6 +23,7 @@ import type { RoutineDef } from "@/core/types";
 import { getGlossaryEntry } from "@/core/training/glossary";
 import { HABITS, HABIT_WINDOW_DAYS, getHabit } from "@/core/nutrition/habits";
 import { importAppleHealthExport } from "@/integrations/apple-health";
+import { parseHealthText } from "@/integrations/apple-health-flat";
 import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
 import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
 import { DUMBBELL_SIZES_LB, KETTLEBELL_SIZES_LB } from "@/core/training/equipment";
@@ -542,6 +543,7 @@ import {
   /** Status with a link in it (built from escaped parts), for the installed app's calendar file. */
   let calHtml = "";
   let importNote = "";
+  let pasteNote = "";
   function connectSection(): string {
     const wk = healthWeek(S, today());
     const days = Object.keys(S.health ?? {}).length;
@@ -562,7 +564,25 @@ import {
       <p>Turn on Apple Health in the Peloton app's settings on your iPhone and your classes land in Health too, with heart rate if you wear an Apple Watch. This one file brings in what Peloton, MyFitnessPal, your Apple Watch, a smart scale and most fitness apps share with Health: workouts, sleep, resting heart rate, steps, weight and food totals.</p>
       <ol class="steps"><li>On your iPhone, open the Health app and tap your picture at the top right.</li><li>Tap Export All Health Data, then Save to Files.</li><li>Pick that export.zip here. It can take a minute or two.</li></ol>
       <label class="file">Choose Apple Health export<input id="health" type="file" accept=".zip,.xml,application/zip,text/xml"></label>
-      <p class="small mute" id="health-status" role="status">${esc(importNote)}${days ? ` ${days} days of Apple Health data on file.` : ""}</p>
+      <h4>Today's numbers, without the big file</h4>
+      <p>A free iPhone Shortcut can copy today's steps, weight, sleep and resting heart rate. Run it, come back here and tap the button.</p>
+      <button class="btn ghost wide" data-act="health-paste">Paste from Apple Health</button>
+      <p class="small" id="paste-status" role="status">${esc(pasteNote)}</p>
+      <details class="sub"><summary>Paste it yourself</summary>
+        <textarea id="health-text" rows="4" aria-label="Apple Health numbers" placeholder='{"steps": 8412, "weight": "201.4 lb"}'></textarea>
+        <button class="btn ghost" data-act="health-text">Bring these in</button></details>
+      <details class="sub"><summary>Build the shortcut (about five minutes, once)</summary>
+        <ol class="steps">
+          <li>Open the Shortcuts app, tap +, and name it "Copy for coach".</li>
+          <li>Add <b>Find Health Samples</b>: Type is Steps, Start Date is Today. Then <b>Calculate Statistics</b>, Sum.</li>
+          <li>Add <b>Find Health Samples</b>: Type is Weight, Sort by Start Date, Latest First, Limit 1.</li>
+          <li>Again: Type is Resting Heart Rate, Latest First, Limit 1.</li>
+          <li>For sleep: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b>, Duration, then <b>Calculate Statistics</b>, Sum.</li>
+          <li>Add <b>Dictionary</b> with four text items: <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, each filled with the matching result (tap the value, then Select Variable).</li>
+          <li>Add <b>Copy to Clipboard</b>. Run it once and allow access to Health.</li>
+          <li>Add it to your Home Screen from the shortcut's menu. Each evening: tap it, open this app, tap Paste from Apple Health.</li>
+        </ol></details>
+      <p class="small mute" id="health-status" role="status">${esc(importNote)}${days ? ` ${plural(days, "day")} of Apple Health data on file.` : ""}</p>
       ${facts.length ? `<p class="small">Last 7 days: ${esc(facts.join(", "))}.</p>` : ""}
       <p class="small mute">The file is read on this device. Only daily totals from the last ${120} days and your workouts are kept.</p>
       <h4>${IN_CLAUDE ? "Google Calendar" : "Calendar reminders"}</h4>
@@ -1153,6 +1173,17 @@ import {
       calendarFileForBreaks();
     } else if (act === "calendar" && !IN_CLAUDE) {
       calendarFileForWeek();
+    } else if (act === "health-paste") {
+      const read = navigator.clipboard?.readText ? navigator.clipboard.readText().catch(() => "") : Promise.resolve("");
+      void read.then((text) => {
+        if (text.trim()) { pasteHealth(text); return; }
+        pasteNote = "This phone didn't share the clipboard. Open \"Paste it yourself\" below, long-press the box and choose Paste.";
+        render();
+        const d = document.querySelector<HTMLDetailsElement>("#connect details.sub");
+        if (d) d.open = true;
+      });
+    } else if (act === "health-text") {
+      pasteHealth((document.getElementById("health-text") as HTMLTextAreaElement | null)?.value ?? "");
     } else if (act === "backup") {
       const url = saveFile(`ride-coach-backup-${today()}.json`, "application/json", backupOf(S, new Date()), true);
       backupHtml = url ? `${esc("Backup saved to your downloads.")}${fileLink(url, "Open it")}` : esc("Pick where to keep the backup, such as Files or iCloud Drive.");
@@ -1247,6 +1278,22 @@ import {
     const r = importPelotonRecords(S, records);
     update(r.state, r.added ? `Added ${plural(r.added, "workout")} from Peloton, ${r.matched} matched to your plan.` : "Those workouts were already here.");
   });
+
+  function pasteHealth(text: string) {
+    const names: Record<string, string> = { steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories" };
+    try {
+      const result = parseHealthText(text, today());
+      const r = importHealth(S, result, today());
+      const got = [...(result.weights.length ? ["weight"] : []), ...result.metrics.map((m) => names[m.kind]).filter((n): n is string => Boolean(n))];
+      const list = got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0];
+      pasteNote = `Brought in today's ${list}.`;
+      update(r.state, pasteNote);
+    } catch (e) {
+      const msg = (e as Error).message;
+      pasteNote = /No Apple Health numbers/.test(msg) ? 'That doesn\'t look like numbers from the Apple Health shortcut. It should look like {"steps": 8412, "weight": "201.4 lb"}.' : msg;
+      render();
+    }
+  }
 
   async function importHealthFile(file: File) {
     const status = () => document.getElementById("health-status");

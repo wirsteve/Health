@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { isFlatHealth, numberIn, parseFlatHealth, parseHealthText, sleepHoursFrom } from "@/integrations/apple-health-flat";
+import { normalizeIngest } from "@/integrations/apple-health-ingest";
+
+const TODAY = "2026-12-15";
+const metric = (r: ReturnType<typeof parseFlatHealth>, kind: string) => r.metrics.find((m) => m.kind === kind)?.value;
+
+describe("numbers from a Shortcut", () => {
+  it("reads numbers, text with units and thousands separators", () => {
+    expect(numberIn(201.4)).toBe(201.4);
+    expect(numberIn("201.4 lb")).toBe(201.4);
+    expect(numberIn("8,412")).toBe(8412);
+    expect(numberIn("12,345,678 steps")).toBe(12345678);
+    expect(numberIn("61 count/min")).toBe(61);
+    expect(numberIn("")).toBeNull();
+    expect(numberIn("none")).toBeNull();
+    expect(numberIn(Number.NaN)).toBeNull();
+    expect(numberIn(null)).toBeNull();
+  });
+
+  it("works out sleep in hours from hours, minutes or seconds", () => {
+    expect(sleepHoursFrom("sleep", 7.5)).toBe(7.5);
+    expect(sleepHoursFrom("sleep", 450)).toBe(7.5);
+    expect(sleepHoursFrom("sleep", 27000)).toBe(7.5);
+    expect(sleepHoursFrom("sleep", "450 min")).toBe(7.5);
+    expect(sleepHoursFrom("sleep", "7.5 hr")).toBe(7.5);
+    expect(sleepHoursFrom("sleep_minutes", 20)).toBeCloseTo(1 / 3);
+    expect(sleepHoursFrom("sleep_seconds", 3600)).toBe(1);
+    expect(sleepHoursFrom("sleep", -1)).toBeNull();
+  });
+});
+
+describe("parseFlatHealth", () => {
+  it("turns one day's numbers into weight and metrics dated today", () => {
+    const r = parseFlatHealth({ steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000 }, TODAY);
+    expect(r.weights).toHaveLength(1);
+    expect(r.weights[0]!.date).toBe(TODAY);
+    expect(r.weights[0]!.weightKg).toBeCloseTo(91.35, 1);
+    expect(metric(r, "steps")).toBe(8412);
+    expect(metric(r, "resting_hr")).toBe(61);
+    expect(metric(r, "sleep_hours")).toBe(7.5);
+  });
+
+  it("takes kilograms when the key, the text or weight_unit says so", () => {
+    expect(parseFlatHealth({ weight_kg: 80 }, TODAY).weights[0]!.weightKg).toBe(80);
+    expect(parseFlatHealth({ weight: "80 kg" }, TODAY).weights[0]!.weightKg).toBe(80);
+    expect(parseFlatHealth({ weight: 80, weight_unit: "kg" }, TODAY).weights[0]!.weightKg).toBe(80);
+  });
+
+  it("accepts other spellings of the keys", () => {
+    const r = parseFlatHealth({ "Step Count": 5000, "Resting Heart Rate": 58, HRV: 42, "Active Energy": "350 kcal" }, TODAY);
+    expect(metric(r, "steps")).toBe(5000);
+    expect(metric(r, "resting_hr")).toBe(58);
+    expect(metric(r, "hrv_sdnn")).toBe(42);
+    expect(metric(r, "active_kcal")).toBe(350);
+  });
+
+  it("uses the date in the payload when there is one", () => {
+    expect(parseFlatHealth({ date: "2026-12-14T21:00:00-05:00", steps: 9000 }, TODAY).metrics[0]!.date).toBe("2026-12-14");
+    expect(parseFlatHealth({ date: "yesterday", steps: 9000 }, TODAY).metrics[0]!.date).toBe(TODAY);
+  });
+
+  it("skips empty and unbelievable values but keeps the rest", () => {
+    const r = parseFlatHealth({ steps: 250000, weight: "", sleep: "30 hr", resting_hr: 64 }, TODAY);
+    expect(r.weights).toHaveLength(0);
+    expect(r.metrics.map((m) => m.kind)).toEqual(["resting_hr"]);
+  });
+
+  it("says why when nothing usable came", () => {
+    expect(() => parseFlatHealth({ foo: 1 }, TODAY)).toThrow(/No Apple Health numbers/);
+    expect(() => parseFlatHealth({ steps: "", weight: "none" }, TODAY)).toThrow(/missing or outside believable ranges/);
+    expect(() => parseFlatHealth([1, 2], TODAY)).toThrow();
+  });
+});
+
+describe("parseHealthText (phone app paste)", () => {
+  it("reads the JSON a Shortcut copies", () => {
+    expect(metric(parseHealthText('{"steps":"8412","sleep":"420"}', TODAY), "sleep_hours")).toBe(7);
+  });
+
+  it("reads plain lines when the Shortcut copied text", () => {
+    const r = parseHealthText("steps: 8,412\nweight: 201.4 lb\nresting_hr = 61", TODAY);
+    expect(metric(r, "steps")).toBe(8412);
+    expect(metric(r, "resting_hr")).toBe(61);
+    expect(r.weights).toHaveLength(1);
+  });
+
+  it("explains an empty clipboard", () => {
+    expect(() => parseHealthText("  ", TODAY)).toThrow(/Run the Apple Health shortcut/);
+  });
+});
+
+describe("normalizeIngest picks the format", () => {
+  it("treats a flat object as one day when the server passes today", () => {
+    expect(isFlatHealth({ steps: 1 })).toBe(true);
+    expect(metric(normalizeIngest({ steps: 4000 }, TODAY), "steps")).toBe(4000);
+  });
+
+  it("still validates the list format and Health Auto Export", () => {
+    const list = normalizeIngest({ steps: [{ date: "2026-12-10", value: 3000 }] }, TODAY);
+    expect(metric(list, "steps")).toBe(3000);
+    expect(() => normalizeIngest({ steps: 4000 })).toThrow();
+  });
+});

@@ -41,6 +41,8 @@ export default defineConfig({
       LLM_PROVIDER: "none",
       APP_TIMEZONE: "America/New_York",
       APP_BASE_URL: `http://localhost:${PORT}`,
+      // The Apple Health test makes its key in Settings; a developer's own .env must not pre-set one.
+      HEALTH_INGEST_TOKEN: "",
     },
   },
 });

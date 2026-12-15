@@ -11,11 +11,18 @@ import { vapidPublicKey } from "@/server/services/notify";
 import { fmtWeight, timeAgo } from "@/lib/format";
 import { listSessions } from "@/server/services/sessions";
 import { currentSessionId } from "@/server/current-session";
+import { healthLinkStatus } from "@/server/services/health-link";
 
 async function devices() {
   const now = Date.now();
   const list = await listSessions(await currentSessionId());
   return list.map((s) => ({ id: s.id, device: s.device, current: s.current, lastSeen: s.current ? "now" : timeAgo(s.lastSeenAt, now) }));
+}
+
+async function healthLinkView() {
+  const now = Date.now();
+  const l = await healthLinkStatus();
+  return { configured: l.configured, fromServerSetting: l.fromServerSetting, lastReceived: l.lastReceivedAt ? timeAgo(l.lastReceivedAt, now) : null, lastKinds: l.lastKinds };
 }
 
 export const dynamic = "force-dynamic";
@@ -48,7 +55,7 @@ const EDIT_LINKS = [
 ];
 
 export default async function SettingsPage() {
-  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices()]);
+  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView()]);
   const ct = (profile.clinicianTargets ?? {}) as { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; note?: string };
   const meta = peloton.meta as { username?: string };
   const stats = catalog as { total?: number; count?: number };
@@ -109,7 +116,7 @@ export default async function SettingsPage() {
         </Section>
 
         <Section id="apple" title="Apple Health">
-          <AppleHealthImport ingestConfigured={Boolean(process.env.HEALTH_INGEST_TOKEN)} />
+          <AppleHealthImport link={healthLink} />
         </Section>
 
         <Section id="permissions" title="What each connection may do">

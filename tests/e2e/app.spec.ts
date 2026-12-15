@@ -221,6 +221,32 @@ test("progress and settings render; test notification; export excludes secrets",
   expect(body).not.toMatch(/scrypt:|APP_ENCRYPTION_KEY|"v1\.[A-Za-z0-9_-]+\./);
 });
 
+test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive with it", async ({ playwright, baseURL }) => {
+  await go("/settings");
+  const status = page.getByRole("status", { name: "Apple Health sync status" });
+  await expect(status).toHaveText("Not connected yet.");
+  await page.getByRole("button", { name: "Set up automatic sync" }).click();
+  await expect(page.getByRole("button", { name: "Copy key" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Get Contents of URL" })).toBeVisible();
+  const auth = (await page.locator("code").filter({ hasText: /^Bearer ah_/ }).textContent())!.trim();
+  const url = (await page.locator("code").filter({ hasText: /\/api\/ingest\/health$/ }).textContent())!.trim();
+  expect(new URL(url).pathname).toBe("/api/ingest/health");
+
+  // The Shortcut: no session cookie, only the key.
+  const phone = await playwright.request.newContext({ baseURL });
+  expect((await phone.post("/api/ingest/health", { data: { steps: 9000 }, headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
+  const ok = await phone.post("/api/ingest/health", { data: { steps: "8,412", weight: "201.4 lb", resting_hr: "61 count/min", sleep: 27000 }, headers: { authorization: auth } });
+  expect(ok.status()).toBe(200);
+  expect(await ok.json()).toMatchObject({ ok: true });
+  await phone.dispose();
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await go("/settings");
+  await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
+  await page.getByRole("button", { name: "Turn off sync" }).click();
+  await expect(status).toHaveText(/^Sync is off\. Last data received/);
+});
+
 test("signing out ends the session on the server, not just in the browser", async ({ playwright, baseURL }) => {
   await go("/settings");
   await expect(page.getByRole("heading", { name: "Signed-in devices" })).toBeVisible();

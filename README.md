@@ -44,7 +44,7 @@ It is written for someone who has never worked out, and for a couple training si
 - **Your data stays put:** a damaged save is repaired instead of breaking the app, a failed save shows a warning, and the installed app reminds you to download a backup every two weeks.
 - **Food:** one small eating habit at a time, such as water with every meal or swapping one sugary drink. It has no calorie counting and no diet overhaul. You keep a habit once you've done it on 10 of the last 14 days, then add the next one.
 - **Parents:** a "Moving with the kids" row on Today logs family walks, playground time, bike rides and the like as a bonus that never changes the plan, and strength and stretching days note they work on the living-room floor with kids around.
-- **You:** progress, "Your moves" (what your how-did-it-feel answers will do to each move next time), plan settings (including sore joints, which steer exercise choice; there is no health questionnaire), and imports for Apple Health's `export.zip` and the Peloton CSV. The Peloton file also shows your favorite instructors and class types, and the search steps name those instructors. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
+- **You:** progress, "Your moves" (what your how-did-it-feel answers will do to each move next time), plan settings (including sore joints, which steer exercise choice; there is no health questionnaire), and imports for Apple Health's `export.zip` and the Peloton CSV. "Paste from Apple Health" brings in today's steps, weight, sleep and resting heart rate that a small iPhone Shortcut copies, without the big export. The Peloton file also shows your favorite instructors and class types, and the search steps name those instructors. Apple Health brings in workouts, sleep, resting heart rate, steps, weight and daily food totals from apps that write to it, such as MyFitnessPal. Sleep and resting heart rate prefill the check-in.
 
 It does not do the AI coach or meal planning. Its reminders are calendar alerts, not push notifications.
 
@@ -133,13 +133,13 @@ Every setting is documented in [`.env.example`](.env.example). The ones you're m
 | `USDA_FDC_API_KEY` | Free key that enables USDA food search. Open Food Facts works without it. |
 | `VAPID_*` | Web Push to the installed iPhone app |
 | `NOTIFY_WEBHOOK_URL` | Also send every notification to ntfy, Home Assistant or similar |
-| `HEALTH_INGEST_TOKEN` | Lets an iOS Shortcut post weight, steps and sleep (see [INTEGRATIONS.md](INTEGRATIONS.md#apple-health)) |
+| `HEALTH_INGEST_TOKEN` | Optional. Settings → Apple Health makes a sync key for the iOS Shortcut without it (see [INTEGRATIONS.md](INTEGRATIONS.md#apple-health)) |
 
 You can also manage these in the app under **Settings**:
 
 - notification times and quiet hours
 - the Peloton connection
-- Apple Health import
+- Apple Health: automatic evening sync through an iPhone Shortcut (the app makes the key and lists the steps), and the full export import
 - per-integration permissions
 - clinician limits that override calculated targets
 - saved coach memories
@@ -245,7 +245,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | Docker images and the scheduler | Built and run locally against PostgreSQL |
 | **Peloton live API** | **Unverified.** Unofficial, reverse-engineered API; tested only against recorded fixtures. Peloton can change or block it at any time. CSV import from the Peloton website is the dependable fallback. |
 | **Open Food Facts, USDA, recipe import, AI providers** | Implemented against published APIs and tested with fixtures. Not yet exercised against the live services. |
-| Web Push on iPhone, the iOS Shortcut | Implemented to the standards. Not yet tested on a device. |
+| Web Push on iPhone, the Apple Health Shortcut | Implemented to the standards; the sync endpoint and key are covered by tests. Not yet tested on a device. |
 | Pocket ride coach page | Logic covered by unit tests. Checked in Chromium at iPhone size, light and dark, against local storage, including an Apple Health import of a small synthetic `export.zip`. **Not yet tested:** saving to artifact storage; the Google Calendar buttons (workouts and desk-break reminders); a full-size export on a real iPhone. |
 | Installable phone app | Calendar file, backup and restore covered by unit tests. Checked in Chromium at iPhone size from a local web server: manifest, setup, calendar file contents, backup, restore (and refusing a wrong file), and reopening offline through the service worker. **Not yet tested:** Add to Home Screen and opening the calendar file on a real iPhone (Safari isn't available here); the Pages deploy, which waits for Pages to be turned on. |
 
