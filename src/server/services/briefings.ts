@@ -5,11 +5,14 @@ import { GLOSSARY } from "@/core/training/glossary";
 import { getLevel } from "@/core/training/levels";
 import { comparisonKey, familyLabel } from "@/core/analytics/progress";
 import { searchGuide } from "@/core/training/classes";
+import { routineForSession } from "@/core/training/routines";
+import { trainerWorkout } from "@/core/training/trainer";
+import type { RoutineDef } from "@/core/types";
 import type { ClassSearch, SessionDetail, ShortOption } from "@/core/training/program";
 import { applyGuardrails } from "@/core/safety/guardrails";
 import { getLlm } from "@/integrations/llm";
 import { getProfile, getSafetyStatus, today as todayDate } from "./profile";
-import { getPlanForDate, getProgramState, latestCheckin, weekStats, weeklyReview, regenerateWeek, type PlannedRow } from "./training";
+import { gearOf, getPlanForDate, getProgramState, latestCheckin, weekStats, weeklyReview, regenerateWeek, type PlannedRow } from "./training";
 import { daySummary, currentTargets, recalibrateTargets, weightOverview, logsForDate } from "./nutrition";
 import { generateWeekMealPlan, getGroceryList, todaysMeals } from "./meals";
 import { getClassById } from "./classes";
@@ -35,11 +38,22 @@ export async function latestBriefing(kind: BriefingKind) {
   return rows[0] ? { date: rows[0].date, content: rows[0].content as Record<string, unknown> } : null;
 }
 
+/** The trainer's own workout for a strength or stretching session, with the user's gear and sore joints applied. */
+async function trainerFor(p: PlannedRow, detail: SessionDetail & { routineKey?: string; adjustmentNote?: string }) {
+  if (p.kind !== "strength" && p.kind !== "mobility") return null;
+  const [profile, st, safety] = await Promise.all([getProfile(), getProgramState(), getSafetyStatus()]);
+  const d = detail as typeof detail & { routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" };
+  const r = routineForSession({ kind: p.kind, minutes: p.targetMinutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
+  return r.main ? trainerWorkout(r.main, { light: Boolean(detail.adjustmentNote) }) : null;
+}
+
 export async function sessionView(p: PlannedRow) {
   const detail = p.detail as unknown as SessionDetail & { adjustmentNote?: string; swapNote?: string };
   const cls = p.recommendedClassId ? await getClassById(p.recommendedClassId) : null;
   const search = p.classSearch as unknown as ClassSearch | null;
+  const trainer = await trainerFor(p, detail);
   return {
+    trainer,
     id: p.id,
     date: p.date,
     kind: p.kind,

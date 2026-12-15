@@ -7,6 +7,7 @@ import { WorkoutHero, type SessionVM } from "@/components/workout-hero";
 import { RestTimer } from "@/components/rest-timer";
 import { routineForSession } from "@/core/training/routines";
 import { getExercise } from "@/core/training/exercises";
+import { videoSearchUrl } from "@/core/training/trainer";
 import type { RoutineDef, RoutineBlock } from "@/core/types";
 import { getProfile, getSafetyStatus } from "@/server/services/profile";
 import { gearOf, getProgramState } from "@/server/services/training";
@@ -50,6 +51,12 @@ function Routine({ r, label }: { r: RoutineDef; label: string }) {
                   {e.cues.length > 0 && <p className="text-slate">Think: {e.cues.join("; ")}.</p>}
                   {e.commonMistakes.length > 0 && <p className="text-slate">Avoid: {e.commonMistakes.join("; ")}.</p>}
                   {easier && <p>Too hard or uncomfortable? Do {easier.name.toLowerCase()} instead.</p>}
+                  <p>
+                    <a href={videoSearchUrl(e.name)} target="_blank" rel="noopener noreferrer" className="font-semibold text-spruce">
+                      Find a video of this move
+                    </a>{" "}
+                    <span className="text-slate">(a YouTube search; pick one from a qualified trainer)</span>
+                  </p>
                   {e.safetyNotes?.map((n) => (
                     <p key={n} className="text-alert">
                       {n}
@@ -97,7 +104,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
           Workouts are paused for safety. See the Today tab for details.
         </p>
       ) : (
-        <WorkoutHero s={s} primary />
+        <WorkoutHero s={s} primary guided />
       )}
       {r.warmup && <Routine r={r.warmup} label="Warm-up" />}
       {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} />}

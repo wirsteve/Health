@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import { zoneOf } from "@/lib/format";
 import { EffortScale } from "./effort-scale";
 import type { SessionDetail } from "@/core/training/program";
+import type { TrainerWorkout } from "@/core/training/trainer";
 
 export interface SessionVM {
   id: number;
@@ -21,6 +22,8 @@ export interface SessionVM {
   detail: SessionDetail & { adjustmentNote?: string; swapNote?: string; originalTitle?: string; routineKey?: string };
   class: { id: string; title: string; instructor: string | null; durationMin: number; difficulty: number | null; url: string; verified: boolean; demo: boolean } | null;
   searchGuide: string | null;
+  /** Strength and stretching days: the trainer's own workout, shown before any class. */
+  trainer?: TrainerWorkout | null;
   /** Other Peloton classes at the same effort, and optional extras, with search steps. */
   swaps?: OptionVM[];
   addOns?: OptionVM[];
@@ -52,7 +55,7 @@ function Options({ title, intro, list }: { title: string; intro?: string; list: 
 
 const DISCIPLINE: Record<string, string> = { ride: "cycling", strength: "strength", mobility: "stretching", yoga: "yoga", walk: "walking", meditation: "meditation" };
 
-export function WorkoutHero({ s, primary = true }: { s: SessionVM; primary?: boolean }) {
+export function WorkoutHero({ s, primary = true, guided = false }: { s: SessionVM; primary?: boolean; guided?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -106,9 +109,35 @@ export function WorkoutHero({ s, primary = true }: { s: SessionVM; primary?: boo
       {s.detail.adjustmentNote && <p className="mt-3 rounded-md bg-wash px-3 py-2 text-[14px]">{s.detail.adjustmentNote}</p>}
       {s.detail.swapNote && <p className="mt-3 rounded-md bg-wash px-3 py-2 text-[14px]">{s.detail.swapNote}</p>}
 
+      {s.trainer && (
+        <div className="mt-4">
+          <p className="font-semibold leading-snug">{s.trainer.intro}</p>
+          {!guided && (
+            <>
+              <ol className="mt-2 divide-y divide-line border-y border-line">
+                {s.trainer.moves.map((m, i) => (
+                  <li key={`${m.exerciseKey}-${i}`} className="flex items-baseline justify-between gap-3 py-2">
+                    <span className="font-medium">
+                      {i + 1}. {m.name}
+                      {m.load && <span className="block text-[13px] text-slate">{m.load}</span>}
+                    </span>
+                    <span className="num shrink-0 font-semibold">{m.dose}</span>
+                  </li>
+                ))}
+              </ol>
+              {!done && (
+                <Link href={`/training/session/${s.id}`} className="btn mt-3 w-full">
+                  Start the workout
+                </Link>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {s.class ? (
         <div className="mt-4 rounded-md border border-line p-3">
-          <p className="text-[13px] text-slate">{s.class.demo ? "Demo class (sample data — not a real Peloton class)" : "Suggested Peloton class"}</p>
+          <p className="text-[13px] text-slate">{s.class.demo ? "Demo class (sample data — not a real Peloton class)" : s.trainer ? "Rather follow a class? This Peloton one fits" : "Suggested Peloton class"}</p>
           <p className="mt-0.5 font-semibold leading-snug">{s.class.title}</p>
           <p className="text-[14px] text-slate">
             {s.class.instructor ?? "Peloton"}, {s.class.durationMin} min{s.class.difficulty ? `, difficulty ${s.class.difficulty.toFixed(1)}` : ""}
@@ -122,7 +151,7 @@ export function WorkoutHero({ s, primary = true }: { s: SessionVM; primary?: boo
       ) : (
         s.searchGuide && (
           <div className="mt-4 rounded-md border border-dashed border-line p-3 text-[14px]">
-            <p className="font-medium">Finding a class</p>
+            <p className="font-medium">{s.trainer ? "Rather follow a Peloton class?" : "Finding a class"}</p>
             <p className="hint mt-0.5">{s.searchGuide}</p>
           </div>
         )

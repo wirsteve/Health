@@ -129,6 +129,22 @@ details.ex>summary>small{flex:none;max-width:42%;color:var(--mute);font-size:15p
 details.ex[open]{padding-bottom:8px}
 details.ex>summary .load{display:block;text-align:left;color:var(--acc-ink);font-size:14px;font-weight:600}
 .chk span b{font-weight:700}
+/* the trainer's own workout */
+.coach-intro{font-weight:600;font-size:18px;line-height:1.35}
+.moves{list-style:none;padding:0;margin:8px 0 4px;counter-reset:mv;border-top:1px solid var(--line)}
+.move{counter-increment:mv;padding:14px 0 6px 40px;margin:0;border-bottom:1px solid var(--line);position:relative}
+.move::before{content:counter(mv);position:absolute;left:0;top:14px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 16px/28px var(--cond);text-align:center}
+.mv{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.mv b{font-size:18px;line-height:1.25}
+.dose{flex:none;font:700 22px/1 var(--cond);font-variant-numeric:tabular-nums}
+.move .load{color:var(--acc-ink);font-weight:600;margin:2px 0 0}
+.sets{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.set{display:block;position:relative;font-weight:600}
+.set input{position:absolute;opacity:0;width:1px;height:1px}
+.set span{display:flex;align-items:center;min-height:40px;padding:0 14px;border-radius:99px;border:2px solid var(--line);font-size:15px;cursor:pointer}
+.set input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.set input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+details.how{border-bottom:0}details.how>summary{min-height:40px;color:var(--mute);font-size:15px}
+.rest-timer{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));z-index:2;font:700 22px/1.2 var(--cond);background:var(--con);color:var(--con-ink);border-radius:14px;padding:12px 16px;margin:10px 0 0;text-align:center}.rest-timer:empty{display:none}
 .fav{border-left:3px solid var(--acc);padding:2px 0 2px 12px}
 ul.plain{list-style:none;padding:0}
 .note{background:var(--warn-wash);border-radius:12px;padding:10px 12px}

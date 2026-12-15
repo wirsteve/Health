@@ -29,6 +29,7 @@ import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
 import { PRINCIPLES } from "@/core/training/principles";
 import { EVIDENCE } from "@/core/evidence";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import { trainerWorkout, videoSearchUrl, type TrainerMove } from "@/core/training/trainer";
 import { FAMILY_ACTIVITIES, getFamilyActivity } from "@/core/training/family";
 import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
 import { toIcs, type CalEvent } from "./ics";
@@ -256,21 +257,57 @@ import {
     </form>`;
   }
 
+  /** The routine the plan picked for a session, with the user's dumbbells and sore joints applied. */
+  function routinesOf(date: ISODate, s: TodaySession) {
+    return routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb ? { dumbbellsLb: S.setup.dumbbellsLb } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
+  }
+  /** Strength and stretching days are led by the trainer; rides by a Peloton class. */
+  const coachLed = (s: TodaySession) => s.kind === "strength" || s.kind === "mobility";
+
+  /** Sets ticked off during a workout, kept until the page reloads. */
+  const ticked = new Set<string>();
+  function moveHtml(id: string, m: TrainerMove): string {
+    const ex = getExercise(m.exerciseKey);
+    const sets = Array.from({ length: m.sets }, (_, i) => {
+      const k = `${id}|${m.exerciseKey}|${i}`;
+      return `<label class="set"><input type="checkbox" data-set="${esc(k)}" data-rest="${m.restSec}"${ticked.has(k) ? " checked" : ""}><span>Set ${i + 1}</span></label>`;
+    }).join("");
+    return `<li class="move"><div class="mv"><b>${esc(m.name)}</b><span class="dose">${esc(m.dose)}</span></div>
+      ${m.load ? `<p class="load small">${esc(m.load.charAt(0).toUpperCase() + m.load.slice(1))}</p>` : ""}
+      <div class="sets" role="group" aria-label="Sets of ${esc(m.name)}">${sets}</div>
+      <details class="ex how"><summary><span>How to do it</span></summary>
+        ${ex ? `<ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol><p class="small">${ex.cues.map(esc).join(" ")}</p>` : ""}
+        ${m.easier ? `<p class="small">Too hard? Do <b>${esc(m.easier)}</b> instead.</p>` : ""}
+        <p class="small"><a href="${esc(videoSearchUrl(m.name))}" target="_blank" rel="noopener">Find a video of this move</a> <span class="mute">(a YouTube search, so check the video is from a qualified trainer)</span></p></details></li>`;
+  }
+  function coachHtml(date: ISODate, s: TodaySession): string {
+    const r = routinesOf(date, s);
+    if (!r.main) return "";
+    const w = trainerWorkout(r.main, { light: s.adjusted });
+    const id = `${date}#${s.slot}`;
+    return `<div class="coach"><p class="coach-intro">${esc(w.intro)}</p>
+      ${r.warmup ? `<details class="sub"><summary>Warm up first, about ${r.warmup.minutes} min</summary>${routineHtml(r.warmup, "Warm-up")}</details>` : ""}
+      <ol class="moves">${w.moves.map((m) => moveHtml(id, m)).join("")}</ol>
+      <p class="rest-timer" role="status" aria-live="polite" id="rest-${esc(id)}"></p>
+      ${r.cooldown ? `<details class="sub"><summary>Cool down after, about ${r.cooldown.minutes} min</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : ""}</div>`;
+  }
+
   function sessionBody(date: ISODate, s: TodaySession): string {
-    const r = routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb ? { dumbbellsLb: S.setup.dumbbellsLb } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
+    const r = routinesOf(date, s);
+    const led = coachLed(s) && !!r.main;
     const more = [
       s.kind === "ride" ? `<details class="sub"><summary>Before and after</summary><ul>${[...s.detail.warmup, ...s.detail.main.slice(1), ...s.detail.cooldown].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "",
-      s.kind !== "ride" && r.main ? `<details class="sub"><summary>No class? Follow this routine</summary>${routineHtml(r.warmup, "Warm-up")}${routineHtml(r.main, s.kind === "strength" ? "Routine" : "Stretches")}${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
+      led && s.classSearch ? `<details class="sub"><summary>Rather follow a Peloton class?</summary><p class="small mute">Same effort and length, with an instructor on screen.</p>${guideSteps(s.classSearch)}</details>` : "",
       s.kind === "ride" && r.cooldown ? `<details class="sub"><summary>Cool-down stretches</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
       s.detail.swaps?.length ? `<details class="sub"><summary>Not feeling the bike? Swap it</summary><p class="small mute">Same effort, different class. Log it on this row when you're done; the minutes count the same.</p>${options(s.detail.swaps)}</details>` : "",
       s.detail.addOns?.length ? `<details class="sub"><summary>${esc(s.detail.addOns.length === 1 ? s.detail.addOns[0]!.title : "Optional extras")}</summary>${options(s.detail.addOns, s.detail.addOns.length === 1)}</details>` : "",
       s.detail.shortOptions.length ? `<details class="sub"><summary>Short on time?</summary>${s.detail.shortOptions.map((o) => `<p><b>${esc(o.title)}.</b> ${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("")}</details>` : "",
     ].join("");
     return `${s.adjustmentNote ? `<p class="note">${esc(s.adjustmentNote)}</p>` : ""}
-      <p>${esc(s.detail.howHard.replace(/([^.])$/, "$1."))} ${esc(s.detail.talkTest)}</p>
-      ${s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : ""}
+      ${led ? coachHtml(date, s) : `<p>${esc(s.detail.howHard.replace(/([^.])$/, "$1."))} ${esc(s.detail.talkTest)}</p>`}
+      ${!led && s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : ""}
       ${s.detail.weightGuide ? `<h4>Which weights to grab</h4><ul class="small">${s.detail.weightGuide.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
-      <p class="small mute">${esc(s.detail.pelotonTips)}</p>
+      ${led ? "" : `<p class="small mute">${esc(s.detail.pelotonTips)}</p>`}
       ${s.kind === "strength" || s.kind === "mobility" ? `<p class="small">Kids around? This works on the living-room floor. Let them copy the moves or count your reps.</p>` : ""}
       ${more}${logForm(date, s)}`;
   }
@@ -617,6 +654,7 @@ import {
       <div class="readouts"><div><b>${main.targetMinutes}</b><span>minutes</span></div>${r ? `<div><b>${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}</b><span>effort of 10</span></div>` : ""}${res ? `<div><b>${res}</b><span>resistance</span></div>` : ""}</div>
       ${meter(main.rpeTarget)}
       <p class="talk">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard.replace(/([^.])$/, "$1."))}${then ? ` Then ${esc(then)}.` : ""}</p>
+      ${coachLed(main) ? (() => { const rr = routinesOf(sel, main).main; if (!rr) return ""; const w = trainerWorkout(rr, { light: main.adjusted }); return `<p class="plan">Your trainer's workout: ${w.moves.length} moves${w.rounds ? `, ${w.rounds} rounds` : ""}. No class needed.</p>`; })() : ""}
       ${cue && sel === today() ? `<p class="plan">${esc(cue.plan)}</p>` : ""}</section>`;
   }
 
@@ -1058,8 +1096,26 @@ import {
     }
   });
 
+  let restTimer: ReturnType<typeof setInterval> | null = null;
   document.addEventListener("change", async (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.dataset.set) {
+      const k = t.dataset.set;
+      if (t.checked) ticked.add(k); else ticked.delete(k);
+      const out = document.getElementById(`rest-${k.split("|")[0]}`);
+      if (restTimer) clearInterval(restTimer);
+      if (!out) return;
+      const restSec = Number(t.dataset.rest);
+      if (!t.checked || !restSec) { out.textContent = ""; return; }
+      let left = restSec;
+      out.textContent = `Rest ${left} seconds`;
+      restTimer = setInterval(() => {
+        left -= 1;
+        out.textContent = left > 0 ? `Rest ${left} seconds` : "Rest's up. Next set when you're ready.";
+        if (left <= 0 && restTimer) clearInterval(restTimer);
+      }, 1000);
+      return;
+    }
     if (t.id === "health" && t.files?.[0]) { void importHealthFile(t.files[0]); return; }
     if (t.id === "restore" && t.files?.[0]) {
       const restored = parseBackup(await t.files[0].text());
