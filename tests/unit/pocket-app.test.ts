@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { EMPTY_STATE, backupOf, ensureWeek, parseBackup, weekEvents, type PocketState } from "@/pocket/logic";
+import { EMPTY_STATE, backupOf, ensureWeek, isOnHold, liftScreeningHold, parseBackup, weekEvents, type PocketState } from "@/pocket/logic";
 import { foldLine, icsText, icsTime, toIcs } from "@/pocket/ics";
 
 const SETUP = { days: [1, 2, 3, 4, 6], restDay: 0, typicalMinutes: 20, busyDayMinutes: 10, startLevel: 1, workoutTime: "18:30" };
@@ -77,5 +77,25 @@ describe("backups", () => {
   it("fills in missing maps", () => {
     const r = parseBackup(JSON.stringify({ kind: "pocket-coach-backup", state: { v: 1, setup: null, safety: null } }));
     expect(r).toMatchObject({ weeks: {}, checkins: {}, logs: {} });
+  });
+});
+
+describe("no health questionnaire (D-037)", () => {
+  const safety = (level: string, limitations: string[]) => ({ level, reasons: ["old"], constraints: { maxIntensity: "light", avoidHeartRateTargets: false, avoidBreathHolding: false, avoidHighImpact: true, limitations }, cleared: false }) as unknown as PocketState["safety"];
+
+  it("lifts a pause or light cap left by an older answer, keeping sore joints", () => {
+    const held: PocketState = { ...fresh(), safety: safety("stop_and_see_clinician", ["knee_pain", "high_blood_pressure"]) };
+    expect(isOnHold(held)).toBe(true);
+    const s = liftScreeningHold(held);
+    expect(isOnHold(s)).toBe(false);
+    expect(s.safety).toMatchObject({ level: "proceed_with_constraints", reasons: [], constraints: { maxIntensity: "moderate", limitations: ["knee_pain"] } });
+    expect(liftScreeningHold({ ...fresh(), safety: safety("clearance_recommended", []) }).safety?.level).toBe("proceed");
+  });
+
+  it("leaves a plan without a hold alone", () => {
+    const s: PocketState = { ...fresh(), safety: safety("proceed_with_constraints", ["knee_pain"]) };
+    expect(liftScreeningHold(s)).toBe(s);
+    const none = fresh();
+    expect(liftScreeningHold(none)).toBe(none);
   });
 });

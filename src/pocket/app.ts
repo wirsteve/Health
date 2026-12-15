@@ -16,7 +16,7 @@ import { assessReadiness } from "@/core/training/readiness";
 import { routineForSession } from "@/core/training/routines";
 import { getExercise } from "@/core/training/exercises";
 import type { ClassSearch } from "@/core/training/program";
-import { EMPTY_SCREENING, evaluateScreening, type ScreeningAnswers } from "@/core/safety/screening";
+import { EMPTY_SCREENING, evaluateScreening } from "@/core/safety/screening";
 import { SYMPTOM_CODES } from "@/core/safety/symptoms";
 import { parsePelotonCsv } from "@/integrations/peloton/csv";
 import type { RoutineDef } from "@/core/types";
@@ -31,7 +31,7 @@ import { toIcs, type CalEvent } from "./ics";
 import type { ShortOption } from "@/core/training/program";
 import {
   EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
-  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -147,7 +147,7 @@ import {
         remoteReady = true;
         clearTimeout(timer);
         for (const doc of snap.docs) written.set(doc.id, JSON.stringify(doc.data() ?? {}));
-        S = ensureWeek(mergeRemote(S, snap.docs), today());
+        S = ensureWeek(liftScreeningHold(mergeRemote(S, snap.docs)), today());
         storeNote = "Saved privately to your Claude account, so it follows you between devices.";
         persist();
         render();
@@ -158,7 +158,7 @@ import {
   }
 
   // ---------------------------------------------------------------- state
-  let S: PocketState = ensureWeek(readLocal(), today());
+  let S: PocketState = ensureWeek(liftScreeningHold(readLocal()), today());
   type View = "today" | "week" | "food" | "you" | "progress" | "setup";
   let view = (location.hash.slice(1) || "today") as View;
   let sel: ISODate = today();
@@ -673,30 +673,13 @@ import {
       <section class="card"><h3>Your year, level by level</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
       ${connectSection()}
-      <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan and safety check</summary>${setupForm()}</details></section>
+      <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan</summary>${setupForm()}</details></section>
       <section class="card"><h3>Your data</h3><p class="small">${esc(storeNote)}</p>
         ${IN_CLAUDE ? "" : `<div class="row"><button class="btn ghost" data-act="backup">Download a backup</button><label class="file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label></div>
         ${backupHtml ? `<p class="small" role="status">${backupHtml}</p>` : ""}`}
         <button class="link danger" data-act="reset">Start over and erase everything</button><div id="reset-confirm"></div></section>`;
   }
 
-  const SAFETY_QS: [keyof ScreeningAnswers, string][] = [
-    ["chestPainWithExertion", "Chest pain or pressure when you're active"],
-    ["shortnessOfBreathAtRestOrMild", "Short of breath at rest or with light effort"],
-    ["dizzinessOrFainting", "Dizziness or fainting"],
-    ["palpitations", "A racing or irregular heartbeat"],
-    ["ankleSwelling", "Swollen ankles"],
-    ["calfPainWhenWalking", "Calf pain when walking"],
-    ["knownHeartMurmur", "A heart murmur you've been told about"],
-    ["unusualFatigue", "Unusual tiredness with everyday activities"],
-    ["knownHeartDisease", "Diagnosed heart disease"],
-    ["knownDiabetes", "Diagnosed diabetes"],
-    ["knownKidneyDisease", "Diagnosed kidney disease"],
-    ["highBloodPressure", "High blood pressure"],
-    ["heartRateAffectingMedication", "A medicine that changes your heart rate (such as a beta blocker)"],
-    ["recentSurgeryOrInjury", "Surgery or an injury in the last few months"],
-    ["doctorSaidOnlySupervisedExercise", "A clinician said to exercise only with supervision"],
-  ];
   const JOINTS = ["knee", "hip", "low_back", "shoulder", "neck", "ankle", "wrist"];
 
   function setupForm(): string {
@@ -705,9 +688,8 @@ import {
     const days = dayOrder.map((d) => `<label class="seg"><input type="checkbox" name="days" value="${d}"${st.days.includes(d) ? " checked" : ""}><span>${WEEKDAY_NAMES[d]!.slice(0, 3)}</span></label>`).join("");
     const rest = dayOrder.map((d) => `<option value="${d}"${st.restDay === d ? " selected" : ""}>${WEEKDAY_NAMES[d]}</option>`).join("");
     const pick = (name: string, vals: number[], cur: number) => `<select id="su-${name}" name="${name}">${vals.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${v} min</option>`).join("")}</select>`;
-    const qs = SAFETY_QS.map(([k, label]) => `<label class="chk"><input type="checkbox" name="q" value="${k}"> ${esc(label)}</label>`).join("");
-    const joints = JOINTS.map((j) => `<label class="seg"><input type="checkbox" name="joint" value="${j}"><span>${j.replace("_", " ")}</span></label>`).join("");
-    const prior = S.safety ? `<p class="small mute">Last check: ${esc(S.safety.reasons[0] ?? "")} Answer again to update it.</p>` : "";
+    const sore = new Set((S.safety?.constraints.limitations ?? []).map((l) => l.replace(/_pain$/, "")));
+    const joints = JOINTS.map((j) => `<label class="seg"><input type="checkbox" name="joint" value="${j}"${sore.has(j) ? " checked" : ""}><span>${j.replace("_", " ")}</span></label>`).join("");
     return `<form id="setup">
       <h3>Your week</h3>
       <fieldset><legend>Days you can work out</legend><div class="segs seven">${days}</div></fieldset>
@@ -723,19 +705,16 @@ import {
       <fieldset><legend>Dumbbell pairs you own (lb)</legend><div class="segs">${DUMBBELL_SIZES_LB.map((n) => `<label class="seg"><input type="checkbox" name="db" value="${n}"${st.dumbbellsLb?.includes(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
       <p class="small mute">Tick every pair, or none. Weights come in after four weeks of learning the moves without them.</p>
       <fieldset><legend>Peloton classes besides the bike</legend>${PELOTON_EXTRAS.map((x) => `<label class="chk"><input type="checkbox" name="extra" value="${x.key}"${(st.extras ?? ALL_EXTRAS).includes(x.key) ? " checked" : ""}> <span><b>${esc(x.label)}.</b> ${esc(x.what)}</span></label>`).join("")}</fieldset>
-      <h3>Safety check</h3>
-      <p class="small mute">Tick anything that applies. Only the result is saved, not your answers. This is a screening, not a diagnosis.</p>${prior}
-      <label class="chk"><input type="checkbox" name="active"> I've exercised at least 3 days a week for the last 3 months</label>
-      ${qs}
-      <label class="chk"><input type="checkbox" name="bpok"> My blood pressure is under control (if you ticked high blood pressure)</label>
+      <h3>Anything sore?</h3>
       <fieldset><legend>Joints that give you trouble</legend><div class="segs">${joints}</div></fieldset>
+      <p class="small mute">The plan skips moves that load these.</p>
       <button class="btn wide">${S.setup ? "Save changes" : "Build my plan"}</button>
     </form>`;
   }
 
   function setupView(): string {
     return `<p class="kicker">Ride coach</p><h1>Let's build your plan</h1>
-      <p class="lede">Pick your days and answer a short safety check. Then each day this tells you which Peloton class to take, and how hard to go.</p>
+      <p class="lede">Pick your days and your gear. Then each day this tells you which Peloton class to take, and how hard to go.</p>
       ${installHint(true)}${setupForm()}`;
   }
 
@@ -800,15 +779,12 @@ import {
     } else if (f.id === "setup") {
       const days = fd.getAll("days").map(Number);
       if (days.length < 2) { flash = "Pick at least two days."; render(); return; }
-      const qs = new Set(fd.getAll("q").map(String));
-      const answers: ScreeningAnswers = { ...EMPTY_SCREENING, currentlyActive: fd.get("active") === "on", jointProblems: fd.getAll("joint").map(String), highBloodPressureControlled: fd.get("bpok") === "on" };
-      for (const [k] of SAFETY_QS) (answers as unknown as Record<string, boolean>)[k] = qs.has(k);
-      answers.bloodPressureMedication = false;
-      const res = evaluateScreening(answers);
+      // No health questionnaire (the owner's choice, D-037): only sore joints shape the plan.
+      const res = evaluateScreening({ ...EMPTY_SCREENING, jointProblems: fd.getAll("joint").map(String) });
       const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
       const first = !S.setup;
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
-      if (first || res.level === "stop_and_see_clinician") location.hash = "today";
+      if (first) location.hash = "today";
     }
   });
 
@@ -897,7 +873,7 @@ import {
       if (!restored) { backupHtml = esc("That isn't a backup from this app, so nothing changed."); render(); return; }
       backupHtml = "";
       sel = today();
-      update(restored, "Backup restored.");
+      update(liftScreeningHold(restored), "Backup restored.");
       return;
     }
     if (t.id === "su-cue") {

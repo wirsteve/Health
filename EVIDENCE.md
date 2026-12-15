@@ -8,7 +8,7 @@ The app uses these sources to set conservative defaults for a healthy beginner. 
 
 | Rule | Where | Source |
 |---|---|---|
-| **Onboarding screening.** Asks about current activity, known heart, metabolic or kidney disease, and symptoms. Recommends medical clearance before going past light-to-moderate exercise when the ACSM algorithm says so. Until clearance is confirmed, plans stay light. | `core/safety/screening.ts` | ACSM preparticipation screening (Riebe et al., 2015) |
+| **Onboarding screening.** Asks about current activity, known heart, metabolic or kidney disease, and symptoms. Recommends medical clearance before going past light-to-moderate exercise when the ACSM algorithm says so. Until clearance is confirmed, plans stay light. The phone app no longer asks these questions (the owner's choice, D-037); it asks only about sore joints, and the server app keeps the full screening. | `core/safety/screening.ts` | ACSM preparticipation screening (Riebe et al., 2015) |
 | **Red-flag symptoms.** The following stop exercise advice immediately and direct to emergency care (911): chest pain or pressure, pain spreading to arm, jaw, neck or back, fainting, stroke signs, severe breathlessness. | `core/safety/symptoms.ts` | AHA warning signs of heart attack and stroke |
 | **Urgent symptoms.** These pause training until you confirm you've been checked: palpitations, dizziness, unusual breathlessness, calf swelling, dark urine with severe muscle pain. | same | AHA warning signs; ACSM Guidelines 11th ed. |
 | **Caution symptoms.** Sharp or joint pain and illness switch to rest or mobility. | same | ACSM Guidelines 11th ed. |

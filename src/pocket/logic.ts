@@ -514,3 +514,20 @@ export function parseBackup(text: string): PocketState | null {
   if (st.v !== 1 || !isMap(st.weeks) || !isMap(st.checkins) || !isMap(st.logs) || !isMap(st.health) || !isMap(st.breaks)) return null;
   return { ...EMPTY_STATE, ...st, weeks: st.weeks ?? {}, checkins: st.checkins ?? {}, logs: st.logs ?? {} } as PocketState;
 }
+
+// ---------------------------------------------------------------- no questionnaire
+
+/**
+ * The phone app no longer asks health questions (the owner's choice, D-037).
+ * A pause or a light-intensity cap left by an older answer is lifted; sore
+ * joints still steer exercise choice.
+ */
+export function liftScreeningHold(s: PocketState): PocketState {
+  const sf = s.safety;
+  if (!sf || (sf.level !== "stop_and_see_clinician" && sf.level !== "clearance_recommended")) return s;
+  const limitations = sf.constraints.limitations.filter((l) => l.endsWith("_pain"));
+  return {
+    ...s,
+    safety: { ...sf, level: limitations.length ? "proceed_with_constraints" : "proceed", reasons: [], constraints: { ...sf.constraints, maxIntensity: "moderate", limitations }, cleared: false },
+  };
+}
