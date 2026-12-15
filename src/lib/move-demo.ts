@@ -15,6 +15,12 @@ export type Joint = "hip" | "shoulder" | "head" | "elbow" | "hand" | "knee" | "a
 export interface Pose {
   /** Hip to shoulder. */
   trunk: number;
+  /**
+   * How far the back bows away from a straight line, at its middle. Positive
+   * rounds toward the trunk direction minus 90° (on hands and knees facing
+   * right: up, as in "cat"), negative the other way ("cow"). Default 0.
+   */
+  spine?: number;
   /** Neck and head. Defaults to the trunk. */
   head?: number;
   /** Near arm (side view) or the arm on screen right (front view): upper arm, forearm. */
@@ -75,6 +81,8 @@ export function skeleton(view: MoveDemo["view"], p: Pose): Record<string, P> {
   const hp2 = view === "front" ? add(hip, p.trunk - 90, L.hipHalf) : hip;
   const footLen = view === "front" ? L.footFront : L.foot;
   const neck = add(top, head, L.neck);
+  // Points along the back, pushed sideways by the spine's bow (a parabola, 0 at the hip and shoulder).
+  const bow = (t: number) => add({ x: hip.x + (top.x - hip.x) * t, y: hip.y + (top.y - hip.y) * t }, p.trunk - 90, (p.spine ?? 0) * 4 * t * (1 - t));
   const elbow = add(sh1, p.arm[0], L.uArm);
   const hand = add(elbow, p.arm[1], L.fArm);
   const elbow2 = add(sh2, arm2[0], L.uArm);
@@ -86,7 +94,7 @@ export function skeleton(view: MoveDemo["view"], p: Pose): Record<string, P> {
   const ankle2 = add(knee2, leg2[1], L.shin);
   const toe2 = add(ankle2, leg2[2], footLen);
   return {
-    hip, shoulder: top, sh1, sh2, hp1, hp2, neck, head: add(neck, head, L.headR),
+    hip, sp1: bow(1 / 3), sp2: bow(2 / 3), shoulder: top, sh1, sh2, hp1, hp2, neck, head: add(neck, head, L.headR),
     elbow, hand, elbow2, hand2, knee, ankle, toe, knee2, ankle2, toe2,
     bell: add(hand, p.arm[1], 8), db1: add(hand, p.arm[1], 1), db2: add(hand2, arm2[1], 1),
   };
@@ -107,6 +115,7 @@ function mix(a: Pose, b: Pose, t: number): Pose {
   const m2 = <T extends number[]>(x: T, y: T) => x.map((v, i) => lerp(v, y[i]!, t)) as T;
   return {
     trunk: lerp(a.trunk, b.trunk, t),
+    ...(a.spine || b.spine ? { spine: lerp(a.spine ?? 0, b.spine ?? 0, t) } : {}),
     head: lerp(a.head ?? a.trunk, b.head ?? b.trunk, t),
     arm: m2(a.arm, b.arm),
     ...(a.arm2 || b.arm2 ? { arm2: m2(a.arm2 ?? a.arm, b.arm2 ?? b.arm) } : {}),
@@ -140,7 +149,7 @@ function parts(view: MoveDemo["view"]): Part[] {
         { keys: ["shoulder", "elbow2", "hand2"], width: 6, far: true },
         { keys: ["hip", "knee2", "ankle2", "toe2"], width: 8, far: true },
         { keys: ["hip", "knee", "ankle", "toe"], width: 8 },
-        { keys: ["hip", "shoulder"], width: 11 },
+        { keys: ["hip", "sp1", "sp2", "shoulder"], width: 11 },
         { keys: ["shoulder", "neck"], width: 5 },
         { keys: ["shoulder", "elbow", "hand"], width: 6 },
       ];

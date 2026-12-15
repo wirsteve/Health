@@ -88,9 +88,9 @@ export const WARMUP: Record<string, MoveDemo> = {
     pause: 0.6,
     frames: [
       // Cat: breathe out, round up, chin tucked toward the chest.
-      with_(FOURS, { trunk: 76, head: 150 }),
+      with_(FOURS, { trunk: 77, spine: 7, head: 165 }),
       // Cow: breathe in, belly drops, chest and gaze lift gently.
-      with_(FOURS, { trunk: 80, head: 60 }),
+      with_(FOURS, { trunk: 80, spine: -6, head: 55 }),
     ],
   },
   childs_pose: {

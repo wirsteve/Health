@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoSvg, FLOOR_Y, placed, frameBox } from "@/lib/move-demo";
+import { demoSvg, FLOOR_Y, placed, frameBox, skeleton, type Pose } from "@/lib/move-demo";
 import { DEMOS } from "@/lib/demos";
 import { EXERCISES } from "@/core/training/exercises";
 
@@ -41,5 +41,18 @@ describe("move drawings", () => {
   it("escapes the move's name", () => {
     const d = Object.values(DEMOS)[0]!;
     expect(demoSvg(d, `A "move" <b>`)).toContain("A &quot;move&quot; &lt;b&gt;");
+  });
+
+  it("a bent spine bows the back up or down and leaves the ends where they were", () => {
+    const fours: Pose = { trunk: 90, arm: [180, 180], leg: [180, 270, 270], at: { j: "hip", x: 0, y: 0 } };
+    const flat = skeleton("side", fours);
+    const cat = skeleton("side", { ...fours, spine: 7 });
+    const cow = skeleton("side", { ...fours, spine: -6 });
+    expect(flat.sp1!.y).toBeCloseTo(0);
+    expect(cat.sp1!.y).toBeLessThan(-5); // up on screen
+    expect(cow.sp2!.y).toBeGreaterThan(4); // the belly drops
+    expect(cat.shoulder).toEqual(flat.shoulder);
+    expect(cat.hip).toEqual(flat.hip);
+    expect(DEMOS.cat_cow!.frames.map((f) => Math.sign(f.spine ?? 0))).toEqual([1, -1]);
   });
 });

@@ -25,11 +25,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A personal trainer on strength and stretching days: both apps now lead with the coach's own workout (moves, sets × reps, rest, easier versions and how-to steps), with a Peloton class as the alternative. The phone app has tickable sets and a rest countdown; the hosted app has a "Start the workout" page. Each move links to a YouTube search for it. A check-in that softens the day says "Go light today" (`src/core/training/trainer.ts`, D-043).
 - Moving drawings for every exercise: a simple figure shows the start and finish of each move. Moves you haven't done yet are marked "New move" and open with the drawing and steps; after that they sit under "Show me how". Reduced-motion users see the two positions side by side (`src/lib/move-demo.ts`, `src/lib/demos/`, D-045).
 - "How did it feel?" after every strength move, in both apps: two "too easy" answers in a row add reps (then the harder version), one "too hard" takes reps off (then the easier version). Sore joints, missing gear and the plan's own schedule still decide which harder versions are allowed. The hosted app stores the answers in a new `move_feedback` table (migration `0005`), logs a decision when one changes the next workout, and includes them in the export (`src/core/training/move-feel.ts`, D-046).
+- "Your moves" on the phone app's You tab: each move you've rated, how many answers, the last one, and what happens to it next time.
 - Phone app data safety: damaged saves are repaired piece by piece instead of breaking the app, an unreadable save is kept aside, a failed save shows a warning, two open copies don't overwrite each other, and the installed app reminds you to make a backup every two weeks (D-047).
 - Kettlebell support: setup asks for its weight; strength days use a kettlebell deadlift from level 3 and swings on upper-body days from level 5, never with a sore lower back or shoulder (`src/core/training/equipment.ts`, D-044, Jay 2011, Lake & Lauder 2012).
 
 ### Changed
 
+- Clearer drawings for cat-cow (the back now visibly rounds and arches; the drawing engine has a bendable spine), the knee side plank (hips down, then lifted into a straight line) and the face-down Y raise (a bigger arm lift).
 - The trainer's workout opens with what it is ("6 moves. Rest about 60 seconds between sets."), not "Today I'm your coach".
 
 ### Fixed

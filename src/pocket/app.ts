@@ -32,7 +32,7 @@ import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/v
 import { trainerWorkout, videoSearchUrl, type TrainerMove } from "@/core/training/trainer";
 import { FAMILY_ACTIVITIES, getFamilyActivity } from "@/core/training/family";
 import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
-import { stepsFrom, withFeel, type Feel } from "@/core/training/move-feel";
+import { feltBlock, stepsFrom, withFeel, type Feel } from "@/core/training/move-feel";
 import { demoSvg } from "@/lib/move-demo";
 import { getDemo } from "@/lib/demos";
 import { toIcs, type CalEvent } from "./ics";
@@ -887,6 +887,7 @@ import {
       <div class="figs big"><div><b>${done.length}</b><span>workouts</span></div><div><b>${total}</b><span>minutes</span></div><div><b>${cur}</b><span>level of 10</span></div></div>
       <section class="card"><h3>Minutes each week</h3>${bars ? `<p class="small mute"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars}` : `<p class="mute">Your weeks show up here.</p>`}</section>
       <section class="card"><h3>Your year</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
+      ${movesCard()}
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
       <section class="card" id="why"><details class="sub"><summary>Why this plan works</summary>
         ${PRINCIPLES.map((p) => `<h4>${esc(p.title)}</h4><p>${esc(p.text)}</p><p class="small mute">${p.evidence.map((id) => esc(EVIDENCE[id]!.short)).join("; ")}</p>`).join("")}
@@ -899,6 +900,23 @@ import {
         ${IN_CLAUDE ? "" : `<div class="row"><button class="btn ghost" data-act="backup">Download a backup</button><label class="file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label></div>
         ${backupHtml ? `<p class="small" role="status">${backupHtml}</p>` : ""}`}
         <button class="link danger" data-act="reset">Start over and erase everything</button><div id="reset-confirm"></div></section>`;
+  }
+
+  /** Each move the user has rated, and what their answers do next time. */
+  function movesCard(): string {
+    const hist = feelHistory(S, addDays(today(), 1));
+    const keys = [...new Set(Object.values(S.feel ?? {}).flatMap((m) => Object.keys(m)))].sort((a, b) => hist(b).length - hist(a).length);
+    if (!keys.length) return "";
+    const lim = new Set(S.safety?.constraints.limitations ?? []);
+    const rows = keys.slice(0, 10).map((k) => {
+      const ex = getExercise(k);
+      const h = hist(k);
+      if (!ex || !h.length) return "";
+      const base = { exerciseKey: k, sets: ex.dose.sets, restSec: 0, ...(ex.dose.reps !== undefined ? { reps: ex.dose.reps } : { seconds: ex.dose.seconds ?? 20 }) };
+      const next = feltBlock(base, hist, lim).note ?? "Same as planned.";
+      return `<li><b>${esc(ex.name)}</b> <span class="small mute">${plural(h.length, "answer")}, last ${esc(FEEL_LABEL[h[h.length - 1]!].toLowerCase())}</span><br><span class="small">Next time: ${esc(next.charAt(0).toLowerCase() + next.slice(1))}</span></li>`;
+    }).join("");
+    return `<section class="card"><h3>Your moves</h3><p class="small mute">How your "how did it feel" answers are shaping each move. Two "too easy" in a row adds a little; one "too hard" takes a little off.</p><ul class="plain moves-you">${rows}</ul></section>`;
   }
 
   const JOINTS = ["knee", "hip", "low_back", "shoulder", "neck", "ankle", "wrist"];

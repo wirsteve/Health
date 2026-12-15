@@ -73,8 +73,8 @@ export const UPPER: Record<string, MoveDemo> = {
     tempo: 1.2,
     pause: 1.2,
     frames: [
-      { ...PRONE, arm: [88, 88] },
-      { ...PRONE, arm: [77, 77] },
+      { ...PRONE, arm: [90, 90] },
+      { ...PRONE, arm: [72, 72] },
     ],
   },
   /** Seen from above, face down: hovering arms sweep from the hips, out to the sides and up overhead, and back. */

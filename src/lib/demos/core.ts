@@ -64,17 +64,19 @@ export const CORE: Record<string, MoveDemo> = {
     ],
   },
   /**
-   * Seen from the front: lying on one side, propped on the forearm, knees bent.
-   * The hips lift until the body is straight from head to knees, and hold.
+   * Seen from the front: lying on one side, propped on the forearm with the
+   * elbow under the shoulder, knees down and feet behind, top hand on the hip.
+   * The hips start on the floor and lift until the body is straight from head
+   * to knees, then hold.
    */
   knee_side_plank: {
-    view: "front",
+    view: "side",
     props: [{ k: "mat" }],
-    tempo: 1.2,
-    pause: 1.6,
+    tempo: 1.4,
+    pause: 1.8,
     frames: [
-      { trunk: 58, head: 64, arm: [180, 90], arm2: [233, 233], leg: [265, 85, 85], leg2: [265, 85, 85], at: ELBOW },
-      { trunk: 70, arm: [180, 90], arm2: [245, 245], leg: [250, 70, 70], leg2: [250, 70, 70], at: ELBOW },
+      { trunk: 57, head: 62, arm: [180, 90], arm2: [235, 268], leg: [270, 270, 270], at: ELBOW },
+      { trunk: 72.4, head: 76, arm: [180, 90], arm2: [240, 272], leg: [252.4, 270, 270], at: ELBOW },
     ],
   },
 };
