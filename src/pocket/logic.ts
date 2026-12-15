@@ -17,6 +17,7 @@ import { DESK_BREAK_GOAL, breaksForDay, type DeskBreak } from "@/core/training/d
 import { ALL_EXTRAS, type PelotonExtra } from "@/core/training/variety";
 import { searchGuide } from "@/core/training/classes";
 import { getCue } from "@/core/training/adherence";
+import type { Feel } from "@/core/training/move-feel";
 
 export interface Setup {
   /** 0 = Sunday … 6 = Saturday */
@@ -121,6 +122,10 @@ export interface PocketState {
   breaks?: Record<ISODate, number>;
   /** Desk-break reminders were added to the calendar. */
   breakReminders?: boolean;
+  /** How each move felt, by session (`${date}#${slot}`) and exercise key. */
+  feel?: Record<string, Record<string, Feel>>;
+  /** The last day a backup file was saved. */
+  backedUpAt?: ISODate;
 }
 
 export const EMPTY_STATE: PocketState = { v: 1, setup: null, safety: null, weeks: {}, checkins: {}, logs: {} };
@@ -537,7 +542,94 @@ export function parseBackup(text: string): PocketState | null {
   const st = b.state;
   const isMap = (v: unknown) => v === undefined || (typeof v === "object" && v !== null && !Array.isArray(v));
   if (st.v !== 1 || !isMap(st.weeks) || !isMap(st.checkins) || !isMap(st.logs) || !isMap(st.health) || !isMap(st.breaks)) return null;
-  return { ...EMPTY_STATE, ...st, weeks: st.weeks ?? {}, checkins: st.checkins ?? {}, logs: st.logs ?? {} } as PocketState;
+  return repairState(st);
+}
+
+// ---------------------------------------------------------------- repair
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const FEELS: readonly Feel[] = ["easy", "right", "hard"];
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const num = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+
+/** Keep only the entries of a map whose key and value pass a check. */
+function keep<T>(v: unknown, ok: (k: string, x: unknown) => boolean): Record<string, T> {
+  if (!isRecord(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([k, x]) => ok(k, x))) as Record<string, T>;
+}
+
+/**
+ * Saved data as it comes back from storage, a backup or another device, made
+ * safe to use: anything malformed is dropped rather than crashing the app,
+ * and a setup that can't be read sends the user back to setup with their
+ * history intact. Valid data passes through unchanged.
+ */
+export function repairState(raw: unknown): PocketState {
+  if (!isRecord(raw)) return { ...EMPTY_STATE };
+  const su = raw.setup;
+  const setupOk =
+    isRecord(su) &&
+    Array.isArray(su.days) &&
+    su.days.every((d) => num(d, 0, 6)) &&
+    num(su.restDay, 0, 6) &&
+    num(su.typicalMinutes, 5, 240) &&
+    num(su.busyDayMinutes, 5, 240) &&
+    num(su.startLevel, 1, 10) &&
+    (su.dumbbellsLb === undefined || (Array.isArray(su.dumbbellsLb) && su.dumbbellsLb.every((n) => num(n, 1, 100)))) &&
+    (su.kettlebellLb === undefined || su.kettlebellLb === null || num(su.kettlebellLb, 1, 100));
+  const logs = keep<LogEntry>(raw.logs, (_k, l) => isRecord(l) && typeof l.date === "string" && ISO.test(l.date) && (l.status === "done" || l.status === "skipped") && num(l.minutes, 0, 1440) && (l.slot === null || num(l.slot, 0, 9)) && typeof l.title === "string");
+  const feel: Record<string, Record<string, Feel>> = {};
+  for (const [k, m] of Object.entries(isRecord(raw.feel) ? raw.feel : {})) {
+    if (!ISO.test(k.slice(0, 10))) continue;
+    const good = keep<Feel>(m, (_e, f) => FEELS.includes(f as Feel));
+    if (Object.keys(good).length) feel[k] = good;
+  }
+  const out: PocketState = {
+    ...(raw as Partial<PocketState>),
+    v: 1,
+    setup: setupOk ? (su as unknown as Setup) : null,
+    safety: isRecord(raw.safety) && isRecord(raw.safety.constraints) && Array.isArray(raw.safety.constraints.limitations) ? (raw.safety as unknown as SafetyOutcome) : null,
+    weeks: keep<WeekRecord>(raw.weeks, (k, w) => ISO.test(k) && isRecord(w) && num(w.level, 1, 10)),
+    checkins: keep<CheckIn>(raw.checkins, (k, c) => ISO.test(k) && isRecord(c) && typeof c.status === "string"),
+    logs,
+  };
+  // Optional maps stay absent when the saved state never had them.
+  if (raw.health !== undefined) out.health = keep<HealthDay>(raw.health, (k, h) => ISO.test(k) && isRecord(h));
+  if (raw.breaks !== undefined) out.breaks = keep<number>(raw.breaks, (k, n) => ISO.test(k) && num(n, 0, 50));
+  if (raw.calendar !== undefined) out.calendar = keep<boolean>(raw.calendar, (k, b) => ISO.test(k) && typeof b === "boolean");
+  if (raw.feel !== undefined) out.feel = feel;
+  if (raw.habits !== undefined && !(isRecord(raw.habits) && Array.isArray(raw.habits.kept) && Array.isArray(raw.habits.skipped) && Array.isArray(raw.habits.done))) delete out.habits;
+  if (out.backedUpAt !== undefined && !(typeof out.backedUpAt === "string" && ISO.test(out.backedUpAt))) delete out.backedUpAt;
+  return out;
+}
+
+// ---------------------------------------------------------------- how moves felt
+
+/** Answers for each exercise from sessions before a date, oldest first. */
+export function feelHistory(s: PocketState, before: ISODate): (exerciseKey: string) => Feel[] {
+  const rows = Object.entries(s.feel ?? {})
+    .filter(([k]) => k.slice(0, 10) < before)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return (exerciseKey) => rows.flatMap(([, m]) => (m[exerciseKey] ? [m[exerciseKey]!] : []));
+}
+
+/** Record (or clear, with null) how a move felt in one session. */
+export function setFeel(s: PocketState, sessionKey: string, exerciseKey: string, f: Feel | null): PocketState {
+  const all = { ...(s.feel ?? {}) };
+  const m = { ...(all[sessionKey] ?? {}) };
+  if (f) m[exerciseKey] = f;
+  else delete m[exerciseKey];
+  if (Object.keys(m).length) all[sessionKey] = m;
+  else delete all[sessionKey];
+  return { ...s, feel: all };
+}
+
+/** Time for a backup: some history worth keeping, and none saved in the last two weeks. */
+export function backupDue(s: PocketState, today: ISODate): boolean {
+  if (!s.setup) return false;
+  const done = Object.values(s.logs).filter((l) => l.status === "done").length;
+  if (done < 4) return false;
+  return !s.backedUpAt || daysBetween(s.backedUpAt, today) >= 14;
 }
 
 // ---------------------------------------------------------------- no questionnaire

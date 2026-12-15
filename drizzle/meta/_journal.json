@@ -36,6 +36,13 @@
       "when": 1797344305651,
       "tag": "0004_past_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797354731699,
+      "tag": "0005_silly_the_fallen",
+      "breakpoints": true
     }
   ]
 }

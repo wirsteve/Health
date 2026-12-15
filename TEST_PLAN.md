@@ -37,6 +37,8 @@ CI (`.github/workflows/ci.yml`) runs every suite on each push and pull request. 
 | `pocket-app.test.ts` | Installed phone app: calendar file times (floating, rolling past midnight), text escaping, 75-octet line folding that never splits a character, alarms and repeating desk-break events; the week's events start at the usual time, run back to back, skip rest days and give nothing during a safety hold; backups round-trip and anything that isn't one is refused; a pause or light cap from an older health answer is lifted while sore joints are kept. |
 | `peloton-history.test.ts` | Peloton favorites: a class's length is stripped from its title; instructors are ranked per discipline and need at least two classes; class types need two; the usual length is the median; classes outside the last year, in the future or with no length are ignored. `pocket.test.ts` also checks the instructor is kept on import and added to rows imported without one. |
 | `move-demo.test.ts` | Move drawings: every exercise has one and every drawing is for a real exercise; two or more positions pinned at the same joint; no body part goes through the floor; the markup has an animated and a still version, screen-reader labels, a 4:3 frame and no NaN; the move's name is escaped. `pnpm exec tsx scripts/demo-sheet.ts [keys]` writes a preview sheet for checking drawings by eye. |
+| `move-feel.test.ts` | The trainer listens: one easy answer changes nothing, two in a row add a step, a hard answer takes one off; reps and seconds stay in range; past the top or bottom the move swaps to its harder or easier version and then follows that move's own answers; it never swaps into a move flagged for a sore joint, needing other gear or held back by the plan (the kettlebell deadlift never becomes a swing); swapping straight back keeps the original at its top dose; only strength routines change, nothing is duplicated, and an unchanged routine is returned as is. |
+| `pocket-repair.test.ts` | Phone app data safety: a healthy state comes back unchanged; anything that isn't a saved state starts fresh; a broken setup is dropped; damaged logs, weeks, desk-break counts, answers and backup dates are dropped one by one while the rest is kept; backups still refuse other files and repair the rest. "How did it feel" answers are set, changed and cleared, and only earlier days count, oldest first. The backup reminder waits for four workouts and comes back two weeks after the last backup. |
 | `trainer.test.ts` | The trainer's workout: doses read like a coach ("2 × 8", "1 × 30 sec each side"); the busy-day routine becomes rounds with rest and easier versions; a lighter day says "go light"; every move of every strength and stretching routine is covered; video links are YouTube searches and the evidence ids are real. |
 | `family.test.ts` | Family activities: unique keys, at least five minutes, real evidence ids, no nut words and no targets or calories; the parents principle cites the parenthood review. |
 | `cron-auth.test.ts` | The cron endpoint accepts only the exact bearer secret and stays closed with no secret or a short one. |
@@ -75,6 +77,10 @@ Each test runs on a freshly migrated database.
 - **One-time setup link (`setup-link.test.ts`).**
   - A wrong code or a passphrase under 10 characters is refused; the right code sets the passphrase once, stored only as a hash.
   - A second claim is refused and doesn't change the passphrase; an `APP_PASSPHRASE_HASH` variable takes precedence and turns setup off.
+- **How moves felt (`move-feel.test.ts`).**
+  - Two "too easy" answers on earlier sessions add 2 reps to today's move, with a note, and log a decision; one answer alone changes nothing; today's own answer waits for the next session; taking an answer back undoes the change.
+  - Answers are refused for a future session, an unknown move or a missing workout.
+  - Answers are in the data export and are erased with training data.
 - **Sign-in sessions (`sessions.test.ts`).**
   - A token works only while its session is active; ending it refuses the same token.
   - Tampered tokens, unknown ids, tokens without an id and expired sessions are refused.
@@ -94,12 +100,13 @@ This is a single serial journey through the production build. It runs with an iP
 3. The full onboarding wizard, including choosing dumbbell sizes and connecting Peloton, builds the first week.
 4. The Peloton password appears nowhere in the export or integration data.
 5. Today: the check-in adapts the session; demo classes are labelled and have no "Open in Peloton" link.
-6. Nutrition: describe a meal, estimate it, add it.
-7. Coach: "15 minutes", "what is resistance" and similar questions get rule-based answers.
-8. "I have chest pain" produces the stop-and-call-911 reply (the test waits for the reply itself, not the footer) and pauses workouts.
-9. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
-10. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
-11. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
+6. A strength session seeded for today asks "How did it feel?" for each move; "Too easy" saves, shows what happens next and is still chosen after a reload. A session three days ahead shows no buttons, and the API refuses an answer for it.
+7. Nutrition: describe a meal, estimate it, add it.
+8. Coach: "15 minutes", "what is resistance" and similar questions get rule-based answers.
+9. "I have chest pain" produces the stop-and-call-911 reply (the test waits for the reply itself, not the footer) and pauses workouts.
+10. Meals: the plan contains no nut ingredients, and the grocery list is grouped by department.
+11. Progress and Settings render; "Send a test notification" records a notification; the export contains no secrets.
+12. Settings lists this device; Sign out ends the session, and replaying the old cookie gets 401.
 
 ## Manual checks (need real accounts or devices)
 

@@ -32,6 +32,7 @@ import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/v
 import { trainerWorkout, videoSearchUrl, type TrainerMove } from "@/core/training/trainer";
 import { FAMILY_ACTIVITIES, getFamilyActivity } from "@/core/training/family";
 import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
+import { stepsFrom, withFeel, type Feel } from "@/core/training/move-feel";
 import { demoSvg } from "@/lib/move-demo";
 import { getDemo } from "@/lib/demos";
 import { toIcs, type CalEvent } from "./ics";
@@ -39,7 +40,7 @@ import { addPerson, labelOf, parsePeople, removePerson, renamePerson, storageKey
 import type { ShortOption } from "@/core/training/program";
 import {
   EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
-  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold, dayStatus, pastClasses,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold, dayStatus, pastClasses, repairState, feelHistory, setFeel, backupDue,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -78,15 +79,28 @@ import {
   let storeNote = IN_CLAUDE ? "Saved in this browser only." : PHONE_NOTE;
   const written = new Map<string, string>();
 
+  /** Set when this phone refused the last save (storage full, or blocked as in private browsing). */
+  let saveFailed = false;
   function readLocal(id = people.active): PocketState {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(keyOf(id)); } catch { /* storage blocked: start fresh */ }
+    if (!raw) return { ...EMPTY_STATE };
     try {
-      const raw = localStorage.getItem(keyOf(id));
-      if (raw) return { ...EMPTY_STATE, ...(JSON.parse(raw) as PocketState) };
-    } catch { /* storage blocked: start fresh */ }
-    return { ...EMPTY_STATE };
+      // Anything malformed is dropped piece by piece instead of losing the whole plan.
+      return repairState(JSON.parse(raw));
+    } catch {
+      // Unreadable: keep the damaged copy aside so a fresh start can't overwrite it.
+      try { localStorage.setItem(`${keyOf(id)}-damaged`, raw); } catch { /* ignore */ }
+      return { ...EMPTY_STATE };
+    }
   }
   function writeLocal() {
-    try { localStorage.setItem(keyOf(people.active), JSON.stringify(S)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(keyOf(people.active), JSON.stringify(S));
+      saveFailed = false;
+    } catch {
+      saveFailed = true;
+    }
   }
 
   /** Split the state into one main document and one document per month. */
@@ -95,18 +109,19 @@ import {
     out.set("main", { v: 1, setup: s.setup, safety: s.safety, weeks: s.weeks, habits: s.habits ?? null, calendar: s.calendar ?? {}, introDone: s.introDone ?? false, breakReminders: s.breakReminders ?? false });
     const month = (m: string) => {
       const id = `m-${m}`;
-      if (!out.has(id)) out.set(id, { checkins: {}, logs: {}, health: {}, breaks: {} });
-      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown>; health: Record<string, unknown>; breaks: Record<string, unknown> };
+      if (!out.has(id)) out.set(id, { checkins: {}, logs: {}, health: {}, breaks: {}, feel: {} });
+      return out.get(id) as { checkins: Record<string, unknown>; logs: Record<string, unknown>; health: Record<string, unknown>; breaks: Record<string, unknown>; feel: Record<string, unknown> };
     };
     for (const [d, h] of Object.entries(s.health ?? {})) month(d.slice(0, 7)).health[d] = h;
     for (const [d, c] of Object.entries(s.checkins)) month(d.slice(0, 7)).checkins[d] = c;
     for (const [d, n] of Object.entries(s.breaks ?? {})) month(d.slice(0, 7)).breaks[d] = n;
     for (const [k, l] of Object.entries(s.logs)) month(l.date.slice(0, 7)).logs[k] = l;
+    for (const [k, f] of Object.entries(s.feel ?? {})) month(k.slice(0, 7)).feel[k] = f;
     return out;
   }
 
   function mergeRemote(local: PocketState, docs: { id: string; data(): Record<string, unknown> | undefined }[]): PocketState {
-    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs }, health: { ...local.health }, calendar: { ...local.calendar }, breaks: { ...local.breaks } };
+    const s: PocketState = { ...local, weeks: { ...local.weeks }, checkins: { ...local.checkins }, logs: { ...local.logs }, health: { ...local.health }, calendar: { ...local.calendar }, breaks: { ...local.breaks }, feel: { ...local.feel } };
     for (const d of docs) {
       const body = d.data() ?? {};
       if (d.id === "main") {
@@ -121,11 +136,13 @@ import {
         Object.assign(s.checkins, body.checkins ?? {});
         Object.assign(s.logs, body.logs ?? {});
         Object.assign(s.health!, body.health ?? {});
+        Object.assign(s.feel!, body.feel ?? {});
         // A count can only have gone up on another device, so keep the larger one.
         for (const [d, n] of Object.entries((body.breaks ?? {}) as Record<string, number>)) s.breaks![d] = Math.max(s.breaks![d] ?? 0, n);
       }
     }
-    return s;
+    // Whatever came back from the account is checked like a local save.
+    return repairState(s);
   }
 
   let writing: Promise<void> = Promise.resolve();
@@ -284,14 +301,36 @@ import {
 
   /** The routine the plan picked for a session, with the user's dumbbells and sore joints applied. */
   function routinesOf(date: ISODate, s: TodaySession) {
-    return routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb?.length || S.setup?.kettlebellLb ? { dumbbellsLb: S.setup.dumbbellsLb ?? [], kettlebellLb: S.setup.kettlebellLb ?? null } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
+    const r = routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb?.length || S.setup?.kettlebellLb ? { dumbbellsLb: S.setup.dumbbellsLb ?? [], kettlebellLb: S.setup.kettlebellLb ?? null } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
+    if (!r.main) return { ...r, feelNotes: {} as Record<string, string> };
+    // How earlier sessions felt sets today's reps (answers from today itself wait for next time).
+    const f = withFeel(r.main, feelHistory(S, date), S.safety?.constraints.limitations);
+    return { ...r, main: f.routine, feelNotes: f.notes };
   }
   /** Strength and stretching days are led by the trainer; rides by a Peloton class. */
   const coachLed = (s: TodaySession) => s.kind === "strength" || s.kind === "mobility";
 
   /** Sets ticked off during a workout, kept until the page reloads. */
   const ticked = new Set<string>();
-  function moveHtml(id: string, m: TrainerMove, isNew: boolean): string {
+  const FEEL_LABEL: Record<Feel, string> = { easy: "Too easy", right: "About right", hard: "Too hard" };
+  const FEEL_NEXT: Record<Feel, string> = {
+    easy: "Got it. Say too easy again next time and you get more.",
+    right: "Got it. Same again next time.",
+    hard: "Got it. Next time is a bit easier.",
+  };
+  /** What this answer does next time, worked out with the same rule the plan uses. */
+  function feelNext(id: string, exerciseKey: string, f: Feel): string {
+    if (f !== "easy") return FEEL_NEXT[f];
+    const before = feelHistory(S, id.slice(0, 10))(exerciseKey);
+    return stepsFrom([...before, f]) > stepsFrom(before) ? "Got it. Twice in a row, so next time you get a bit more." : FEEL_NEXT.easy;
+  }
+  /** "How did it feel?" for one move: the answer sets the next session's dose. */
+  function feelHtml(id: string, m: TrainerMove): string {
+    const cur = S.feel?.[id]?.[m.exerciseKey];
+    const btns = (Object.keys(FEEL_LABEL) as Feel[]).map((f) => `<button type="button" data-act="feel" data-key="${esc(id)}" data-ex="${esc(m.exerciseKey)}" data-v="${f}" aria-pressed="${cur === f}">${FEEL_LABEL[f]}</button>`).join("");
+    return `<div class="feel"><span class="small">How did it feel?</span><div class="feel-btns" role="group" aria-label="How did ${esc(m.name)} feel?">${btns}</div>${cur ? `<p class="small mute" role="status">${esc(feelNext(id, m.exerciseKey, cur))}</p>` : ""}</div>`;
+  }
+  function moveHtml(id: string, m: TrainerMove, isNew: boolean, note = "", rate = false): string {
     const ex = getExercise(m.exerciseKey);
     const sets = Array.from({ length: m.sets }, (_, i) => {
       const k = `${id}|${m.exerciseKey}|${i}`;
@@ -299,7 +338,9 @@ import {
     }).join("");
     return `<li class="move"><div class="mv"><b>${esc(m.name)}${isNew ? ` <i class="new">New move</i>` : ""}</b><span class="dose">${esc(m.dose)}</span></div>
       ${m.load ? `<p class="load small">${esc(m.load.charAt(0).toUpperCase() + m.load.slice(1))}</p>` : ""}
+      ${note ? `<p class="felt small">${esc(note)}</p>` : ""}
       <div class="sets" role="group" aria-label="Sets of ${esc(m.name)}">${sets}</div>
+      ${rate ? feelHtml(id, m) : ""}
       <details class="ex how"${isNew ? " open" : ""}><summary><span>${isNew ? "Here's how" : "Show me how"}</span></summary>
         ${demoOf(m.exerciseKey, m.name)}
         ${ex ? `<ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol><p class="small">${ex.cues.map(esc).join(" ")}</p>` : ""}
@@ -314,7 +355,7 @@ import {
     const known = learned(date);
     return `<div class="coach"><p class="coach-intro">${esc(w.intro)}</p>
       ${r.warmup ? `<details class="sub"><summary>Warm up first, about ${r.warmup.minutes} min</summary>${routineHtml(r.warmup, "Warm-up", known)}</details>` : ""}
-      <ol class="moves">${w.moves.map((m) => moveHtml(id, m, !known.has(m.exerciseKey))).join("")}</ol>
+      <ol class="moves">${w.moves.map((m) => moveHtml(id, m, !known.has(m.exerciseKey), r.feelNotes[m.exerciseKey], date <= today())).join("")}</ol>
       <p class="rest-timer" role="status" aria-live="polite" id="rest-${esc(id)}"></p>
       ${r.cooldown ? `<details class="sub"><summary>Cool down after, about ${r.cooldown.minutes} min</summary>${routineHtml(r.cooldown, "Cool-down", known)}</details>` : ""}</div>`;
   }
@@ -770,6 +811,7 @@ import {
     const rec = S.weeks[weekStart(sel)];
     if (rec?.note && sel === today()) rows.push(item("note", { title: "Coach's note", meta: esc(rec.note.title), state: "info", body: rec.note.lines.map((l) => `<p>${esc(l)}</p>`).join("") }));
     if (sel === today()) rows.push(learnItem(sel));
+    if (sel === today() && !IN_CLAUDE && backupDue(S, today())) rows.push(item("backup-due", { title: "Time for a backup", meta: S.backedUpAt ? `Last one ${esc(fmtDay(S.backedUpAt, { month: "short", day: "numeric" }))}` : "Your plan lives only on this phone", state: "info", body: `<p>A backup file keeps your workouts and progress safe if this phone is lost, reset or replaced. It takes a few seconds.</p><button class="btn ghost wide" data-act="backup">Download a backup</button>${backupHtml ? `<p class="small" role="status">${backupHtml}</p>` : ""}` }));
     out.push(`<div class="items">${rows.join("")}</div>`);
     if (sel === today()) out.push(togetherCard());
     return out.join("");
@@ -929,7 +971,8 @@ import {
     document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${tab}` ? "page" : "false"));
     document.body.classList.toggle("first", !S.setup);
     const body = !S.setup ? setupView() : tab === "week" ? weekView() : tab === "food" ? foodView() : tab === "you" ? youView() : todayView();
-    $("#view").innerHTML = (flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "") + body;
+    const warn = saveFailed ? `<p class="note" role="alert"><b>This phone didn't save your last change.</b> Its storage may be full, or blocked (private browsing does this).${IN_CLAUDE ? "" : ` <a href="#you">Download a backup</a> so nothing is lost.`}</p>` : "";
+    $("#view").innerHTML = warn + (flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "") + body;
     $("#date").textContent = fmtDay(today());
     $("#people").innerHTML = peopleBar();
     for (const id of open) (document.getElementById(id) as HTMLDetailsElement | null)?.setAttribute("open", "");
@@ -941,6 +984,12 @@ import {
     flash = "";
     render();
     window.scrollTo(0, 0);
+  });
+  // Another open copy of the app saved: pick up its changes so this one doesn't write over them.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== keyOf(people.active) || !e.newValue || e.newValue === JSON.stringify(S)) return;
+    S = ensureWeek(liftScreeningHold(readLocal()), today());
+    render();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") { const t = today(); if (!S.weeks[weekStart(t)]) update(S); else render(); }
@@ -1039,6 +1088,13 @@ import {
       document.getElementById(`st-${to}`)?.focus();
       return;
     }
+    if (act === "feel" && b.dataset.key && b.dataset.ex) {
+      const v = b.dataset.v as Feel;
+      const cur = S.feel?.[b.dataset.key]?.[b.dataset.ex];
+      // Tapping the chosen answer again takes it back.
+      update(setFeel(S, b.dataset.key, b.dataset.ex, cur === v ? null : v));
+      return;
+    }
     if (act === "undo") {
       const logs = { ...S.logs };
       delete logs[b.dataset.key!];
@@ -1082,7 +1138,7 @@ import {
     } else if (act === "backup") {
       const url = saveFile(`ride-coach-backup-${today()}.json`, "application/json", backupOf(S, new Date()), true);
       backupHtml = url ? `${esc("Backup saved to your downloads.")}${fileLink(url, "Open it")}` : esc("Pick where to keep the backup, such as Files or iCloud Drive.");
-      render();
+      update({ ...S, backedUpAt: today() });
     } else if (act === "install" && installPrompt) {
       void installPrompt.prompt();
       installPrompt = null;

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { Client } from "pg";
 import { E2E_PASSPHRASE } from "../../playwright.config";
 
 /**
@@ -125,6 +126,40 @@ test("Today shows a planned workout, check-in adapts it, demo classes are labell
   // Fixture classes are never presented as real Peloton classes with links.
   const demo = page.getByText(/Demo class \(sample data/);
   if (await demo.count()) await expect(page.getByRole("link", { name: /open in peloton/i })).toHaveCount(0);
+});
+
+test("a strength workout asks how each move felt, once the day has come", async () => {
+  // Seed a strength session for today (the server's time zone), so the answer path runs whatever the weekday.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgres://coach:coach@localhost:5432/coach_e2e" });
+  await db.connect();
+  const detail = JSON.stringify({ routineKind: "strength", routineLevel: 1, routineVariant: "A", main: [], warmup: [], cooldown: [], shortOptions: [] });
+  const seeded = await db.query<{ id: number }>(
+    "insert into planned_workouts (date, slot, kind, title, target_minutes, intensity, rpe_target, detail) values ($1, 5, 'strength', 'Bodyweight strength A', 12, 'moderate', '5–6', $2) returning id",
+    [today, detail],
+  );
+  const future = await db.query<{ id: number }>(
+    "insert into planned_workouts (date, slot, kind, title, target_minutes, intensity, rpe_target, detail) values ($1::date + 3, 5, 'strength', 'Bodyweight strength B', 12, 'moderate', '5–6', $2) returning id",
+    [today, detail],
+  );
+  await db.end();
+  const id = seeded.rows[0]!.id;
+
+  await go(`/training/session/${id}`);
+  const first = page.getByRole("group", { name: /^How did .+ feel\?$/ }).first();
+  await first.getByRole("button", { name: "Too easy" }).click();
+  await expect(first.getByRole("button", { name: "Too easy" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status").filter({ hasText: /say too easy again/i })).toBeVisible();
+  await go(`/training/session/${id}`);
+  await expect(page.getByRole("group", { name: /^How did .+ feel\?$/ }).first().getByRole("button", { name: "Too easy" })).toHaveAttribute("aria-pressed", "true");
+
+  // A future session can't be answered yet, and the API refuses it too.
+  const later = future.rows[0]!.id;
+  await go(`/training/session/${later}`);
+  await expect(page.getByRole("heading", { name: /Workout: / })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^How did .+ feel\?$/ })).toHaveCount(0);
+  const r = await page.request.post("/api/training/feel", { data: { plannedId: later, exerciseKey: "squat", feel: "easy" }, headers: { origin: new URL(page.url()).origin } });
+  expect(r.status()).toBe(400);
 });
 
 test("logging food by description shows estimates and saves", async () => {

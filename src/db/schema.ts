@@ -245,6 +245,23 @@ export const plannedWorkouts = pgTable(
   (t) => [index("planned_date_idx").on(t.date)],
 );
 
+/** How each move felt in a planned session ("easy" | "right" | "hard"); sets the next session's dose (D-046). */
+export const moveFeedback = pgTable(
+  "move_feedback",
+  {
+    id: serial("id").primaryKey(),
+    plannedWorkoutId: integer("planned_workout_id")
+      .notNull()
+      .references(() => plannedWorkouts.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    exerciseKey: text("exercise_key").notNull(),
+    feel: text("feel").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("move_feedback_unique").on(t.plannedWorkoutId, t.exerciseKey), index("move_feedback_date_idx").on(t.date)],
+);
+
 export const workouts = pgTable(
   "workouts",
   {

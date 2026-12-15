@@ -47,7 +47,7 @@ The optional language model sits at the edge. It can phrase things, but it never
 ## Data model (main tables)
 
 - **You:** `profile`, `private_health` (encrypted fields), `program_state` (level, phase, deload counters)
-- **Training:** `planned_workouts`, `workouts` (Peloton, manual, Apple Health), `checkins` (morning and post-workout), `peloton_classes` (verified catalog cache)
+- **Training:** `planned_workouts`, `move_feedback` (how each move felt, D-046), `workouts` (Peloton, manual, Apple Health), `checkins` (morning and post-workout), `peloton_classes` (verified catalog cache)
 - **Body:** `weight_entries`, `health_metrics` (resting HR, HRV, sleep, steps)
 - **Food:** `nutrition_targets` (versioned with a rationale), `foods` (cached OFF/USDA/manual items with their source), `food_logs`, `favorite_meals`, `water_logs`
 - **Meals:** `recipes`, `meal_plans`, `pantry_items`, `grocery_lists`

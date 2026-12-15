@@ -5,6 +5,8 @@ import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSe
 import { ALL_EXTRAS } from "@/core/training/variety";
 import type { HomeEquipment } from "@/core/training/equipment";
 import { routineForSession } from "@/core/training/routines";
+import { FEEL_EVIDENCE, stepsFrom, withFeel, type Feel } from "@/core/training/move-feel";
+import { getExercise } from "@/core/training/exercises";
 import { assessReadiness, applyReadiness, type Readiness, type ReadinessInput } from "@/core/training/readiness";
 import { evaluateProgression, returnFromBreak, type WeekStats } from "@/core/training/progression";
 import { rescheduleMissed } from "@/core/training/reschedule";
@@ -515,12 +517,84 @@ export async function learnedMoves(before: string): Promise<Set<string>> {
     .from(schema.plannedWorkouts)
     .where(and(eq(schema.plannedWorkouts.status, "completed"), lte(schema.plannedWorkouts.date, addDays(before, -1)), gte(schema.plannedWorkouts.date, addDays(before, -120))));
   if (!done.length) return new Set();
-  const [profile, st, safety] = await Promise.all([getProfile(), getProgramState(), getSafetyStatus()]);
+  const [profile, st, safety, feedback] = await Promise.all([getProfile(), getProgramState(), getSafetyStatus(), feedbackBefore(before)]);
   const keys = new Set<string>();
   for (const p of done) {
-    const d = p.detail as { routineKey?: string; routineKind?: "strength" | "mobility"; routineLevel?: number; routineVariant?: "A" | "B" };
-    const r = routineForSession({ kind: p.kind, minutes: p.targetMinutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
+    const r = routinesWith(p, gearOf(profile), st.level, safety.constraints.limitations, historyOf(feedback, p.date));
     for (const part of [r.warmup, r.main, r.cooldown]) for (const b of part?.blocks ?? []) keys.add(b.exerciseKey);
   }
   return keys;
+}
+
+// ---------------------------------------------------------------- how moves felt (D-046)
+
+const FEELS: readonly Feel[] = ["easy", "right", "hard"];
+type FeedbackRow = typeof schema.moveFeedback.$inferSelect;
+
+/** Every answer from sessions before a date, oldest first. */
+async function feedbackBefore(date: string): Promise<FeedbackRow[]> {
+  return getDb().select().from(schema.moveFeedback).where(lte(schema.moveFeedback.date, addDays(date, -1))).orderBy(asc(schema.moveFeedback.date), asc(schema.moveFeedback.id));
+}
+
+/** A move's answers from sessions strictly before the date, oldest first. */
+function historyOf(rows: FeedbackRow[], before: string): (exerciseKey: string) => Feel[] {
+  return (key) => rows.filter((r) => r.date < before && r.exerciseKey === key && FEELS.includes(r.feel as Feel)).map((r) => r.feel as Feel);
+}
+
+function routinesWith(p: PlannedRow, equipment: HomeEquipment | null | undefined, level: number, limitations: string[], history: (exerciseKey: string) => Feel[]) {
+  const d = p.detail as { routineKey?: string; routineKind?: "strength" | "mobility"; routineLevel?: number; routineVariant?: "A" | "B" };
+  const r = routineForSession({ kind: p.kind as Parameters<typeof routineForSession>[0]["kind"], minutes: p.targetMinutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment, planLevel: level, limitations });
+  if (!r.main) return { ...r, feelNotes: {} as Record<string, string> };
+  const f = withFeel(r.main, history, limitations);
+  return { ...r, main: f.routine, feelNotes: f.notes };
+}
+
+/**
+ * A planned session's warm-up, main routine and cool-down, with the user's
+ * gear, sore joints and earlier "how did it feel" answers applied. Answers
+ * given on the session's own day wait for the next session.
+ */
+export async function routinesForPlanned(p: PlannedRow) {
+  const [profile, st, safety, feedback] = await Promise.all([getProfile(), getProgramState(), getSafetyStatus(), feedbackBefore(p.date)]);
+  return routinesWith(p, gearOf(profile), st.level, safety.constraints.limitations, historyOf(feedback, p.date));
+}
+
+/** This session's answers, by exercise key. */
+export async function feelsFor(plannedWorkoutId: number): Promise<Record<string, Feel>> {
+  const rows = await getDb().select().from(schema.moveFeedback).where(eq(schema.moveFeedback.plannedWorkoutId, plannedWorkoutId));
+  return Object.fromEntries(rows.filter((r) => FEELS.includes(r.feel as Feel)).map((r) => [r.exerciseKey, r.feel as Feel]));
+}
+
+export class FeelError extends Error {}
+
+/** Record (or with null, take back) how a move felt. Only for a session on or before today. */
+export async function setMoveFeel(plannedWorkoutId: number, exerciseKey: string, feel: Feel | null) {
+  const db = getDb();
+  const [row] = await db.select().from(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.id, plannedWorkoutId));
+  if (!row) throw new FeelError("Workout not found");
+  if (row.date > (await todayDate())) throw new FeelError("Answer this once you've done the workout.");
+  const ex = getExercise(exerciseKey);
+  if (!ex) throw new FeelError("Unknown move");
+  if (!feel) {
+    await db.delete(schema.moveFeedback).where(and(eq(schema.moveFeedback.plannedWorkoutId, plannedWorkoutId), eq(schema.moveFeedback.exerciseKey, exerciseKey)));
+    return { ok: true, feel: null };
+  }
+  await db
+    .insert(schema.moveFeedback)
+    .values({ plannedWorkoutId, date: row.date, exerciseKey, feel })
+    .onConflictDoUpdate({ target: [schema.moveFeedback.plannedWorkoutId, schema.moveFeedback.exerciseKey], set: { feel, updatedAt: new Date() } });
+  // When this answer moves the next session's dose, say why in the decision log.
+  const before = historyOf(await feedbackBefore(row.date), row.date)(exerciseKey);
+  const step = stepsFrom([...before, feel]) - stepsFrom(before);
+  if (step) {
+    await logDecision({
+      date: row.date,
+      domain: "training",
+      title: step > 0 ? `More ${ex.name.toLowerCase()} next time` : `Easier ${ex.name.toLowerCase()} next time`,
+      rationale: step > 0 ? "You said it was too easy twice in a row, so the next session adds a little (2 reps or 10 seconds), or moves up to the harder version once you're at the top." : "You said it was too hard, so the next session takes a little off (2 reps or 10 seconds), or swaps to the easier version.",
+      evidence: [...FEEL_EVIDENCE],
+      createdBy: "engine",
+    });
+  }
+  return { ok: true, feel };
 }

@@ -5,13 +5,14 @@ import { getDb, schema } from "@/db/client";
 import { sessionView } from "@/server/services/briefings";
 import { WorkoutHero, type SessionVM } from "@/components/workout-hero";
 import { RestTimer } from "@/components/rest-timer";
-import { routineForSession } from "@/core/training/routines";
 import { getExercise } from "@/core/training/exercises";
 import { videoSearchUrl } from "@/core/training/trainer";
 import type { RoutineDef, RoutineBlock } from "@/core/types";
-import { getProfile, getSafetyStatus } from "@/server/services/profile";
-import { gearOf, getProgramState, learnedMoves } from "@/server/services/training";
+import { getSafetyStatus, today } from "@/server/services/profile";
+import { feelsFor, learnedMoves, routinesForPlanned } from "@/server/services/training";
 import { MoveDemo } from "@/components/move-demo";
+import { MoveFeel } from "@/components/move-feel";
+import type { Feel } from "@/core/training/move-feel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,14 @@ function dose(b: RoutineBlock) {
   return (b.sets > 1 ? `${b.sets} sets × ${work}` : work) + (b.load ? `, ${b.load}` : "");
 }
 
-function Routine({ r, label, learned }: { r: RoutineDef; label: string; learned: Set<string> }) {
+/** Answers to "how did it feel?" for the main workout: only for strength, once the day has come. */
+interface FeelProps {
+  plannedId: number;
+  answers: Record<string, Feel>;
+  notes: Record<string, string>;
+}
+
+function Routine({ r, label, learned, feel }: { r: RoutineDef; label: string; learned: Set<string>; feel?: FeelProps }) {
   return (
     <section aria-label={label}>
       <h2 className="section-title">
@@ -70,11 +78,13 @@ function Routine({ r, label, learned }: { r: RoutineDef; label: string; learned:
                   ))}
                 </div>
               </details>
+              {feel?.notes[b.exerciseKey] && <p className="mt-2 rounded-lg bg-wash px-3 py-2 text-[14px]">{feel.notes[b.exerciseKey]}</p>}
               {b.sets > 1 && b.restSec > 0 && (
                 <div className="mt-2">
                   <RestTimer seconds={b.restSec} />
                 </div>
               )}
+              {feel && <MoveFeel plannedId={feel.plannedId} exerciseKey={b.exerciseKey} name={e.name} initial={feel.answers[b.exerciseKey]} />}
             </li>
           );
         })}
@@ -96,9 +106,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (!row) notFound();
   const s = (await sessionView(row)) as unknown as SessionVM;
   const safety = await getSafetyStatus();
-  const d = s.detail as SessionVM["detail"] & { routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" };
-  const [profile, st, learned] = await Promise.all([getProfile(), getProgramState(), learnedMoves(row.date)]);
-  const r = routineForSession({ kind: s.kind, minutes: s.minutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
+  const [r, learned, answers, now] = await Promise.all([routinesForPlanned(row), learnedMoves(row.date), feelsFor(row.id), today()]);
+  const feel: FeelProps | undefined = r.main?.kind === "strength" && row.date <= now && !safety.hold ? { plannedId: row.id, answers, notes: r.feelNotes } : undefined;
 
   return (
     <div className="space-y-5 pt-4">
@@ -113,7 +122,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         <WorkoutHero s={s} primary guided />
       )}
       {r.warmup && <Routine r={r.warmup} label="Warm-up" learned={learned} />}
-      {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} learned={learned} />}
+      {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} learned={learned} feel={feel} />}
       {r.cooldown && <Routine r={r.cooldown} label="Cool-down" learned={learned} />}
     </div>
   );
