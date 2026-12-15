@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- `scripts/peloton_catalog.py`: exports Peloton's class catalog (cycling, strength, running and more) to a CSV through Peloton's JSON API, with polite paging, rate-limit waits and sign-in again on an expired session.
 - The Apple Health Shortcut steps limit weight and resting heart rate to today, so a day without a weigh-in no longer repeats the last weight under a new date (which would have dragged the weight trend). A smart scale that writes to Health, such as one using the VeSync app, needs nothing else.
 - Apple Health sync in the hosted app: Settings → Apple Health → "Set up automatic sync" makes a sync key (stored only as a hash), shows the address and step-by-step iPhone Shortcut instructions, and reports when data last arrived and what it was. "Make a new key" and "Turn off sync" replace or remove the key. No server setting is needed any more.
 - The sync endpoint accepts a simple one-day format, `{"steps": "8,412", "weight": "201.4 lb", "sleep": 25200}`, forgiving of units, thousands separators and common key spellings (`src/integrations/apple-health-flat.ts`).

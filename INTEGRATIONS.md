@@ -47,6 +47,14 @@ Choose one of three ways, from most to least automated.
 
 If anything fails, the app keeps working. You see the error in Settings, the plan shows session types and lengths without specific classes, and you can log rides manually or by CSV.
 
+### Catalog export script (`scripts/peloton_catalog.py`)
+
+**Status:** tested against a local fake of the API (old login refused, rate limiting, an expired session, two pages, a duplicate). Not yet run against Peloton itself.
+
+A standalone Python script for looking at Peloton's class catalog in a spreadsheet. It signs in with your own account (`PELOTON_USERNAME` and `PELOTON_PASSWORD` from the environment, never printed), pages through `GET /api/v2/ride/archived` for each `--category` (cycling, strength, running and others), and writes `id`, `title`, `instructor_id`, `instructor_name`, `duration` (seconds), `difficulty_rating_avg`, `original_air_time` (ISO 8601, UTC) and `fitness_discipline` to `exports/peloton-classes.csv`, which Git ignores. It waits 1.5 seconds between pages (never less than 0.5), honours `Retry-After` on 429 and server errors with up to four retries, and signs in again once if the session expires. Sign-in tries `POST /auth/login` first, then Peloton's newer OAuth login (`--auth` picks one). Accounts with two-factor sign-in can't use it. Needs `pip install requests`.
+
+The app itself doesn't use the CSV: its class suggestions come from the TypeScript client, which stores the catalog with `source = 'peloton_api'`.
+
 ## Food data
 
 | Source | Used for | Key | License of the data | Status |
