@@ -23,7 +23,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Vercel builds its own output; Docker uses the standalone server.
+  output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["pg", "pg-boss", "sax", "web-push"],
   async headers() {

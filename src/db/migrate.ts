@@ -7,6 +7,8 @@ export async function runMigrations(): Promise<void> {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("migrate.ts")) {
+  // Hosted databases (Neon) give a direct address for schema changes alongside the pooled one.
+  if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
   runMigrations()
     .then(() => {
       console.log("Migrations applied.");

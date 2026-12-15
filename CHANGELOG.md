@@ -20,6 +20,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - "Moving with the kids" on the phone app's Today tab: log a family walk, playground time, a bike ride, ball games, a dance party or swimming. They show under "Also done" and never change the plan (`src/core/training/family.ts`). A new principle, "Built for parents", cites Bellows-Riecken & Rhodes 2008.
 
+- Free hosting on Vercel with a Neon database: `vercel.json`, a cron endpoint that runs the worker's jobs once a day (`/api/cron/[job]`, protected by `CRON_SECRET`), and a one-time setup link for choosing the passphrase (`/login?setup=…`, stored hashed in the new `app_settings` table) (D-042).
+
 ### Changed
 
 - Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.

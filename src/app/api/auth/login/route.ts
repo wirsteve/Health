@@ -5,6 +5,7 @@ import { sessionCookieOptions, SESSION_COOKIE } from "@/server/session";
 import { startSession } from "@/server/services/sessions";
 import { rateLimit } from "@/server/rate-limit";
 import { audit } from "@/server/services/audit";
+import { storedPassphraseHash } from "@/server/services/passphrase";
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
@@ -14,8 +15,8 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) return NextResponse.json({ error: `Too many attempts. Try again in ${Math.ceil(rl.retryAfterSec / 60)} min.` }, { status: 429 });
   const parsed = z.object({ passphrase: z.string().min(1).max(500) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter your passphrase." }, { status: 400 });
-  const hash = process.env.APP_PASSPHRASE_HASH;
-  if (!hash) return NextResponse.json({ error: "The server has no passphrase configured. Run `pnpm hash-passphrase` and set APP_PASSPHRASE_HASH." }, { status: 500 });
+  const hash = await storedPassphraseHash().catch(() => null);
+  if (!hash) return NextResponse.json({ error: "No passphrase is set yet. Open the setup link you were given, or set APP_PASSPHRASE_HASH." }, { status: 500 });
   if (!verifyPassphrase(parsed.data.passphrase, hash)) {
     await audit("auth.failed", {}).catch(() => undefined);
     return NextResponse.json({ error: "That passphrase didn't match." }, { status: 401 });

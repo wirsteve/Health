@@ -571,3 +571,13 @@ export const sessions = pgTable(
   },
   (t) => [index("sessions_expires_idx").on(t.expiresAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Small server settings that must survive redeploys, such as the passphrase
+// hash chosen through the one-time setup link. Never holds a plain secret.
+// ---------------------------------------------------------------------------
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: updatedAt(),
+});

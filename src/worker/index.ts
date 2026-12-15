@@ -10,41 +10,11 @@
 import { PgBoss } from "pg-boss";
 import { runMigrations } from "@/db/migrate";
 import { closeDb } from "@/db/client";
-import { dueBriefings, postWorkoutBriefing } from "@/server/services/briefings";
-import { syncWorkouts, refreshCatalog } from "@/server/services/peloton";
-import { getIntegration } from "@/server/services/integrations";
-import { getProfile } from "@/server/services/profile";
-import { localTimeIn } from "@/core/dates";
+import { runTick, runPelotonSync, runCatalogRefresh } from "@/server/services/jobs";
+
+export { runTick, runPelotonSync, runCatalogRefresh };
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), "[worker]", ...a);
-
-export async function runTick() {
-  const fired = await dueBriefings();
-  if (fired.length) log("briefings", fired.join(","));
-  return fired;
-}
-
-export async function runPelotonSync() {
-  const integ = await getIntegration("peloton");
-  if (!integ?.enabled || !integ.credentialsEnc) return null;
-  const profile = await getProfile();
-  const { hour } = localTimeIn(profile.timezone);
-  if (hour < 5 || hour >= 23) return null;
-  const r = await syncWorkouts();
-  if (r.ok) {
-    for (const id of r.newWorkoutIds) await postWorkoutBriefing(id);
-    if (r.imported) log("peloton imported", r.imported);
-  } else log("peloton sync failed:", r.error);
-  return r;
-}
-
-export async function runCatalogRefresh() {
-  const integ = await getIntegration("peloton");
-  if (!integ?.enabled || !integ.credentialsEnc) return null;
-  const r = await refreshCatalog();
-  log("catalog refresh", r.ok ? `${"count" in r ? r.count : 0} classes` : "error" in r ? r.error : "");
-  return r;
-}
 
 async function main() {
   const url = process.env.DATABASE_URL;

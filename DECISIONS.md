@@ -309,3 +309,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** The phone app's Today tab has a "Moving with the kids" row for logging family walks, playground time, bike rides, ball games, dancing or swimming. Each is saved as an extra workout (no plan slot), so it shows under "Also done" and in totals but never counts toward the weekly minutes that decide progression. Strength and stretching days add one line saying they work at home with kids around.
 
 **Why.** Both users are parents of young children, and activity tends to drop with parenthood (Bellows-Riecken & Rhodes 2008). Counting family time as real activity is encouraging and true to the guidelines (any amount counts, PAG 2018), but its intensity is unknown, so letting it move the training level up or down would be guesswork.
+
+### D-042: Free hosting on Vercel and Neon, with a one-time setup link
+
+**Decision.** The full app can run on Vercel with a Neon database on their free plans. The build applies migrations; a daily Vercel cron calls `/api/cron/daily` (Peloton sync, class catalog, briefings) in place of the pg-boss worker. The first passphrase is chosen through a one-time setup link instead of a hash pasted into settings. Docker with the worker stays the fuller option.
+
+**Why.** The owner wants sign-in, saved history and automatic Peloton sync without running a server or paying for one. The free plan allows one scheduled run a day, which is enough for a plan that changes week to week; Settings can sync on demand. Choosing the passphrase in the browser means nobody else, including whoever set up the hosting, ever handles it. Hosting on third-party services means they hold the data, which SECURITY.md now states.

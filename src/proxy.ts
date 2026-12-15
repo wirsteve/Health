@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, authBypassEnabled } from "@/server/session";
 import { activeSessionId } from "@/server/services/sessions";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/health", "/api/ingest/health", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/setup", "/api/cron", "/api/health", "/api/ingest/health", "/manifest.webmanifest", "/sw.js", "/icons", "/offline"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

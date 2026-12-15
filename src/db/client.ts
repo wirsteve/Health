@@ -10,7 +10,7 @@ export function getPool(): Pool {
   if (!globalForDb.__coachPool) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
-    globalForDb.__coachPool = new Pool({ connectionString: url, max: 10 });
+    globalForDb.__coachPool = new Pool({ connectionString: url, max: process.env.VERCEL ? 3 : 10 });
   }
   return globalForDb.__coachPool;
 }

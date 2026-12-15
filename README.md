@@ -52,6 +52,17 @@ pnpm pocket:build        # writes dist/pocket/index.html for claude.ai
 
 To publish the phone app, turn on GitHub Pages once: the repository's Settings → Pages → Source: **GitHub Actions**. Each push to `main` that touches the app then redeploys it; the phone picks up the new version the next time it opens the app online. Any static host works too: serve `dist/app/` over HTTPS. As an artifact it saves your plan in your own private area of the artifact's storage, which nobody else can read, the artifact's owner included. Anywhere else it saves to the browser's local storage. Visitors who can only view a shared artifact also save to their own browser. Imports are files you pick, not live sync: a browser page can't sign in to Peloton, MyFitnessPal or Apple Health. For automatic sync, run the full app. The page never shows a specific class, because it can't reach Peloton's catalog. The calendar button uses the viewer's own Google Calendar connector on claude.ai, and it asks before adding anything.
 
+## Free hosting (Vercel + Neon)
+
+The full app also runs on Vercel's and Neon's free personal plans, with no server of your own:
+
+1. Import this repository as a project in Vercel (sign in with GitHub). `vercel.json` sets the build to apply database migrations first, turns off preview builds for `claude/*` branches, and schedules one daily job.
+2. In the project's **Storage** tab, create a **Neon** database and connect it. Vercel then sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED` itself.
+3. Add these production environment variables (mark the secret ones Sensitive): `SESSION_SECRET` (at least 32 characters), `APP_ENCRYPTION_KEY` (32 random bytes, base64), `CRON_SECRET` (at least 16 characters), `SETUP_CODE` (a long random string), `APP_BASE_URL` (the production address) and `PELOTON_MODE=live`. `pnpm gen-keys` prints suitable values.
+4. Redeploy, then open `https://<your-app>/login?setup=<SETUP_CODE>` and choose your passphrase. The link works once; after that the sign-in page asks for the passphrase.
+
+Differences from Docker: there is no worker process, so Vercel calls `/api/cron/daily` once a day to sync Peloton workouts, refresh the class list and send any due briefings. You can also sync from Settings at any time. Keep a copy of `APP_ENCRYPTION_KEY`: without it, saved Peloton credentials and private health notes can't be read. Each person needs their own project and database, since the app is single-user.
+
 ## Quick start (Docker)
 
 You need Docker with Compose v2 and about 2 GB of disk.

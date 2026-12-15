@@ -39,6 +39,12 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 
 Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or commits.
 
+### Hosted on Vercel and Neon
+
+- **First sign-in.** With no `APP_PASSPHRASE_HASH`, the passphrase is chosen through a one-time link carrying `SETUP_CODE`. The code is compared in constant time, attempts are rate-limited, the first passphrase wins (a database insert that can't be repeated), and only its scrypt hash is stored, in `app_settings`. After that the code does nothing.
+- **Scheduled jobs.** `/api/cron/*` is a public path that requires `Authorization: Bearer <CRON_SECRET>` (constant-time check; closed if the secret is missing or shorter than 16 characters). Responses carry only the job name and ok/failed.
+- **Where data lives.** The database is Neon (a hosted PostgreSQL); the app runs on Vercel. Both providers can technically access what they host. Sensitive health notes and integration credentials stay encrypted with `APP_ENCRYPTION_KEY`, which is stored only as a Vercel sensitive variable.
+
 ## What leaves the server
 
 | Destination | When | What is sent |
