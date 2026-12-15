@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 
 type Feel = "easy" | "right" | "hard";
@@ -16,15 +15,14 @@ export function MoveFeel({ plannedId, exerciseKey, name, initial }: { plannedId:
   const [feel, setFeel] = useState<Feel | undefined>(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
   async function pick(f: Feel) {
     const next = feel === f ? null : f;
     setBusy(true);
     setError("");
     try {
       await api("/api/training/feel", { body: { plannedId, exerciseKey, feel: next } });
+      // No refresh: an answer only changes later sessions, never this one.
       setFeel(next ?? undefined);
-      router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save that. Try again.");
     } finally {

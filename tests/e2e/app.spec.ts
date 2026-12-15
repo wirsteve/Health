@@ -150,6 +150,7 @@ test("a strength workout asks how each move felt, once the day has come", async 
   await first.getByRole("button", { name: "Too easy" }).click();
   await expect(first.getByRole("button", { name: "Too easy" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("status").filter({ hasText: /say too easy again/i })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await go(`/training/session/${id}`);
   await expect(page.getByRole("group", { name: /^How did .+ feel\?$/ }).first().getByRole("button", { name: "Too easy" })).toHaveAttribute("aria-pressed", "true");
 
