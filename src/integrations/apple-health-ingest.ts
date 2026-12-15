@@ -4,7 +4,7 @@
  * which uses the parser, does not bundle the validation library.
  */
 import { z } from "zod";
-import { DailyAggregator, LB_TO_KG, parseAppleDate, toKcal } from "./apple-health";
+import { DailyAggregator, LB_TO_KG, parseAppleDate, toKcal, toKm } from "./apple-health";
 import type { HealthImportResult } from "./types";
 import { isFlatHealth, parseFlatHealth } from "./apple-health-flat";
 
@@ -34,20 +34,85 @@ const HaeDatum = z.looseObject({
   source: z.string().optional(),
 });
 
+const Qty = z.looseObject({ qty: z.number().finite(), units: z.string().optional() });
+
+/** A Health Auto Export workout, version 2 (id, duration in seconds) or version 1 (start and end only). */
+const HaeWorkout = z.looseObject({
+  id: z.string().optional(),
+  name: z.string(),
+  start: z.string(),
+  end: z.string().optional(),
+  duration: z.number().finite().optional(),
+  source: z.union([z.string(), z.looseObject({ name: z.string().optional() })]).optional(),
+  activeEnergyBurned: Qty.optional(),
+  activeEnergy: z.union([Qty, z.array(z.looseObject({ qty: z.number().finite().optional() }))]).optional(),
+  distance: Qty.optional(),
+  avgHeartRate: Qty.optional(),
+  heartRate: z.looseObject({ avg: Qty.optional() }).optional(),
+  heartRateData: z.array(z.looseObject({ qty: z.number().finite().optional(), Avg: z.number().finite().optional() })).optional(),
+});
+
 const HaeIngestSchema = z.looseObject({
-  data: z.looseObject({
-    metrics: z.array(
-      z.looseObject({
-        name: z.string(),
-        units: z.string().optional(),
-        data: z.array(HaeDatum).max(500_000),
-      }),
-    ),
-  }),
+  data: z
+    .looseObject({
+      metrics: z
+        .array(
+          z.looseObject({
+            name: z.string(),
+            units: z.string().optional(),
+            data: z.array(HaeDatum).max(500_000),
+          }),
+        )
+        .optional(),
+      workouts: z.array(HaeWorkout).max(50_000).optional(),
+    })
+    .refine((d) => d.metrics !== undefined || d.workouts !== undefined, { message: "payload has no metrics or workouts" }),
 });
 
 export const HealthIngestSchema = z.union([HaeIngestSchema, SimpleIngestSchema]);
 export type HealthIngestPayload = z.infer<typeof HealthIngestSchema>;
+
+/** The app's discipline for a workout name such as "Indoor Cycling" or "Traditional Strength Training". */
+export function disciplineFromName(name: string): string {
+  const n = name.toLowerCase();
+  if (/cycl|bik|spin/.test(n)) return "cycling";
+  if (/walk|hik/.test(n)) return "walking";
+  if (/run|jog/.test(n)) return "running";
+  if (/yoga/.test(n)) return "yoga";
+  if (/strength|core training|weight/.test(n)) return "strength";
+  if (/flexib|stretch|cool ?down|pilates/.test(n)) return "stretching";
+  if (/mind|meditat|breath/.test(n)) return "meditation";
+  if (/hiit|interval|cardio|elliptical|rower|rowing|stair/.test(n)) return "cardio";
+  return "other";
+}
+
+type Workout = HealthImportResult["workouts"][number];
+
+/** One Health Auto Export workout in the app's shape, or null when its times don't make sense. */
+export function workoutFromHae(w: z.infer<typeof HaeWorkout>): Workout | null {
+  const start = parseAppleDate(w.start) ?? (Number.isFinite(Date.parse(w.start)) ? { date: w.start.slice(0, 10), ms: Date.parse(w.start) } : null);
+  if (!start) return null;
+  const end = w.end ? parseAppleDate(w.end) : null;
+  const durationSec = Math.round(w.duration && w.duration > 0 ? w.duration : end ? (end.ms - start.ms) / 1000 : NaN);
+  if (!Number.isFinite(durationSec) || durationSec <= 0 || durationSec > 24 * 3600) return null;
+  const energy = w.activeEnergyBurned ?? (w.activeEnergy && !Array.isArray(w.activeEnergy) ? w.activeEnergy : null);
+  const series = Array.isArray(w.activeEnergy) ? w.activeEnergy.reduce((a, p) => a + (p.qty ?? 0), 0) : null;
+  const kcal = energy ? toKcal(energy.qty, energy.units) : series;
+  const km = w.distance ? toKm(w.distance.qty, w.distance.units) : null;
+  const hrs = (w.heartRateData ?? []).map((p) => p.Avg ?? p.qty).filter((n): n is number => n != null);
+  const hr = w.avgHeartRate?.qty ?? w.heartRate?.avg?.qty ?? (hrs.length ? hrs.reduce((a, b) => a + b, 0) / hrs.length : null);
+  const sourceName = typeof w.source === "string" ? w.source : (w.source?.name ?? null);
+  return {
+    externalId: `hae-${w.id ?? `${start.ms}-${w.name}`}`.slice(0, 120),
+    startedAt: new Date(start.ms),
+    durationSec,
+    discipline: disciplineFromName(w.name),
+    caloriesEst: kcal != null && kcal > 0 && kcal < 10_000 ? Math.round(kcal) : null,
+    distanceKm: km != null && km > 0 && km < 1000 ? Math.round(km * 100) / 100 : null,
+    avgHr: hr != null && hr >= 25 && hr <= 220 ? Math.round(hr) : null,
+    sourceName: sourceName ? `${w.name}, ${sourceName}` : w.name,
+  };
+}
 
 function weightToKg(value: number, unit: string | undefined): number {
   const u = (unit ?? "kg").toLowerCase();
@@ -78,7 +143,12 @@ export function normalizeIngest(payload: unknown, today?: string): HealthImportR
   };
 
   if ("data" in parsed) {
-    for (const metric of parsed.data.metrics) {
+    for (const w of parsed.data.workouts ?? []) {
+      const one = workoutFromHae(w);
+      take(one !== null);
+      if (one) agg.workouts.push(one);
+    }
+    for (const metric of parsed.data.metrics ?? []) {
       const units = metric.units;
       for (const d of metric.data) {
         const date = dateOf(d.date);
@@ -91,6 +161,13 @@ export function normalizeIngest(payload: unknown, today?: string): HealthImportR
             break;
           case "heart_rate_variability":
             take(d.qty != null && agg.addAverage("hrv_sdnn", date, d.qty));
+            break;
+          case "vo2_max":
+            take(d.qty != null && agg.addAverage("vo2max", date, d.qty));
+            break;
+          case "body_fat_percentage":
+            // Sent as a percentage (24.5) or a fraction (0.245) depending on the app version.
+            take(d.qty != null && agg.addAverage("body_fat_pct", date, d.qty <= 1 ? d.qty * 100 : d.qty));
             break;
           case "step_count":
             take(d.qty != null && agg.addSourceSum("steps", date, "ingest", d.qty));

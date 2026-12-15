@@ -339,7 +339,7 @@ export function pastClasses(s: PocketState): PastClass[] {
 export const HEALTH_KEEP_DAYS = 120;
 
 const METRIC_FIELD: Record<HealthImportResult["metrics"][number]["kind"], keyof HealthDay | null> = {
-  sleep_hours: "sleep", resting_hr: "rhr", steps: "steps", active_kcal: null, hrv_sdnn: null,
+  sleep_hours: "sleep", resting_hr: "rhr", steps: "steps", active_kcal: null, hrv_sdnn: null, vo2max: null, body_fat_pct: null,
   diet_kcal: "kcal", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber",
 };
 

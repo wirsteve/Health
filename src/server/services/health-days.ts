@@ -11,6 +11,8 @@ export interface HealthDay {
   restingHeartRate: number | null;
   hrvMs: number | null;
   activeKcal: number | null;
+  vo2max: number | null;
+  bodyFatPct: number | null;
 }
 
 const KINDS: Record<string, keyof Omit<HealthDay, "date">> = {
@@ -19,7 +21,10 @@ const KINDS: Record<string, keyof Omit<HealthDay, "date">> = {
   resting_hr: "restingHeartRate",
   hrv_sdnn: "hrvMs",
   active_kcal: "activeKcal",
+  vo2max: "vo2max",
+  body_fat_pct: "bodyFatPct",
 };
+const ONE_DECIMAL = new Set(["sleepHours", "vo2max", "bodyFatPct"]);
 
 /**
  * The last `days` days of Apple Health numbers, newest first, only days that
@@ -37,8 +42,8 @@ export async function healthDays(days: number): Promise<HealthDay[]> {
   for (const m of rows) {
     const key = KINDS[m.kind];
     if (!key) continue;
-    const d = byDay.get(m.date) ?? { date: m.date, steps: null, sleepHours: null, restingHeartRate: null, hrvMs: null, activeKcal: null };
-    const v = key === "sleepHours" ? Math.round(m.value * 10) / 10 : Math.round(m.value);
+    const d = byDay.get(m.date) ?? { date: m.date, steps: null, sleepHours: null, restingHeartRate: null, hrvMs: null, activeKcal: null, vo2max: null, bodyFatPct: null };
+    const v = ONE_DECIMAL.has(key) ? Math.round(m.value * 10) / 10 : Math.round(m.value);
     d[key] = Math.max(d[key] ?? 0, v);
     byDay.set(m.date, d);
   }

@@ -140,7 +140,7 @@ export type DietKind = "diet_kcal" | "diet_protein_g" | "diet_carbs_g" | "diet_f
 
 export interface HealthImportResult {
   weights: Array<{ date: string; weightKg: number }>;
-  metrics: Array<{ date: string; kind: "resting_hr" | "hrv_sdnn" | "sleep_hours" | "steps" | "active_kcal" | DietKind; value: number }>;
+  metrics: Array<{ date: string; kind: "resting_hr" | "hrv_sdnn" | "vo2max" | "body_fat_pct" | "sleep_hours" | "steps" | "active_kcal" | DietKind; value: number }>;
   workouts: Array<{ externalId: string; startedAt: Date; durationSec: number; discipline: string; caloriesEst: number | null; distanceKm: number | null; avgHr: number | null; sourceName: string | null }>;
   stats: { recordsSeen: number; recordsUsed: number; skipped: number };
 }

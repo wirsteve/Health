@@ -107,6 +107,30 @@ async function withTokens<T>(fn: (c: PelotonClient, t: PelotonTokens) => Promise
   }
 }
 
+function pelotonFields(r: PelotonWorkoutRecord, source: string) {
+  return {
+    externalId: r.externalId,
+    source,
+    startedAt: r.startedAt,
+    durationSec: r.durationSec,
+    discipline: r.discipline,
+    title: r.title,
+    instructor: r.instructor,
+    classId: r.classId,
+    classDurationSec: r.classDurationSec,
+    difficulty: r.difficulty,
+    totalOutputKj: r.totalOutputKj,
+    avgOutputW: r.avgOutputW,
+    avgCadence: r.avgCadence,
+    avgResistance: r.avgResistance,
+    avgHr: r.avgHr,
+    maxHr: r.maxHr,
+    distanceKm: r.distanceKm,
+    caloriesEst: r.caloriesEst,
+    metrics: { ...r.metrics, classTypes: r.classTypes },
+  };
+}
+
 export async function upsertWorkouts(records: PelotonWorkoutRecord[], source: string): Promise<number[]> {
   if (!records.length) return [];
   const db = getDb();
@@ -114,34 +138,30 @@ export async function upsertWorkouts(records: PelotonWorkoutRecord[], source: st
   const have = new Set(existing.map((e) => e.id));
   const fresh = records.filter((r) => !have.has(r.externalId));
   if (!fresh.length) return [];
-  const rows = await db
-    .insert(schema.workouts)
-    .values(
-      fresh.map((r) => ({
-        externalId: r.externalId,
-        source,
-        startedAt: r.startedAt,
-        durationSec: r.durationSec,
-        discipline: r.discipline,
-        title: r.title,
-        instructor: r.instructor,
-        classId: r.classId,
-        classDurationSec: r.classDurationSec,
-        difficulty: r.difficulty,
-        totalOutputKj: r.totalOutputKj,
-        avgOutputW: r.avgOutputW,
-        avgCadence: r.avgCadence,
-        avgResistance: r.avgResistance,
-        avgHr: r.avgHr,
-        maxHr: r.maxHr,
-        distanceKm: r.distanceKm,
-        caloriesEst: r.caloriesEst,
-        metrics: { ...r.metrics, classTypes: r.classTypes },
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({ id: schema.workouts.id });
-  return rows.map((r) => r.id);
+  // The same ride may already be here from Apple Health. Upgrade that row in place with Peloton's richer
+  // data, so a planned session it completed stays linked, instead of counting the ride twice.
+  const fromHealth = await db.select({ id: schema.workouts.id, startedAt: schema.workouts.startedAt }).from(schema.workouts).where(eq(schema.workouts.source, "apple_health"));
+  const ids: number[] = [];
+  const toInsert: PelotonWorkoutRecord[] = [];
+  for (const r of fresh) {
+    const i = fromHealth.findIndex((h) => Math.abs(h.startedAt.getTime() - r.startedAt.getTime()) < 10 * 60 * 1000);
+    if (i < 0) {
+      toInsert.push(r);
+      continue;
+    }
+    const [twin] = fromHealth.splice(i, 1);
+    await db.update(schema.workouts).set(pelotonFields(r, source)).where(eq(schema.workouts.id, twin!.id));
+    ids.push(twin!.id);
+  }
+  if (toInsert.length) {
+    const rows = await db
+      .insert(schema.workouts)
+      .values(toInsert.map((r) => pelotonFields(r, source)))
+      .onConflictDoNothing()
+      .returning({ id: schema.workouts.id });
+    ids.push(...rows.map((r) => r.id));
+  }
+  return ids;
 }
 
 /** Import new Peloton workouts, link them to the plan, return the new workout ids. */

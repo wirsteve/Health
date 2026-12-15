@@ -17,6 +17,7 @@ import type { DietKind, HealthImportResult } from "./types";
 type MetricKind = HealthImportResult["metrics"][number]["kind"];
 type Workout = HealthImportResult["workouts"][number];
 type SumKind = "steps" | "active_kcal" | DietKind;
+type AverageKind = "resting_hr" | "hrv_sdnn" | "vo2max" | "body_fat_pct";
 
 /** Apple Health dietary types (written by MyFitnessPal, Lose It!, Cronometer, ...). */
 const DIET_TYPES: Record<string, DietKind> = {
@@ -43,12 +44,16 @@ export const RANGES = {
   weightKg: [30, 300],
   hr: [25, 220],
   hrv: [1, 400],
+  vo2max: [10, 90],
+  bodyFatPct: [3, 70],
   sleepHours: [0, 16],
   steps: [0, 100_000],
   activeKcal: [0, 10_000],
   dietKcal: [0, 15_000],
   dietGrams: [0, 2_000],
 } as const satisfies Record<string, readonly [number, number]>;
+
+const AVERAGE_RANGE: Record<AverageKind, readonly [number, number]> = { resting_hr: RANGES.hr, hrv_sdnn: RANGES.hrv, vo2max: RANGES.vo2max, body_fat_pct: RANGES.bodyFatPct };
 
 const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
@@ -90,8 +95,8 @@ export class DailyAggregator {
     return true;
   }
 
-  addAverage(kind: "resting_hr" | "hrv_sdnn", date: string, value: number): boolean {
-    if (!inRange(value, kind === "resting_hr" ? RANGES.hr : RANGES.hrv)) return false;
+  addAverage(kind: AverageKind, date: string, value: number): boolean {
+    if (!inRange(value, AVERAGE_RANGE[kind])) return false;
     const k = `${kind}|${date}`;
     const cur = this.averages.get(k) ?? { sum: 0, n: 0 };
     cur.sum += value;
@@ -198,7 +203,7 @@ export class DailyAggregator {
 // ---------------------------------------------------------------------------
 // Workouts
 // ---------------------------------------------------------------------------
-const DISCIPLINES: Record<string, string> = {
+export const DISCIPLINES: Record<string, string> = {
   HKWorkoutActivityTypeCycling: "cycling",
   HKWorkoutActivityTypeWalking: "walking",
   HKWorkoutActivityTypeRunning: "running",
@@ -213,7 +218,7 @@ export function toKcal(value: number, unit: string | undefined): number {
   return unit && /kj/i.test(unit) ? value / KJ_PER_KCAL : value; // "kcal" | "Cal"
 }
 
-function toKm(value: number, unit: string | undefined): number | null {
+export function toKm(value: number, unit: string | undefined): number | null {
   switch ((unit ?? "km").toLowerCase()) {
     case "km":
       return value;

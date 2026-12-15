@@ -4,7 +4,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { zipSync, strToU8 } from "fflate";
 import { importAppleHealthExport, parseAppleDate } from "@/integrations/apple-health";
-import { normalizeIngest, HealthIngestSchema } from "@/integrations/apple-health-ingest";
+import { normalizeIngest, HealthIngestSchema, disciplineFromName, workoutFromHae } from "@/integrations/apple-health-ingest";
 import type { HealthImportResult } from "@/integrations/types";
 
 const FIX = path.resolve(import.meta.dirname, "../fixtures/apple-health");
@@ -208,6 +208,77 @@ describe("Health JSON ingest", () => {
     expect(metric(r, "diet_fat_g", "2024-01-15")).toBe(60);
     expect(metric(r, "diet_fiber_g", "2024-01-15")).toBeUndefined();
     expect(r.stats.skipped).toBe(1);
+  });
+
+  it("reads cardio fitness and body fat from Health Auto Export, as a percentage or a fraction", () => {
+    const r = normalizeIngest({
+      data: {
+        metrics: [
+          { name: "vo2_max", units: "ml/(kg·min)", data: [{ date: "2024-01-15 08:00:00 -0500", qty: 31.4 }] },
+          { name: "body_fat_percentage", units: "%", data: [{ date: "2024-01-15 07:00:00 -0500", qty: 28.2 }, { date: "2024-01-16 07:00:00 -0500", qty: 0.279 }] },
+          { name: "vo2_max", units: "ml/(kg·min)", data: [{ date: "2024-01-17 08:00:00 -0500", qty: 400 }] },
+        ],
+      },
+    });
+    expect(metric(r, "vo2max", "2024-01-15")).toBe(31.4);
+    expect(metric(r, "body_fat_pct", "2024-01-15")).toBe(28.2);
+    expect(metric(r, "body_fat_pct", "2024-01-16")).toBe(27.9);
+    expect(metric(r, "vo2max", "2024-01-17")).toBeUndefined();
+  });
+
+  it("reads Health Auto Export workouts, version 2 and version 1", () => {
+    const r = normalizeIngest({
+      data: {
+        workouts: [
+          {
+            id: "550e8400-e29b-41d4-a716-446655440000",
+            name: "Indoor Cycling",
+            start: "2026-12-15 07:00:00 -0500",
+            end: "2026-12-15 07:20:00 -0500",
+            duration: 1200,
+            source: { name: "Peloton" },
+            activeEnergyBurned: { qty: 180, units: "kcal" },
+            distance: { qty: 5, units: "mi" },
+            heartRate: { avg: { qty: 128, units: "count/min" } },
+          },
+          {
+            name: "Traditional Strength Training",
+            start: "2026-12-14 18:00:00 -0500",
+            end: "2026-12-14 18:12:00 -0500",
+            activeEnergy: { qty: 251.04, units: "kJ" },
+            heartRateData: [{ date: "2026-12-14 18:00:00 -0500", qty: 100, units: "bpm" }, { date: "2026-12-14 18:05:00 -0500", qty: 110, units: "bpm" }],
+          },
+          { name: "Walking", start: "2026-12-14 12:00:00 -0500", end: "2026-12-14 11:00:00 -0500" },
+        ],
+      },
+    });
+    expect(r.workouts).toHaveLength(2);
+    const [strength, ride] = r.workouts;
+    expect(ride).toEqual({
+      externalId: "hae-550e8400-e29b-41d4-a716-446655440000",
+      startedAt: new Date("2026-12-15T12:00:00Z"),
+      durationSec: 1200,
+      discipline: "cycling",
+      caloriesEst: 180,
+      distanceKm: 8.05,
+      avgHr: 128,
+      sourceName: "Indoor Cycling, Peloton",
+    });
+    expect(strength).toMatchObject({ discipline: "strength", durationSec: 720, caloriesEst: 60, avgHr: 105, sourceName: "Traditional Strength Training" });
+    expect(r.stats).toMatchObject({ recordsSeen: 3, recordsUsed: 2, skipped: 1 });
+  });
+
+  it("names the discipline from the workout name", () => {
+    expect(disciplineFromName("Outdoor Cycling")).toBe("cycling");
+    expect(disciplineFromName("Functional Strength Training")).toBe("strength");
+    expect(disciplineFromName("Core Training")).toBe("strength");
+    expect(disciplineFromName("Flexibility")).toBe("stretching");
+    expect(disciplineFromName("Yoga")).toBe("yoga");
+    expect(disciplineFromName("Mind and Body")).toBe("meditation");
+    expect(disciplineFromName("High Intensity Interval Training")).toBe("cardio");
+    expect(disciplineFromName("Hiking")).toBe("walking");
+    expect(disciplineFromName("Golf")).toBe("other");
+    expect(workoutFromHae({ name: "Running", start: "not a date" })).toBeNull();
   });
 
   it("rejects invalid payloads", () => {

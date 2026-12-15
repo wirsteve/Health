@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Apple Health workouts: a Health Auto Export automation with Data type Workouts sends your rides, walks and classes, and each one ticks off the matching planned session. Cardio fitness (VO2 max) and body fat from your scale show on Progress, labelled as estimates. Peloton rides that come through Apple Health count while the Peloton connection is off; a later Peloton sync upgrades them in place instead of counting them twice (D-051).
 - Progress now has a "From Apple Health" section: the latest steps, sleep, resting heart rate and heart rate variability, and a table of the last 7 days, with when the sync last sent data. Before this, synced steps and heart rate variability were stored but shown nowhere.
 - Apple Health without building a Shortcut: Settings → Apple Health now offers the Health Auto Export app first (paste the address and key, tick the numbers), with the Shortcut as the free option. Food totals (calories, protein, carbs, fat, fiber) from that app are read too.
 - Claude connector: Settings → Claude app gives an address to add as a custom connector in Claude. After you press Allow on the coach's own sign-in page, Claude (on the web, phone or desktop) can read your plan, workouts, progress, weight, sleep and food, and answer questions about them. Read-only; nothing is shared until you allow it; Disconnect works at once. Private health notes are never shared (D-050).

@@ -463,10 +463,13 @@ function AutoExportSteps() {
         Under Headers, add one: name <code>Authorization</code>, value the key (it starts with &ldquo;Bearer&rdquo;).
       </li>
       <li>
-        Data type: Health Metrics. Choose Step Count, Weight &amp; Body Mass, Resting Heart Rate, Heart Rate Variability, Sleep Analysis and Active Energy, plus Dietary Energy and Protein if you log food in MyFitnessPal or a similar app.
+        Data type: Health Metrics. Choose Step Count, Weight &amp; Body Mass, Body Fat Percentage, Resting Heart Rate, Heart Rate Variability, VO2 Max, Sleep Analysis and Active Energy, plus Dietary Energy and Protein if you log food in MyFitnessPal or a similar app.
       </li>
-      <li>Format JSON, version 2 if it asks, and group the data by day. Have it send once a day.</li>
-      <li>Turn the automation on and use its manual send (or Export now) once. Reload this page: the status above should say Connected.</li>
+      <li>Format JSON, version 2 if it asks, and group the data by day. Have it send every hour.</li>
+      <li>Turn the automation on and tap Run Now once. Reload this page: the status above should say Connected.</li>
+      <li>
+        For workouts (your Peloton rides and classes reach Apple Health on their own): make a second automation the same way, with the same address and header, but Data type <b>Workouts</b>. Each workout then ticks off the matching planned session.
+      </li>
     </ol>
   );
 }

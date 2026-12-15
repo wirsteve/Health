@@ -31,12 +31,15 @@ async function lastHealthSync(): Promise<string | null> {
 }
 
 export default async function ProgressPage() {
-  const [p, profile, health, lastReceived] = await Promise.all([progressOverview(), getProfile(), healthDays(7), lastHealthSync()]);
-  const latest = <K extends keyof Omit<HealthDay, "date">>(k: K) => health.find((d) => d[k] != null);
+  const [p, profile, health, lastReceived, month] = await Promise.all([progressOverview(), getProfile(), healthDays(7), lastHealthSync(), healthDays(30)]);
+  // Latest value within 30 days: the watch estimates VO2 max only now and then.
+  const latest = <K extends keyof Omit<HealthDay, "date">>(k: K) => month.find((d) => d[k] != null);
   const steps = latest("steps");
   const sleep = latest("sleepHours");
   const rhr = latest("restingHeartRate");
   const hrv = latest("hrvMs");
+  const vo2 = latest("vo2max");
+  const fat = latest("bodyFatPct");
   const dash = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US"));
   const u = profile.units;
   const unit = u === "imperial" ? "lb" : "kg";
@@ -71,9 +74,9 @@ export default async function ProgressPage() {
           <h2 id="apple-health" className="section-title">
             From Apple Health
           </h2>
-          {health.length === 0 ? (
+          {month.length === 0 ? (
             <p className="text-[15px] text-slate">
-              Nothing from Apple Health in the last 7 days.{" "}
+              Nothing from Apple Health in the last 30 days.{" "}
               <Link href="/settings#apple" className="text-spruce underline">
                 Set up the sync in Settings
               </Link>
@@ -86,8 +89,11 @@ export default async function ProgressPage() {
                 <Stat label="Sleep" value={sleep ? `${sleep.sleepHours} h` : "—"} note={sleep ? shortDate(sleep.date) : undefined} />
                 <Stat label="Resting heart rate" value={rhr ? `${rhr.restingHeartRate} bpm` : "—"} note={rhr ? shortDate(rhr.date) : undefined} />
                 <Stat label="Heart rate variability" value={hrv ? `${hrv.hrvMs} ms` : "—"} note={hrv ? shortDate(hrv.date) : undefined} />
+                {vo2 && <Stat label="Cardio fitness (VO₂ max)" value={`${vo2.vo2max}`} note={`Apple Watch estimate, ${shortDate(vo2.date)}`} />}
+                {fat && <Stat label="Body fat" value={`${fat.bodyFatPct}%`} note={`scale estimate, ${shortDate(fat.date)}`} />}
               </div>
-              <div className="mt-3 overflow-x-auto">
+              {health.length > 0 && (
+                <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-[14px]">
                   <caption className="sr-only">Apple Health numbers for the last 7 days</caption>
                   <thead>
@@ -111,9 +117,10 @@ export default async function ProgressPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              )}
               <p className="mt-2 text-[13px] text-slate">
-                {lastReceived ? `Last received ${lastReceived}. ` : ""}Today&apos;s numbers fill in through the day as your phone sends them. Active calories are your watch&apos;s estimate.
+                {lastReceived ? `Last received ${lastReceived}. ` : ""}Today&apos;s numbers fill in through the day as your phone sends them. Active calories are your watch&apos;s estimate. Workouts Apple Health sends show up in Training and tick off the matching planned session.
               </p>
             </div>
           )}
