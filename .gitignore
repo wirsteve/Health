@@ -33,3 +33,7 @@ backup-key*.txt
 
 # built pocket trainer page (pnpm pocket:build)
 dist/
+
+# Python
+__pycache__/
+*.pyc
