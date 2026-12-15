@@ -189,6 +189,27 @@ describe("Health JSON ingest", () => {
     expect(metric(r, "active_kcal", "2024-01-15")).toBe(400); // 1673.6 kJ
   });
 
+  it("reads food totals from Health Auto Export (kcal or kJ) and drops impossible ones", () => {
+    const day = (qty: number) => [{ date: "2024-01-15 00:00:00 -0500", qty }];
+    const r = normalizeIngest({
+      data: {
+        metrics: [
+          { name: "dietary_energy", units: "kJ", data: day(7740.4) },
+          { name: "protein", units: "g", data: day(96.04) },
+          { name: "carbohydrates", units: "g", data: day(210) },
+          { name: "total_fat", units: "g", data: day(60) },
+          { name: "fiber", units: "g", data: [{ date: "2024-01-15 00:00:00 -0500", qty: 9999 }] },
+        ],
+      },
+    });
+    expect(metric(r, "diet_kcal", "2024-01-15")).toBe(1850);
+    expect(metric(r, "diet_protein_g", "2024-01-15")).toBe(96);
+    expect(metric(r, "diet_carbs_g", "2024-01-15")).toBe(210);
+    expect(metric(r, "diet_fat_g", "2024-01-15")).toBe(60);
+    expect(metric(r, "diet_fiber_g", "2024-01-15")).toBeUndefined();
+    expect(r.stats.skipped).toBe(1);
+  });
+
   it("rejects invalid payloads", () => {
     expect(() => normalizeIngest({})).toThrow();
     expect(() => normalizeIngest({ weights: [{ date: "yesterday", value: 200, unit: "lb" }] })).toThrow();

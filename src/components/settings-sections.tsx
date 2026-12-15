@@ -363,7 +363,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
           {status}
         </p>
         <p className="text-slate">
-          A web app can&apos;t read Apple Health by itself, so a free iPhone Shortcut sends your steps, weight, sleep, resting heart rate and, if you use a food app, calories and protein here once a day. It takes about five minutes to build, once.
+          A web app can&apos;t read Apple Health by itself, so something on your iPhone has to send your steps, weight, sleep, resting heart rate and, if you use a food app, calories and protein here. The easiest way is the Health Auto Export app (paid): you paste two things and tick boxes. The free way is a Shortcut you build once, in about five minutes.
         </p>
         {!made && (
           <div className="flex flex-wrap gap-2">
@@ -388,7 +388,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
             <CopyRow label="Address" value={made.url} />
             <CopyRow label="Key" value={`Bearer ${made.key}`} />
             <p className="hint text-[13px]">Keep the key private: anyone with it can add health numbers to this app. It can&apos;t read anything.</p>
-            <ShortcutSteps />
+            <SyncChoices />
             <button type="button" className="btn-quiet" onClick={() => setMade(null)}>
               Done
             </button>
@@ -398,7 +398,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
           <details className="text-[14px]">
             <summary className="cursor-pointer py-1 font-medium">How to build the shortcut</summary>
             <p className="hint my-2 text-[13px]">You&apos;ll need the address and key: tap Make a new key to see them.</p>
-            <ShortcutSteps />
+            <SyncChoices />
           </details>
         )}
       </div>
@@ -428,6 +428,46 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
         <Msg m={msg} />
       </div>
     </div>
+  );
+}
+
+/** Two ways to send Health data: the paid app (fewest steps) or the free Shortcut. */
+function SyncChoices() {
+  return (
+    <div className="space-y-2">
+      <details className="text-[14px]" open>
+        <summary className="cursor-pointer py-1 font-medium">Easiest: the Health Auto Export app</summary>
+        <AutoExportSteps />
+      </details>
+      <details className="text-[14px]">
+        <summary className="cursor-pointer py-1 font-medium">Free: build a Shortcut</summary>
+        <ShortcutSteps />
+      </details>
+    </div>
+  );
+}
+
+/** Health Auto Export's REST API automation, which this server already reads. */
+function AutoExportSteps() {
+  return (
+    <ol className="list-decimal space-y-2 pl-5 text-[14px]">
+      <li>
+        Install <b>Health Auto Export</b> from the App Store. Sending to a web address needs its paid upgrade; check the current price in the app.
+      </li>
+      <li>Open it and allow access to Health when asked.</li>
+      <li>
+        Go to <b>Automations</b>, tap +, and choose <b>REST API</b>.
+      </li>
+      <li>Paste the address into the URL field.</li>
+      <li>
+        Under Headers, add one: name <code>Authorization</code>, value the key (it starts with &ldquo;Bearer&rdquo;).
+      </li>
+      <li>
+        Data type: Health Metrics. Choose Step Count, Weight &amp; Body Mass, Resting Heart Rate, Heart Rate Variability, Sleep Analysis and Active Energy, plus Dietary Energy and Protein if you log food in MyFitnessPal or a similar app.
+      </li>
+      <li>Format JSON, version 2 if it asks, and group the data by day. Have it send once a day.</li>
+      <li>Turn the automation on and use its manual send (or Export now) once. Reload this page: the status above should say Connected.</li>
+    </ol>
   );
 }
 

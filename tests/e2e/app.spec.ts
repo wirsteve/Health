@@ -227,6 +227,8 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(status).toHaveText("Not connected yet.");
   await page.getByRole("button", { name: "Set up automatic sync" }).click();
   await expect(page.getByRole("button", { name: "Copy key" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "choose REST API" })).toBeVisible();
+  await page.getByText("Free: build a Shortcut").click();
   await expect(page.getByRole("listitem").filter({ hasText: "Get Contents of URL" })).toBeVisible();
   const auth = (await page.locator("code").filter({ hasText: /^Bearer ah_/ }).textContent())!.trim();
   const url = (await page.locator("code").filter({ hasText: /\/api\/ingest\/health$/ }).textContent())!.trim();

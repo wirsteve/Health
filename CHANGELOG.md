@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Apple Health without building a Shortcut: Settings → Apple Health now offers the Health Auto Export app first (paste the address and key, tick the numbers), with the Shortcut as the free option. Food totals (calories, protein, carbs, fat, fiber) from that app are read too.
 - Claude connector: Settings → Claude app gives an address to add as a custom connector in Claude. After you press Allow on the coach's own sign-in page, Claude (on the web, phone or desktop) can read your plan, workouts, progress, weight, sleep and food, and answer questions about them. Read-only; nothing is shared until you allow it; Disconnect works at once. Private health notes are never shared (D-050).
 - Food from MyFitnessPal (or any app that writes food to Apple Health) now arrives with the nightly Shortcut: the steps add calories and protein, the full app shows them on the Nutrition page ("From your food app, through Apple Health"), and the phone app adds them to its weekly averages.
 - `scripts/peloton_catalog.py`: exports Peloton's class catalog (cycling, strength, running and more) to a CSV through Peloton's JSON API, with polite paging, rate-limit waits and sign-in again on an expired session.

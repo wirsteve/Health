@@ -98,6 +98,20 @@ export function normalizeIngest(payload: unknown, today?: string): HealthImportR
           case "active_energy":
             take(d.qty != null && agg.addSourceSum("active_kcal", date, "ingest", toKcal(d.qty, units)));
             break;
+          // Food a diary app such as MyFitnessPal wrote to Health (shown, not used for recalibration: D-049).
+          case "dietary_energy": {
+            const kcal = d.qty == null ? null : toKcal(d.qty, units);
+            take(kcal != null && kcal >= 0 && kcal <= 15_000 && agg.addSourceSum("diet_kcal", date, "ingest", Math.round(kcal)));
+            break;
+          }
+          case "protein":
+          case "carbohydrates":
+          case "total_fat":
+          case "fiber": {
+            const kind = ({ protein: "diet_protein_g", carbohydrates: "diet_carbs_g", total_fat: "diet_fat_g", fiber: "diet_fiber_g" } as const)[metric.name];
+            take(d.qty != null && d.qty >= 0 && d.qty <= 2_000 && agg.addSourceSum(kind, date, "ingest", Math.round(d.qty * 10) / 10));
+            break;
+          }
           case "sleep_analysis": {
             if (d.value && /awake|in ?bed/i.test(d.value)) {
               take(false);
