@@ -575,8 +575,8 @@ import {
         <ol class="steps">
           <li>Open the Shortcuts app, tap +, and name it "Copy for coach".</li>
           <li>Add <b>Find Health Samples</b>: Type is Steps, Start Date is Today. Then <b>Calculate Statistics</b>, Sum.</li>
-          <li>Add <b>Find Health Samples</b>: Type is Weight, Sort by Start Date, Latest First, Limit 1.</li>
-          <li>Again: Type is Resting Heart Rate, Latest First, Limit 1.</li>
+          <li>Add <b>Find Health Samples</b>: Type is Weight, Start Date is Today, Sort by Start Date, Latest First, Limit 1. ("Today" matters: on a day you skip the scale, no old weight is copied.)</li>
+          <li>Again: Type is Resting Heart Rate, Start Date is Today, Latest First, Limit 1.</li>
           <li>For sleep: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b>, Duration, then <b>Calculate Statistics</b>, Sum.</li>
           <li>Add <b>Dictionary</b> with four text items: <code>steps</code>, <code>weight</code>, <code>resting_hr</code> and <code>sleep</code>, each filled with the matching result (tap the value, then Select Variable).</li>
           <li>Add <b>Copy to Clipboard</b>. Run it once and allow access to Health.</li>

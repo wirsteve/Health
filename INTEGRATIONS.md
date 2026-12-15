@@ -104,7 +104,7 @@ The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, un
 A web app can't read HealthKit, so a free iPhone Shortcut sends the numbers. Set it up from the app:
 
 1. Settings → Apple Health → **Set up automatic sync**. The app makes a sync key, shows it once with the address to send to, and lists the Shortcut steps. Only a SHA-256 hash of the key is stored (`app_settings`, key `health_ingest_token_sha256`).
-2. Build the Shortcut as listed (about five minutes): steps today (sum), latest weight, latest resting heart rate, last night's sleep (sum of durations, leaving out In Bed and Awake), then **Get Contents of URL** with method POST, header `Authorization: Bearer <key>` and a JSON body.
+2. Build the Shortcut as listed (about five minutes): steps today (sum), today's latest weight, today's latest resting heart rate (both limited to today, so a day without a weigh-in sends nothing rather than repeating an old weight under today's date), last night's sleep (sum of durations, leaving out In Bed and Awake), then **Get Contents of URL** with method POST, header `Authorization: Bearer <key>` and a JSON body.
 3. Add a daily Time of Day automation (for example 9:00 PM) set to Run Immediately.
 
 Settings then shows "Connected. Last data received …" with what arrived. **Make a new key** replaces the key (the old Shortcut stops working); **Turn off sync** deletes it. `HEALTH_INGEST_TOKEN` in the server's environment still works alongside the key made in Settings.

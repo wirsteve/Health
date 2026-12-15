@@ -437,10 +437,10 @@ function ShortcutSteps() {
         Add <b>Find Health Samples</b>: Type is Steps, Start Date is Today. Then add <b>Calculate Statistics</b> and choose Sum.
       </li>
       <li>
-        Add <b>Find Health Samples</b> again: Type is Weight, Sort by Start Date, Latest First, Limit 1.
+        Add <b>Find Health Samples</b> again: Type is Weight, Start Date is Today, Sort by Start Date, Latest First, Limit 1. (&ldquo;Today&rdquo; matters: on a day you skip the scale, nothing is sent instead of an old weight.)
       </li>
       <li>
-        Add it once more: Type is Resting Heart Rate, Sort by Start Date, Latest First, Limit 1.
+        Add it once more: Type is Resting Heart Rate, Start Date is Today, Sort by Start Date, Latest First, Limit 1.
       </li>
       <li>
         For sleep, add <b>Find Health Samples</b>: Type is Sleep Analysis, Start Date is in the last 1 day, Value is not In Bed, Value is not Awake. Add <b>Get Details of Health Sample</b> and choose Duration, then <b>Calculate Statistics</b> with Sum.
