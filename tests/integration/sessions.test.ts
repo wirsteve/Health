@@ -32,7 +32,10 @@ describe("sign-in sessions", () => {
     const { createSessionToken } = await import("@/server/session");
     const { SignJWT } = await import("jose");
     const a = await s.startSession(MAC);
-    expect(await s.activeSessionId(a.token.slice(0, -2) + "xx")).toBeNull();
+    // Change one character in the middle of the signature (always a real change).
+    const sig = a.token.lastIndexOf(".") + 5;
+    const tampered = a.token.slice(0, sig) + (a.token[sig] === "A" ? "B" : "A") + a.token.slice(sig + 1);
+    expect(await s.activeSessionId(tampered)).toBeNull();
     expect(await s.activeSessionId(await createSessionToken("never-created"))).toBeNull();
     const legacy = await new SignJWT({ sub: "owner" }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(process.env.SESSION_SECRET));
     expect(await s.activeSessionId(legacy)).toBeNull();
