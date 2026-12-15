@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Phone app for two: add a person under You, switch at the top of the screen, and see the other's day under "Together today". Each person has their own plan, check-ins and progress.
+- A time budget: setup asks for the longest workout on weekdays and weekends, and the plan trims every session to fit. From level 7 a ride cut by 15 minutes or more becomes a short interval class, once a week, never next to another hard ride (`src/core/training/time-budget.ts`).
+- "Why this plan works" on the You tab: seven principles behind the plan, each with its research sources, and eight new evidence entries (Ekelund 2019, Iversen 2021, Momma 2022, Milanović 2015, Wewege 2017, Noetel 2024, Campbell & Hausenblas 2009, Jackson 2015).
+
 - An installable phone app: `pnpm app:build` turns the pocket coach into a home-screen web app with its own icon, offline support, a backup and restore file, and calendar files for workouts and desk-break reminders (the phone's own calendar, no connector needed). `.github/workflows/app.yml` publishes it to GitHub Pages once Pages is turned on.
 
 - Dumbbells in the pocket page: setup asks which pairs you own, and from level 3 strength days use dumbbell strength classes and swap dumbbell moves into the routine, naming which pair to hold. A guide translates an instructor's light, medium and heavy into your own weights.

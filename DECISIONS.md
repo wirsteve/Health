@@ -285,3 +285,15 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** At the owner's request, the phone app's setup no longer asks the preparticipation questions (symptoms, known heart, metabolic or kidney disease, blood pressure, medication, recent surgery). It asks only which joints are sore; those still swap out moves that load them. State saved by an older version that paused workouts or capped intensity at light is lifted on load (`liftScreeningHold`). The red-flag check in the daily check-in stays: reporting chest pain, fainting or similar still stops exercise advice and says to get medical help. The server app keeps its full screening.
 
 **Why.** The two people using the app know their own health and found the questionnaire a barrier to starting. The rules in `src/core/safety/screening.ts` are unchanged; the phone app simply stops asking. This narrows a safety feature on purpose, so it is recorded here rather than done quietly.
+
+### D-038: Fit the plan to the time available; trade minutes for intensity only later
+
+**Decision.** The phone app asks for the longest workout that fits on weekdays and on weekends, and `fitRidesToTime` trims each ride to it. From level 7, one easy ride a week that lost 15 or more minutes becomes a short interval class of the same trimmed length, never next to another hard ride and never in a deload week. Strength is trimmed with a 10-minute floor and stretching with a 5-minute floor. A setup saved before the question existed keeps its old plan until setup is saved again.
+
+**Why.** The owners have limited time and want the most benefit from it. Trimming alone loses aerobic volume; intervals recover much of it in fewer minutes (Milanović 2015, Wewege 2017), and guidelines count vigorous minutes double (WHO 2020). Beginners need an easy base first, so intervals wait until level 7, where the plan already allows two quality rides. Short strength sessions keep most of their value (Iversen 2021, Momma 2022), so strength is never dropped to make time. The server app doesn't use the budget yet; it will once its settings ask the same question.
+
+### D-039: Two people on one phone
+
+**Decision.** The installed app keeps a short list of people on the phone, each with their own saved plan under their own storage key (the first keeps the original key, so an existing plan carries over). A switcher at the top changes who is using it, and Today shows the others' day under "Together today". In claude.ai there is one person per account, so the list isn't offered there. Backups and "Start over" cover the person currently selected.
+
+**Why.** The owner and their spouse want to train together. Partners influence each other's activity (Jackson 2015), and seeing the other's day is a light, positive nudge. There is no server, so sharing one phone's storage is the simplest way to see both plans; each person can also install it on their own phone and use it alone.

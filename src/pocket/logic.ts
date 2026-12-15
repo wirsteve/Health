@@ -34,6 +34,11 @@ export interface Setup {
   dumbbellsLb?: number[];
   /** Peloton class types beyond the bike to offer. Undefined means all of them. */
   extras?: PelotonExtra[];
+  /**
+   * Longest workout on a Saturday or Sunday. Once set (setup saved since it was
+   * asked), typicalMinutes and this become a time budget that trims sessions.
+   */
+  weekendMinutes?: number;
 }
 
 /** Only the outcome of the safety questions is kept, never the answers. */
@@ -138,6 +143,7 @@ export function planFor(s: PocketState, ws: ISODate): WeekPlan | null {
     constraints: constraintsFor(s),
     equipment: s.setup.dumbbellsLb ? { dumbbellsLb: s.setup.dumbbellsLb } : undefined,
     extras: s.setup.extras ?? ALL_EXTRAS,
+    timeBudget: s.setup.weekendMinutes ? { weekdayMinutes: s.setup.typicalMinutes, weekendMinutes: s.setup.weekendMinutes } : undefined,
     availability: {
       availableDays: s.setup.days,
       restDay: s.setup.restDay,
@@ -530,4 +536,23 @@ export function liftScreeningHold(s: PocketState): PocketState {
     ...s,
     safety: { ...sf, level: limitations.length ? "proceed_with_constraints" : "proceed", reasons: [], constraints: { ...sf.constraints, maxIntensity: "moderate", limitations }, cleared: false },
   };
+}
+
+// ---------------------------------------------------------------- together
+
+export interface DayStatus {
+  /** The day's main workout, or "Rest day". */
+  title: string;
+  minutes: number;
+  done: boolean;
+  rest: boolean;
+}
+
+/** A one-line view of someone's day, for the partner's Today screen. */
+export function dayStatus(s: PocketState, date: ISODate): DayStatus | null {
+  if (!s.setup) return null;
+  const list = sessionsFor(s, date).filter((x) => x.kind !== "rest");
+  if (!list.length) return { title: "Rest day", minutes: 0, done: false, rest: true };
+  const done = list.filter((x) => s.logs[logKey(date, x.slot)]?.status === "done");
+  return { title: list[0]!.title, minutes: list.reduce((a, x) => a + x.targetMinutes, 0), done: done.length === list.length, rest: false };
 }

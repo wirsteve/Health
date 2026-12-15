@@ -26,12 +26,15 @@ import { importAppleHealthExport } from "@/integrations/apple-health";
 import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
 import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
 import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
+import { PRINCIPLES } from "@/core/training/principles";
+import { EVIDENCE } from "@/core/evidence";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
 import { toIcs, type CalEvent } from "./ics";
+import { addPerson, labelOf, parsePeople, removePerson, renamePerson, storageKey, DEFAULT_PEOPLE, MAIN_ID, MAX_PEOPLE, type People } from "./people";
 import type { ShortOption } from "@/core/training/program";
 import {
   EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
-  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold, dayStatus,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -53,6 +56,12 @@ import {
   // ---------------------------------------------------------------- storage
   const LS_KEY = "pocket-trainer-v1";
   const HINT_KEY = "pocket-install-hint-hidden";
+  const PEOPLE_KEY = "pocket-people";
+  /** Who is using the app. In claude.ai each person has their own account, so there is only one. */
+  let people: People = DEFAULT_PEOPLE;
+  if (!IN_CLAUDE) try { people = parsePeople(localStorage.getItem(PEOPLE_KEY)); } catch { /* storage blocked */ }
+  const savePeople = () => { try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(people)); } catch { /* ignore */ } };
+  const keyOf = (id: string) => storageKey(LS_KEY, id);
   type Db = {
     collection(p: string): { onSnapshot(next: (s: { docs: { id: string; data(): Record<string, unknown> | undefined }[]; metadata: { fromCache: boolean } }) => void, err?: (e: unknown) => void): () => void };
     doc(p: string): { set(d: Record<string, unknown>): Promise<void> };
@@ -64,15 +73,15 @@ import {
   let storeNote = IN_CLAUDE ? "Saved in this browser only." : PHONE_NOTE;
   const written = new Map<string, string>();
 
-  function readLocal(): PocketState {
+  function readLocal(id = people.active): PocketState {
     try {
-      const raw = localStorage.getItem(LS_KEY);
+      const raw = localStorage.getItem(keyOf(id));
       if (raw) return { ...EMPTY_STATE, ...(JSON.parse(raw) as PocketState) };
     } catch { /* storage blocked: start fresh */ }
     return { ...EMPTY_STATE };
   }
   function writeLocal() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch { /* ignore */ }
+    try { localStorage.setItem(keyOf(people.active), JSON.stringify(S)); } catch { /* ignore */ }
   }
 
   /** Split the state into one main document and one document per month. */
@@ -598,6 +607,42 @@ import {
     return `<section class="card install"><h3>${first ? "First, put the coach on your Home Screen" : "Put the coach on your Home Screen"}</h3>${how}${why}${first ? "" : `<button class="link" data-act="hint-hide">Hide this</button>`}</section>`;
   }
 
+  /** Everyone else's day at a glance: partners who train side by side tend to keep going. */
+  function togetherCard(): string {
+    const others = people.list.filter((p) => p.id !== people.active).map((p) => {
+      const st = dayStatus(ensureWeek(liftScreeningHold(readLocal(p.id)), today()), today());
+      return st ? { p, st } : null;
+    }).filter((x): x is { p: (typeof people.list)[number]; st: NonNullable<ReturnType<typeof dayStatus>> } => !!x);
+    if (!others.length) return "";
+    const line = ({ p, st }: (typeof others)[number]) => `<li class="${st.done ? "done" : ""}"><b>${esc(labelOf(people, p.id))}</b> <span>${st.rest ? "Rest day" : `${esc(st.title)}, ${st.minutes} min`}</span> <small>${st.rest ? "" : st.done ? "Done" : "Not yet"}</small></li>`;
+    return `<section class="card together"><h3>Together today</h3><ul class="plain">${others.map(line).join("")}</ul>
+      <p class="small mute">People are more likely to stay active when their partner is too. Same time, same bike, back to back works.</p></section>`;
+  }
+
+  function peopleBar(): string {
+    if (IN_CLAUDE || people.list.length < 2) return "";
+    return `<div class="people" role="group" aria-label="Who's using the app">${people.list.map((p) => `<button type="button" data-act="person" data-id="${esc(p.id)}" aria-pressed="${p.id === people.active}">${esc(labelOf(people, p.id))}</button>`).join("")}</div>`;
+  }
+
+  function switchTo(id: string) {
+    writeLocal();
+    people = { ...people, active: id };
+    savePeople();
+    S = ensureWeek(liftScreeningHold(readLocal()), today());
+    sel = today();
+    flash = calNote = breakNote = "";
+    calHtml = breakHtml = backupHtml = importNote = "";
+  }
+
+  function peopleCard(): string {
+    if (IN_CLAUDE) return "";
+    const rows = people.list.map((p) => `<div class="logged"><span>${esc(labelOf(people, p.id))}${p.id === people.active ? " (using now)" : ""}</span>${p.id === MAIN_ID ? "" : `<button class="link danger" data-act="person-remove" data-id="${esc(p.id)}">Remove</button>`}</div>`).join("");
+    return `<section class="card" id="people-card"><h3>People</h3>
+      <p class="small">Each person gets their own plan, check-ins and progress on this phone. Switch at the top of the screen.</p>
+      ${people.list.length > 1 ? rows : ""}
+      ${people.list.length < MAX_PEOPLE ? `<form id="add-person" class="row"><label class="grow"><span class="sr">First name</span><input name="name" maxlength="24" placeholder="First name" autocomplete="off" required></label><button class="btn ghost">Add a person</button></form>` : ""}</section>`;
+  }
+
   function todayView(): string {
     if (!S.setup) return setupView();
     const out: string[] = [consoleHtml(), installHint()];
@@ -628,6 +673,7 @@ import {
     if (rec?.note && sel === today()) rows.push(item("note", { title: "Coach's note", meta: esc(rec.note.title), state: "info", body: rec.note.lines.map((l) => `<p>${esc(l)}</p>`).join("") }));
     if (sel === today()) rows.push(learnItem(sel));
     out.push(`<div class="items">${rows.join("")}</div>`);
+    if (sel === today()) out.push(togetherCard());
     return out.join("");
   }
 
@@ -672,8 +718,12 @@ import {
       <section class="card"><h3>Minutes each week</h3>${bars ? `<p class="small mute"><i class="key done"></i> done <i class="key plan"></i> planned</p>${bars}` : `<p class="mute">Your weeks show up here.</p>`}</section>
       <section class="card"><h3>Your year, level by level</h3><p class="small mute">You move up after two or three weeks that felt manageable with nothing hurting. The weeks are a rough guide.</p><ol class="ladder">${ladder}</ol></section>
       ${notes.length ? `<section class="card"><h3>Coach's notes</h3>${notes.map(([w, r]) => `<p><b>Week of ${esc(fmtDay(w, { month: "short", day: "numeric" }))}: ${esc(r.note!.title)}.</b> ${esc(r.note!.lines.join(" "))}</p>`).join("")}</section>` : ""}
+      <section class="card" id="why"><details class="sub"><summary>Why this plan works</summary>
+        ${PRINCIPLES.map((p) => `<h4>${esc(p.title)}</h4><p>${esc(p.text)}</p><p class="small mute">${p.evidence.map((id) => esc(EVIDENCE[id]!.short)).join("; ")}</p>`).join("")}
+        <p class="small mute">This is general fitness coaching, not medical advice.</p></details></section>
       ${connectSection()}
       <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan</summary>${setupForm()}</details></section>
+      ${peopleCard()}
       <section class="card"><h3>Your data</h3><p class="small">${esc(storeNote)}</p>
         ${IN_CLAUDE ? "" : `<div class="row"><button class="btn ghost" data-act="backup">Download a backup</button><label class="file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label></div>
         ${backupHtml ? `<p class="small" role="status">${backupHtml}</p>` : ""}`}
@@ -690,10 +740,14 @@ import {
     const pick = (name: string, vals: number[], cur: number) => `<select id="su-${name}" name="${name}">${vals.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${v} min</option>`).join("")}</select>`;
     const sore = new Set((S.safety?.constraints.limitations ?? []).map((l) => l.replace(/_pain$/, "")));
     const joints = JOINTS.map((j) => `<label class="seg"><input type="checkbox" name="joint" value="${j}"${sore.has(j) ? " checked" : ""}><span>${j.replace("_", " ")}</span></label>`).join("");
+    const me = people.list.find((p) => p.id === people.active);
     return `<form id="setup">
+      ${IN_CLAUDE ? "" : `<label>Your first name <input name="pname" maxlength="24" autocomplete="given-name" value="${esc(me?.name ?? "")}" placeholder="Optional"></label>`}
       <h3>Your week</h3>
       <fieldset><legend>Days you can work out</legend><div class="segs seven">${days}</div></fieldset>
-      <div class="pair"><label>Normal day ${pick("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label><label>Busy day ${pick("busy", [10, 15, 20], st.busyDayMinutes)}</label></div>
+      <fieldset><legend>Longest workout you can fit</legend><div class="pair"><label>Weekdays ${pick("typical", [15, 20, 30, 45, 60], st.typicalMinutes)}</label><label>Weekends ${pick("weekend", [15, 20, 30, 45, 60], st.weekendMinutes ?? 45)}</label></div></fieldset>
+      <p class="small mute">Every workout fits inside this. Once you're fitter, short on time means harder minutes rather than fewer workouts.</p>
+      <label>On a really busy day ${pick("busy", [10, 15, 20], st.busyDayMinutes)}</label>
       <label>Rest day <select id="su-rest" name="rest">${rest}</select></label>
       <div class="pair"><label>When will you ride? <select id="su-cue" name="cue"><option value="">I'll decide each day</option>${WORKOUT_CUES.map((c) => `<option value="${c.key}"${st.cue === c.key ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select></label>
       <label>Usual time <input id="su-time" name="time" type="time" value="${esc(st.workoutTime ?? "18:00")}"></label></div>
@@ -726,6 +780,7 @@ import {
     const body = !S.setup ? setupView() : tab === "week" ? weekView() : tab === "food" ? foodView() : tab === "you" ? youView() : todayView();
     $("#view").innerHTML = (flash ? `<p class="flash" role="status">${esc(flash)}</p>` : "") + body;
     $("#date").textContent = fmtDay(today());
+    $("#people").innerHTML = peopleBar();
     for (const id of open) (document.getElementById(id) as HTMLDetailsElement | null)?.setAttribute("open", "");
   }
 
@@ -750,6 +805,18 @@ import {
     const f = e.target as HTMLFormElement;
     const fd = new FormData(f);
     const submitter = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (f.id === "add-person") {
+      const name = String(fd.get("name") ?? "").trim();
+      if (!name) return;
+      // Add them without making them active yet, so switching saves the current plan under its own key.
+      const added = addPerson(people, name, `p${Date.now().toString(36)}`);
+      if (added === people) return;
+      people = { ...added, active: people.active };
+      switchTo(added.active);
+      location.hash = "today";
+      render();
+      return;
+    }
     if (f.id === "checkin") {
       const hint = healthHints(S, sel);
       const ci = {
@@ -781,8 +848,9 @@ import {
       if (days.length < 2) { flash = "Pick at least two days."; render(); return; }
       // No health questionnaire (the owner's choice, D-037): only sore joints shape the plan.
       const res = evaluateScreening({ ...EMPTY_SCREENING, jointProblems: fd.getAll("joint").map(String) });
-      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
+      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), weekendMinutes: Number(fd.get("weekend")) || 45, busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
       const first = !S.setup;
+      if (!IN_CLAUDE && fd.get("pname") !== null) { people = renamePerson(people, people.active, String(fd.get("pname"))); savePeople(); }
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");
       if (first) location.hash = "today";
     }
@@ -839,6 +907,18 @@ import {
     } else if (act === "install" && installPrompt) {
       void installPrompt.prompt();
       installPrompt = null;
+    } else if (act === "person" && b.dataset.id && b.dataset.id !== people.active) {
+      switchTo(b.dataset.id);
+      render();
+      window.scrollTo(0, 0);
+    } else if (act === "person-remove" && b.dataset.id) {
+      const id = b.dataset.id;
+      if (!confirm(`Remove ${labelOf(people, id)} and erase their plan from this phone?`)) return;
+      if (id === people.active) switchTo(MAIN_ID);
+      try { localStorage.removeItem(keyOf(id)); } catch { /* ignore */ }
+      people = removePerson(people, id);
+      savePeople();
+      render();
     } else if (act === "hint-hide") {
       try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ignore */ }
       render();
@@ -851,14 +931,14 @@ import {
       render();
       void addWeekToCalendar();
     } else if (act === "reset") {
-      $("#reset-confirm").innerHTML = `<p>This erases your plan, check-ins and logs${IN_CLAUDE ? " on every device" : " on this phone"}.</p><button class="btn danger" data-act="reset-yes">Erase everything</button> <button class="link" data-act="reset-no">Keep my data</button>`;
+      $("#reset-confirm").innerHTML = `<p>This erases ${IN_CLAUDE ? "your plan, check-ins and logs on every device" : `${esc(labelOf(people, people.active))}'s plan, check-ins and logs on this phone`}.</p><button class="btn danger" data-act="reset-yes">Erase everything</button> <button class="link" data-act="reset-no">Keep my data</button>`;
     } else if (act === "reset-no") {
       $("#reset-confirm").innerHTML = "";
     } else if (act === "reset-yes") {
       const keep = new Set(docsOf(S).keys());
       S = { ...EMPTY_STATE };
       if (db && uid && remoteReady) for (const id of keep) { const ref = db.doc(`data/users/${uid}/${id}`); written.set(id, "{}"); writing = writing.then(() => ref.set({})).catch(() => undefined); }
-      try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+      try { localStorage.removeItem(keyOf(people.active)); } catch { /* ignore */ }
       sel = today();
       location.hash = "setup";
       render();

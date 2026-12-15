@@ -25,7 +25,11 @@ It is **not** a medical device and does not diagnose, prescribe or adjust medica
 - **Installable phone app** (`pnpm app:build`, published by `.github/workflows/app.yml` to GitHub Pages at `https://<owner>.github.io/<repo>/`). On iPhone, open the link in Safari, tap Share, then **Add to Home Screen**. Do this before setting up: iPhone keeps a Home Screen app's data apart from Safari's. It opens full screen from its own icon, works with no signal, keeps everything on the phone, offers a backup file to move to a new phone, and adds workouts and desk-break reminders to the phone's own calendar through a calendar file (tap **Add All**).
 - **claude.ai artifact** (`pnpm pocket:build`). It saves to the artifact's private storage and uses the Google Calendar connector.
 
-It is written for someone who has never worked out:
+It is written for someone who has never worked out, and for a couple training side by side:
+
+- **Two people, one phone:** add a person under You and switch at the top of the screen. Each gets their own plan, check-ins and progress, and Today shows how the other's day is going ("Together today").
+- **Fits your time:** setup asks for the longest workout you can fit on weekdays and weekends, and every session fits inside it. From level 7, a ride that had to be cut a lot becomes a short interval class instead.
+- **Why this plan works:** a card on You explains each idea behind the plan with its research sources.
 
 - **Layout:** four tabs along the bottom (Today, Week, Food, You). Today opens with the workout as a bike-console readout (minutes, effort out of 10, resistance), and everything else for the day is a checklist row that opens in place.
 - **Today:** the Peloton class to take, as step-by-step filters for the Peloton app, plus an effort meter and bodyweight strength and stretching routines. It also has a morning check-in and logging.

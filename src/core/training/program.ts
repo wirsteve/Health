@@ -8,6 +8,7 @@ import type { ExerciseConstraints } from "../safety/screening";
 import { roundTo } from "../units";
 import { heavyPair, lightPair, weightCallGuide, WEIGHTS_FROM_LEVEL, type HomeEquipment } from "./equipment";
 import { ARMS_FROM_LEVEL, type PelotonExtra } from "./variety";
+import { fitLevelToTime, fitRidesToTime, type TimeBudget } from "./time-budget";
 
 export type PelotonDiscipline = "cycling" | "strength" | "stretching" | "yoga" | "walking" | "meditation" | "cardio";
 
@@ -84,6 +85,8 @@ export interface WeekPlanInput {
   equipment?: HomeEquipment;
   /** Peloton class types beyond the bike the user wants offered. */
   extras?: PelotonExtra[];
+  /** The longest workout the user can fit. Without it sessions follow the level as written. */
+  timeBudget?: TimeBudget;
 }
 
 interface Extras {
@@ -332,7 +335,7 @@ function spread(days: ISODate[], n: number): ISODate[] {
 const adjacent = (a: ISODate, b: ISODate) => Math.abs(Date.parse(a) - Date.parse(b)) === 86_400_000;
 
 export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
-  const level = getLevel(input.level);
+  const level = input.timeBudget ? fitLevelToTime(getLevel(input.level), input.timeBudget) : getLevel(input.level);
   const deload = Boolean(input.deload);
   const week = dateRange(input.weekStart, 7);
   const notes: string[] = [];
@@ -379,6 +382,13 @@ export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
     const pick = i % 2 === 1 && hard.length ? hard.shift()! : easy.shift() ?? hard.shift()!;
     if (pick) assignment.set(d, pick);
   });
+
+  if (input.timeBudget) {
+    const fitted = fitRidesToTime(assignment, input.timeBudget, level, !deload && input.constraints?.maxIntensity !== "light");
+    assignment.clear();
+    for (const [d, r] of fitted.rides) assignment.set(d, r);
+    notes.push(...fitted.notes);
+  }
 
   const x: Extras = { extras: new Set(input.extras ?? []), equipment: input.equipment, limits: new Set(input.constraints?.limitations ?? []) };
   const sessions: PlannedSession[] = [];
