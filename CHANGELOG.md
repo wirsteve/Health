@@ -18,6 +18,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Peloton favorites in the phone app: importing the Peloton CSV now keeps each class's instructor, the You tab shows the instructors and class types you take most over the last year, and a workout's search steps name your favorite instructors for that kind of class (`src/core/training/peloton-history.ts`). Rows imported earlier gain their instructor when the file is imported again.
 
+- "Moving with the kids" on the phone app's Today tab: log a family walk, playground time, a bike ride, ball games, a dance party or swimming. They show under "Also done" and never change the plan (`src/core/training/family.ts`). A new principle, "Built for parents", cites Bellows-Riecken & Rhodes 2008.
+
 ### Changed
 
 - Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.

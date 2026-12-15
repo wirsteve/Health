@@ -29,6 +29,7 @@ import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
 import { PRINCIPLES } from "@/core/training/principles";
 import { EVIDENCE } from "@/core/evidence";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import { FAMILY_ACTIVITIES, getFamilyActivity } from "@/core/training/family";
 import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
 import { toIcs, type CalEvent } from "./ics";
 import { addPerson, labelOf, parsePeople, removePerson, renamePerson, storageKey, DEFAULT_PEOPLE, MAIN_ID, MAX_PEOPLE, type People } from "./people";
@@ -270,6 +271,7 @@ import {
       ${s.classSearch ? `<h4>Find the class</h4>${guideSteps(s.classSearch)}` : ""}
       ${s.detail.weightGuide ? `<h4>Which weights to grab</h4><ul class="small">${s.detail.weightGuide.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       <p class="small mute">${esc(s.detail.pelotonTips)}</p>
+      ${s.kind === "strength" || s.kind === "mobility" ? `<p class="small">Kids around? This works on the living-room floor. Let them copy the moves or count your reps.</p>` : ""}
       ${more}${logForm(date, s)}`;
   }
 
@@ -374,6 +376,21 @@ import {
       title: hv.habit.title, meta: hv.doneToday ? "Food habit, done today" : "Today's food habit", state: hv.doneToday ? "done" : "todo",
       body: `<p>${esc(hv.habit.action)}</p><ul>${hv.habit.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul><a href="#food">See your two weeks</a>`,
       quick: `<button class="quick${hv.doneToday ? " on" : ""}" data-act="habit-toggle" aria-pressed="${hv.doneToday}" aria-label="${hv.doneToday ? "Done today" : "I did it today"}">${hv.doneToday ? "Done" : "Did it"}</button>`,
+    });
+  }
+
+  /** Moving with the kids: logged as an extra, so it never changes the plan. */
+  function familyItem(date: ISODate): string {
+    const logged = Object.values(S.logs).filter((l) => l.date === date && l.slot === null && l.source === "manual" && l.ext?.startsWith("family:"));
+    const opts = FAMILY_ACTIVITIES.map((a, i) => `<label class="seg"><input type="radio" name="fam" value="${a.key}"${i === 0 ? " checked" : ""}><span>${esc(a.title)}</span></label>`).join("");
+    const how = FAMILY_ACTIVITIES.map((a) => `<li><b>${esc(a.title)}.</b> ${esc(a.how)}</li>`).join("");
+    return item(`fam-${date}`, {
+      title: "Moving with the kids", meta: logged.length ? `${logged.reduce((n, l) => n + l.minutes, 0)} min today, a bonus` : "A bonus, never homework", state: logged.length ? "done" : "info",
+      body: `<p>Walks, bike rides and the playground count as activity. Log them here. They show under "Also done" and never change your plan.</p>
+        <details class="sub"><summary>Make it count a bit more</summary><ul class="small">${how}</ul></details>
+        <form id="family" data-date="${date}"><fieldset><legend>What did you do?</legend><div class="segs">${opts}</div></fieldset>
+        <label>Minutes <input id="fam-min" name="minutes" type="number" inputmode="numeric" min="1" max="240" value="20"></label>
+        <button class="btn ghost wide">Log it</button></form>`,
     });
   }
 
@@ -682,7 +699,7 @@ import {
     const rest = sessions.find((s) => s.kind === "rest");
     if (!training && rest?.detail.addOns?.length) rows.push(item(`rest-${sel}`, { title: "Optional on a rest day", meta: esc(rest.detail.addOns.map((o) => o.title.replace(/^Optional: /, "")).join(", ")), state: "info", body: `<p class="small mute">Nothing here is required. Pick one if you feel like moving.</p>${options(rest.detail.addOns)}` }));
     if (sel === today() && S.setup.dumbbellsLb === undefined) rows.push(item("weights", { title: "Got dumbbells?", meta: "Tell me which, and strength days use them", state: "info", body: `<p>Once you've learned the moves without weight, the plan swaps in your dumbbells: which ones for each move, and what to grab when a Peloton instructor says light, medium or heavy.</p><a class="btn ghost wide" href="#setup">Add your weights</a>` }));
-    rows.push(deskBreakItem(sel), habitItem(sel));
+    rows.push(deskBreakItem(sel), habitItem(sel), familyItem(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
     if (extras.length) rows.push(item("extras", { title: "Also done", meta: esc(extras.map(([, l]) => `${l.title.toLowerCase()} ${l.minutes} min`).join(", ")), state: "done", body: extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}, ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("") }));
     const rec = S.weeks[weekStart(sel)];
@@ -884,6 +901,16 @@ import {
       render();
       return;
     }
+    if (f.id === "family") {
+      const a = getFamilyActivity(String(fd.get("fam")));
+      if (!a) return;
+      const date = f.dataset.date as ISODate;
+      const minutes = Math.max(1, Math.min(240, Number(fd.get("minutes")) || a.minutes));
+      const id = `family:${Date.now().toString(36)}`;
+      const entry: LogEntry = { date, slot: null, kind: "walk", title: a.title, status: "done", minutes, rpe: null, pain: false, source: "manual", ext: id };
+      update({ ...S, logs: { ...S.logs, [`x-${id}`]: entry } }, `Logged ${a.title.toLowerCase()}, ${minutes} min. Nice.`);
+      return;
+    }
     if (f.id === "checkin") {
       const hint = healthHints(S, sel);
       const ci = {
@@ -1040,6 +1067,12 @@ import {
       backupHtml = "";
       sel = today();
       update(liftScreeningHold(restored), "Backup restored.");
+      return;
+    }
+    if (t.name === "fam") {
+      const a = getFamilyActivity(t.value);
+      const m = document.getElementById("fam-min") as HTMLInputElement | null;
+      if (a && m) m.value = String(a.minutes);
       return;
     }
     if (t.id === "su-cue") {

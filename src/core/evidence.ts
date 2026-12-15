@@ -288,6 +288,12 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Jackson SE, Steptoe A, Wardle J. The influence of partner's behavior on health behavior change: the English Longitudinal Study of Ageing. JAMA Internal Medicine. 2015;175(3):385-392.",
     usedFor: "People were more likely to become physically active when their partner did too, so the app supports two people training side by side.",
   },
+  bellows2008: {
+    id: "bellows2008",
+    short: "Physical activity and parenthood (Bellows-Riecken & Rhodes 2008)",
+    citation: "Bellows-Riecken KH, Rhodes RE. A birth of inactivity? A review of physical activity and parenthood. Preventive Medicine. 2008;46(2):99-110. PMID 17919713.",
+    usedFor: "Parents tend to be less active than adults without children, so the plan fits around family life: short sessions, training at home, and moving with the kids.",
+  },
   fdaAllergens: {
     id: "fdaAllergens",
     short: "FDA food allergen labeling (FALCPA, FASTER Act) & guidance",

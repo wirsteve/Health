@@ -303,3 +303,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 **Decision.** First-time setup in the phone app is a short welcome (what the app does, an example of a day labelled as an example, and the Home Screen hint) followed by four steps: about you, your week, your time, your gear. Each step has Back and Next, and the week step needs at least two days before moving on. "Change your plan" on the You tab keeps the same questions on one page. The level ladder on the You tab is grouped into five plainly named phases.
 
 **Why.** One long form asked a beginner for everything at once before showing anything of value. Short steps with a visible end are easier to finish, and seeing an example day first explains why the questions matter. Editing later is quicker on one page, where people already know what each question means.
+
+### D-041: Family activity is a bonus, not part of the plan
+
+**Decision.** The phone app's Today tab has a "Moving with the kids" row for logging family walks, playground time, bike rides, ball games, dancing or swimming. Each is saved as an extra workout (no plan slot), so it shows under "Also done" and in totals but never counts toward the weekly minutes that decide progression. Strength and stretching days add one line saying they work at home with kids around.
+
+**Why.** Both users are parents of young children, and activity tends to drop with parenthood (Bellows-Riecken & Rhodes 2008). Counting family time as real activity is encouraging and true to the guidelines (any amount counts, PAG 2018), but its intensity is unknown, so letting it move the training level up or down would be guesswork.

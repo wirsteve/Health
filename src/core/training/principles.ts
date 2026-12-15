@@ -37,6 +37,11 @@ export const PRINCIPLES: Principle[] = [
     evidence: cite("noetel2024", "campbell2009"),
   },
   {
+    title: "Built for parents",
+    text: "Activity usually drops when kids arrive. So every session fits the time you set, works at home, and a busy day can shrink to 10 minutes. Moving with the kids, like a walk, a bike ride or the playground, counts as a bonus, never as homework.",
+    evidence: cite("bellows2008", "pag2018"),
+  },
+  {
     title: "Do it together",
     text: "People are more likely to become active when their partner does. Each of you gets your own plan, and Today shows how the other is doing.",
     evidence: cite("jackson2015"),
