@@ -100,9 +100,9 @@ export interface ExerciseDef {
   key: string;
   name: string;
   category: "lower" | "upper_push" | "upper_pull" | "core" | "full_body" | "mobility" | "warmup" | "cooldown";
-  equipment: "none" | "chair" | "wall" | "floor_mat_optional" | "towel" | "dumbbells";
-  /** Dumbbell moves only: which of the user's pairs to use, and whether you hold one dumbbell or one in each hand. */
-  load?: { weight: "light" | "heavy"; holding: "one" | "pair" };
+  equipment: "none" | "chair" | "wall" | "floor_mat_optional" | "towel" | "dumbbells" | "kettlebell";
+  /** Weighted moves only: which of the user's pairs (or their kettlebell) to use, and whether you hold one dumbbell or one in each hand. */
+  load?: { weight: "light" | "heavy" | "kettlebell"; holding: "one" | "pair" };
   /** Plain-language explanation for a complete beginner. */
   whatItIs: string;
   howTo: string[];

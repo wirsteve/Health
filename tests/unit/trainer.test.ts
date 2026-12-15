@@ -14,7 +14,7 @@ describe("trainer's workout", () => {
     expect(w.moves.map((m) => m.name)).toHaveLength(4);
     expect(w.rounds).toBeNull(); // the last move is a single set
     expect(w.restSec).toBe(45);
-    expect(w.intro).toMatch(/^Today I'm your coach/);
+    expect(w.intro).toBe("4 moves. Rest about 45 seconds between sets.");
     expect(w.moves.find((m) => m.exerciseKey === "wall_pushup")?.dose).toBe("2 × 8");
   });
 

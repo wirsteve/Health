@@ -25,7 +25,7 @@ import { HABITS, HABIT_WINDOW_DAYS, getHabit } from "@/core/nutrition/habits";
 import { importAppleHealthExport } from "@/integrations/apple-health";
 import { WORKOUT_CUES, getCue, missedNote } from "@/core/training/adherence";
 import { DESK_BREAK_TIMES, DESK_DAYS } from "@/core/training/desk-breaks";
-import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
+import { DUMBBELL_SIZES_LB, KETTLEBELL_SIZES_LB } from "@/core/training/equipment";
 import { PRINCIPLES } from "@/core/training/principles";
 import { EVIDENCE } from "@/core/evidence";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
@@ -654,7 +654,7 @@ import {
       <div class="readouts"><div><b>${main.targetMinutes}</b><span>minutes</span></div>${r ? `<div><b>${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}</b><span>effort of 10</span></div>` : ""}${res ? `<div><b>${res}</b><span>resistance</span></div>` : ""}</div>
       ${meter(main.rpeTarget)}
       <p class="talk">${esc(main.kind === "ride" ? INTENSITY_GUIDE[main.intensity].talk : main.detail.howHard.replace(/([^.])$/, "$1."))}${then ? ` Then ${esc(then)}.` : ""}</p>
-      ${coachLed(main) ? (() => { const rr = routinesOf(sel, main).main; if (!rr) return ""; const w = trainerWorkout(rr, { light: main.adjusted }); return `<p class="plan">Your trainer's workout: ${w.moves.length} moves${w.rounds ? `, ${w.rounds} rounds` : ""}. No class needed.</p>`; })() : ""}
+      ${coachLed(main) ? (() => { const rr = routinesOf(sel, main).main; if (!rr) return ""; const w = trainerWorkout(rr, { light: main.adjusted }); return `<p class="plan">${esc(w.summary)}.</p>`; })() : ""}
       ${cue && sel === today() ? `<p class="plan">${esc(cue.plan)}</p>` : ""}</section>`;
   }
 
@@ -736,7 +736,7 @@ import {
     for (const s of sessions) if (s.kind !== "rest") rows.push(sessionItem(sel, s));
     const rest = sessions.find((s) => s.kind === "rest");
     if (!training && rest?.detail.addOns?.length) rows.push(item(`rest-${sel}`, { title: "Optional on a rest day", meta: esc(rest.detail.addOns.map((o) => o.title.replace(/^Optional: /, "")).join(", ")), state: "info", body: `<p class="small mute">Nothing here is required. Pick one if you feel like moving.</p>${options(rest.detail.addOns)}` }));
-    if (sel === today() && S.setup.dumbbellsLb === undefined) rows.push(item("weights", { title: "Got dumbbells?", meta: "Tell me which, and strength days use them", state: "info", body: `<p>Once you've learned the moves without weight, the plan swaps in your dumbbells: which ones for each move, and what to grab when a Peloton instructor says light, medium or heavy.</p><a class="btn ghost wide" href="#setup">Add your weights</a>` }));
+    if (sel === today() && S.setup.dumbbellsLb === undefined) rows.push(item("weights", { title: "Got weights?", meta: "Dumbbells or a kettlebell: add them and strength days use them", state: "info", body: `<p>Once you've learned the moves without weight, the plan swaps in your dumbbells or kettlebell: which one for each move, and what to grab when a Peloton instructor says light, medium or heavy.</p><a class="btn ghost wide" href="#setup">Add your weights</a>` }));
     rows.push(deskBreakItem(sel), habitItem(sel), familyItem(sel));
     const extras = Object.entries(S.logs).filter(([, l]) => l.date === sel && l.slot === null);
     if (extras.length) rows.push(item("extras", { title: "Also done", meta: esc(extras.map(([, l]) => `${l.title.toLowerCase()} ${l.minutes} min`).join(", ")), state: "done", body: extras.map(([k, l]) => `<div class="logged"><span>${esc(l.title)}, ${l.minutes} min</span><button class="link" data-act="undo" data-key="${esc(k)}">Remove</button></div>`).join("") }));
@@ -866,6 +866,8 @@ import {
         <p class="small mute">Bad days happen, especially with kids. A short session keeps the streak alive and counts.</p>`],
       ["Your gear", `<fieldset><legend>Dumbbell pairs you own (lb)</legend><div class="segs">${DUMBBELL_SIZES_LB.map((n) => `<label class="seg"><input type="checkbox" name="db" value="${n}"${st.dumbbellsLb?.includes(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
         <p class="small mute">Tick every pair, or none. Weights come in after four weeks of learning the moves without them.</p>
+        <fieldset><legend>Kettlebell (lb)</legend><div class="segs"><label class="seg"><input type="radio" name="kb" value="0"${st.kettlebellLb ? "" : " checked"}><span>None</span></label>${KETTLEBELL_SIZES_LB.map((n) => `<label class="seg"><input type="radio" name="kb" value="${n}"${st.kettlebellLb === n ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>
+        <p class="small mute">Not sure? It's usually printed on the side; 8 kg is about 18 lb. A kettlebell deadlift comes in after four weeks, and swings after eight.</p>
         <fieldset><legend>Peloton classes besides the bike</legend>${PELOTON_EXTRAS.map((x) => `<label class="chk"><input type="checkbox" name="extra" value="${x.key}"${(st.extras ?? ALL_EXTRAS).includes(x.key) ? " checked" : ""}> <span><b>${esc(x.label)}.</b> ${esc(x.what)}</span></label>`).join("")}</fieldset>`],
     ];
     if (!first) return `<form id="setup">${steps.map(([h, b]) => `<h3>${h}</h3>${b}`).join("")}<button class="btn wide">Save changes</button></form>`;
@@ -980,7 +982,7 @@ import {
       if (days.length < 2) { flash = "Pick at least two days."; render(); return; }
       // No health questionnaire (the owner's choice, D-037): only sore joints shape the plan.
       const res = evaluateScreening({ ...EMPTY_SCREENING, jointProblems: fd.getAll("joint").map(String) });
-      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), weekendMinutes: Number(fd.get("weekend")) || 45, busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
+      const setup = { days, restDay: Number(fd.get("rest")), typicalMinutes: Number(fd.get("typical")), weekendMinutes: Number(fd.get("weekend")) || 45, busyDayMinutes: Number(fd.get("busy")), startLevel: S.setup?.startLevel ?? Number(fd.get("start") ?? 1), workoutTime: /^\d{2}:\d{2}$/.test(String(fd.get("time"))) ? String(fd.get("time")) : "18:00", cue: getCue(String(fd.get("cue")))?.key, startedOn: S.setup?.startedOn ?? today(), dumbbellsLb: fd.getAll("db").map(Number).filter((n) => n > 0), kettlebellLb: Number(fd.get("kb")) > 0 ? Number(fd.get("kb")) : null, extras: fd.getAll("extra").map(String).filter((k): k is PelotonExtra => (ALL_EXTRAS as string[]).includes(k)) };
       const first = !S.setup;
       if (!IN_CLAUDE && fd.get("pname") !== null) { people = renamePerson(people, people.active, String(fd.get("pname"))); savePeople(); }
       update({ ...S, setup, safety: { level: res.level, reasons: res.reasons, constraints: res.constraints, cleared: false } }, first ? "Your plan is ready." : "Saved.");

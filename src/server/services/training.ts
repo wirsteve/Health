@@ -3,6 +3,7 @@ import { getDb, schema } from "@/db/client";
 import { addDays, daysBetween, weekStart as mondayOf } from "@/core/dates";
 import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSearch } from "@/core/training/program";
 import { ALL_EXTRAS } from "@/core/training/variety";
+import type { HomeEquipment } from "@/core/training/equipment";
 import { assessReadiness, applyReadiness, type Readiness, type ReadinessInput } from "@/core/training/readiness";
 import { evaluateProgression, returnFromBreak, type WeekStats } from "@/core/training/progression";
 import { rescheduleMissed } from "@/core/training/reschedule";
@@ -57,9 +58,11 @@ export async function ensureWeekPlan(date: string): Promise<PlannedRow[]> {
   return regenerateWeek(ws, "Weekly plan created");
 }
 
-/** The dumbbells the plan may use: only when "Dumbbells" is ticked and sizes are given. */
-export function gearOf(profile: { equipment: string[]; trainingPrefs: { dumbbellsLb?: number[] } }): { dumbbellsLb: number[] } | undefined {
-  return profile.equipment.includes("dumbbells") && profile.trainingPrefs.dumbbellsLb?.length ? { dumbbellsLb: profile.trainingPrefs.dumbbellsLb } : undefined;
+/** The weights the plan may use: only what is ticked under equipment and has a size. */
+export function gearOf(profile: { equipment: string[]; trainingPrefs: { dumbbellsLb?: number[]; kettlebellLb?: number | null } }): HomeEquipment | undefined {
+  const dumbbellsLb = profile.equipment.includes("dumbbells") ? (profile.trainingPrefs.dumbbellsLb ?? []) : [];
+  const kettlebellLb = profile.equipment.includes("kettlebell") ? (profile.trainingPrefs.kettlebellLb ?? null) : null;
+  return dumbbellsLb.length || kettlebellLb ? { dumbbellsLb, kettlebellLb } : undefined;
 }
 
 /** (Re)generate the remaining days of a week. Completed sessions and past days are kept. */

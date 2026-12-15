@@ -294,6 +294,18 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Bellows-Riecken KH, Rhodes RE. A birth of inactivity? A review of physical activity and parenthood. Preventive Medicine. 2008;46(2):99-110. PMID 17919713.",
     usedFor: "Parents tend to be less active than adults without children, so the plan fits around family life: short sessions, training at home, and moving with the kids.",
   },
+  jay2011: {
+    id: "jay2011",
+    short: "Kettlebell training for desk and manual workers (Jay 2011)",
+    citation: "Jay K, Frisch D, Hansen K, et al. Kettlebell training for musculoskeletal and cardiovascular health: a randomized controlled trial. Scandinavian Journal of Work, Environment & Health. 2011;37(3):196-203. doi:10.5271/sjweh.3136. PMID 21107513.",
+    usedFor: "Eight weeks of kettlebell swings and similar moves, three times a week, reduced neck, shoulder and low back pain and strengthened the low back in working adults.",
+  },
+  lake2012: {
+    id: "lake2012",
+    short: "Kettlebell swing training and strength (Lake & Lauder 2012)",
+    citation: "Lake JP, Lauder MA. Kettlebell swing training improves maximal and explosive strength. Journal of Strength and Conditioning Research. 2012;26(8):2228-33. doi:10.1519/JSC.0b013e31825c2c9b. PMID 22580981.",
+    usedFor: "Twice-weekly kettlebell swings for six weeks improved leg strength and power as much as jump-squat training: a light bell gives a real training effect.",
+  },
   fdaAllergens: {
     id: "fdaAllergens",
     short: "FDA food allergen labeling (FALCPA, FASTER Act) & guidance",

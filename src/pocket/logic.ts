@@ -33,6 +33,8 @@ export interface Setup {
   startedOn?: ISODate;
   /** Dumbbell pairs owned, in pounds. Undefined until asked; [] means none. */
   dumbbellsLb?: number[];
+  /** The kettlebell owned, in pounds; null or undefined means none. */
+  kettlebellLb?: number | null;
   /** Peloton class types beyond the bike to offer. Undefined means all of them. */
   extras?: PelotonExtra[];
   /**
@@ -145,7 +147,7 @@ export function planFor(s: PocketState, ws: ISODate): WeekPlan | null {
     deload: rec?.deload ?? false,
     safetyHold: isOnHold(s),
     constraints: constraintsFor(s),
-    equipment: s.setup.dumbbellsLb ? { dumbbellsLb: s.setup.dumbbellsLb } : undefined,
+    equipment: s.setup.dumbbellsLb || s.setup.kettlebellLb ? { dumbbellsLb: s.setup.dumbbellsLb ?? [], kettlebellLb: s.setup.kettlebellLb ?? null } : undefined,
     extras: s.setup.extras ?? ALL_EXTRAS,
     timeBudget: s.setup.weekendMinutes ? { weekdayMinutes: s.setup.typicalMinutes, weekendMinutes: s.setup.weekendMinutes } : undefined,
     availability: {

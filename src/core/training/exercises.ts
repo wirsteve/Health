@@ -1337,6 +1337,63 @@ const LIST: ExerciseDef[] = [
     safetyNotes: ["Make sure the chair can't slide.", BREATHE, STOP_ON_PAIN],
     contraindications: ["shoulder_pain"],
   },
+  // Kettlebell moves. Only used when the user owns a kettlebell, after the
+  // hip hinge has been learned without weight (equipment.ts).
+  {
+    key: "kettlebell_deadlift",
+    name: "Kettlebell deadlift",
+    category: "lower",
+    equipment: "kettlebell",
+    load: { weight: "kettlebell", holding: "one" },
+    whatItIs:
+      "You pick a kettlebell up off the floor from between your feet using the hip hinge you practised: hips back, flat back, then stand tall. It's the safe way to lift anything off the floor, and the first step towards the kettlebell swing.",
+    howTo: [
+      "Stand with feet a bit wider than your hips, the kettlebell on the floor between your ankles.",
+      "Push your hips back and soften your knees until you can grip the handle with both hands. Keep your back flat and your chest proud.",
+      "Squeeze your buttocks and push the floor away to stand up tall, arms long, the bell hanging in front of you.",
+      "Push your hips back again to lower the bell to the floor with control.",
+    ],
+    cues: ["Hips back, not down. It's a bow, not a squat.", "Shoulders away from your ears, arms straight like ropes.", "Breathe out as you stand up."],
+    commonMistakes: ["Rounding the back to reach the bell.", "Leaning back at the top.", "Letting the bell drift forward, away from your legs."],
+    harder: "kettlebell_swing",
+    dose: { sets: 2, reps: 10 },
+    muscles: ["glutes", "hamstrings", "grip", "upper back"],
+    safetyNotes: ["If your back rounds, put the bell on a step or a thick book so you don't have to reach as low.", BREATHE, STOP_ON_PAIN],
+    contraindications: ["low_back_pain"],
+  },
+  {
+    key: "kettlebell_swing",
+    name: "Kettlebell swing (two hands)",
+    category: "full_body",
+    equipment: "kettlebell",
+    load: { weight: "kettlebell", holding: "one" },
+    whatItIs:
+      "A fast hip hinge: you snap your hips forward so the kettlebell floats up to chest height, then let it swing back between your legs. Your hips do the work, not your arms. It builds strength and gets your heart rate up in a few minutes, and even a light bell works.",
+    howTo: [
+      "Stand with feet a bit wider than your hips, the kettlebell on the floor about a foot in front of you.",
+      "Hinge at the hips, grip the handle with both hands and tip the bell towards you.",
+      "Hike it back between your legs like a football snap, then stand up fast by squeezing your buttocks. Let the bell float up to chest height; your arms just guide it.",
+      "Let it fall back between your legs, hinging your hips back as it comes, and go straight into the next swing.",
+      "To stop, let the bell swing back one last time and park it on the floor in front of you.",
+    ],
+    cues: ["Hips snap, arms relax.", "Stand tall at the top: knees straight, buttocks squeezed.", "The bell goes no higher than your chest.", "Breathe out sharply at the top of each swing."],
+    commonMistakes: [
+      "Squatting the bell up instead of hinging.",
+      "Lifting with the arms or shoulders.",
+      "Leaning back at the top.",
+      "Letting the bell pull your back round at the bottom.",
+    ],
+    easier: "kettlebell_deadlift",
+    dose: { sets: 2, reps: 10 },
+    muscles: ["glutes", "hamstrings", "core", "grip", "heart and lungs"],
+    safetyNotes: [
+      "Clear the space: kids, pets and furniture well out of the way in front and behind.",
+      "Dry hands and a firm grip. If your grip fades, park the bell and rest.",
+      "Learn it with a light bell, and stop the set as soon as your form slips.",
+      STOP_ON_PAIN,
+    ],
+    contraindications: ["low_back_pain", "shoulder_pain"],
+  },
   {
     key: "farmer_carry",
     name: "Farmer carry (walk with two dumbbells)",

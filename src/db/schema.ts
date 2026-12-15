@@ -112,6 +112,8 @@ export interface TrainingPrefs {
   explicitOk: boolean;
   /** Dumbbell pairs owned, in pounds (training/equipment.ts). */
   dumbbellsLb?: number[];
+  /** The kettlebell owned, in pounds (training/equipment.ts). */
+  kettlebellLb?: number | null;
   /** Peloton class types beyond cycling to offer (training/variety.ts). Unset means all. */
   pelotonExtras?: Array<"yoga" | "walk" | "cardio" | "arms" | "meditation">;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateWeekPlan, type Availability } from "@/core/training/program";
-import { heavyPair, lightPair, mediumPair, weightCallGuide, withDumbbells, WEIGHTS_FROM_LEVEL } from "@/core/training/equipment";
+import { heavyPair, kettlebell, KETTLEBELL_EVIDENCE, lightPair, mediumPair, weightCallGuide, withDumbbells, WEIGHTS_FROM_LEVEL } from "@/core/training/equipment";
 import { ALL_EXTRAS } from "@/core/training/variety";
 import { getRoutine, routineForSession } from "@/core/training/routines";
 import { getExercise } from "@/core/training/exercises";
@@ -77,6 +77,53 @@ describe("dumbbell routines", () => {
       expect(getExercise(k)?.equipment).toBe("dumbbells");
       expect(getExercise(k)?.load).toBeDefined();
     }
+  });
+});
+
+describe("kettlebell", () => {
+  const KB = { dumbbellsLb: [], kettlebellLb: 15 };
+  const ALL = { dumbbellsLb: [3, 30], kettlebellLb: 15 };
+  it("reads only a sensible weight", () => {
+    expect(kettlebell(KB)).toBe(15);
+    expect(kettlebell({ dumbbellsLb: [] })).toBeNull();
+    expect(kettlebell({ dumbbellsLb: [], kettlebellLb: 0 })).toBeNull();
+    expect(kettlebell({ dumbbellsLb: [], kettlebellLb: 500 })).toBeNull();
+  });
+  it("turns the hinge drill into a kettlebell deadlift from level 3, never before", () => {
+    const l3a = getRoutine("strength_l3_a")!;
+    expect(withDumbbells(l3a, { equipment: KB, level: 2 })).toBe(l3a);
+    const r = withDumbbells(l3a, { equipment: KB, level: 3 });
+    const dl = r.blocks.find((b) => b.exerciseKey === "kettlebell_deadlift")!;
+    expect(dl.load).toBe("your 15 lb kettlebell");
+    expect(r.blocks.some((b) => b.exerciseKey === "hip_hinge_drill")).toBe(false);
+    expect(r.title).toMatch(/with a kettlebell$/);
+  });
+  it("prefers the dumbbell deadlift when a heavy pair can be used", () => {
+    const r = withDumbbells(getRoutine("strength_l4_a")!, { equipment: ALL, level: 4 });
+    const keys = r.blocks.map((b) => b.exerciseKey);
+    expect(keys).toContain("dumbbell_rdl");
+    expect(keys).not.toContain("kettlebell_deadlift");
+  });
+  it("adds swings to upper-body days from level 5, and only there", () => {
+    const l5b = getRoutine("strength_l5_b")!;
+    expect(withDumbbells(l5b, { equipment: ALL, level: 4 }).blocks.some((b) => b.exerciseKey === "kettlebell_swing")).toBe(false);
+    const r = withDumbbells(l5b, { equipment: ALL, level: 5 });
+    expect(r.blocks.at(-1)).toMatchObject({ exerciseKey: "kettlebell_swing", sets: 2, reps: 10, load: "your 15 lb kettlebell" });
+    expect(r.title).toMatch(/with weights$/);
+    expect(withDumbbells(l5b, { equipment: ALL, level: 7 }).blocks.at(-1)!.sets).toBe(3);
+    expect(withDumbbells(getRoutine("strength_l5_a")!, { equipment: ALL, level: 7 }).blocks.some((b) => b.exerciseKey === "kettlebell_swing")).toBe(false);
+  });
+  it("leaves kettlebell moves out for a sore back or shoulder", () => {
+    for (const l of ["low_back_pain", "shoulder_pain"]) {
+      const r = withDumbbells(getRoutine("strength_l5_b")!, { equipment: KB, level: 7, constraints: { limitations: [l] } });
+      expect(r.blocks.some((b) => b.exerciseKey === "kettlebell_swing")).toBe(false);
+    }
+    const r = withDumbbells(getRoutine("strength_l3_a")!, { equipment: KB, level: 7, constraints: { limitations: ["low_back_pain"] } });
+    expect(r.blocks.some((b) => b.exerciseKey === "kettlebell_deadlift")).toBe(false);
+  });
+  it("the swing warns about kids nearby and cites real studies", () => {
+    expect((getExercise("kettlebell_swing")!.safetyNotes ?? []).join(" ")).toMatch(/kids/);
+    for (const id of KETTLEBELL_EVIDENCE) expect(EVIDENCE[id]).toBeDefined();
   });
 });
 

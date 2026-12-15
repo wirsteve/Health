@@ -33,7 +33,8 @@ export interface TrainerWorkout {
   rounds: number | null;
   /** The longest rest between sets, in seconds. */
   restSec: number;
-  /** One sentence in the trainer's voice. */
+  /** One line: "5 moves, 2 rounds". */
+  summary: string;
   intro: string;
 }
 
@@ -59,17 +60,20 @@ export function trainerWorkout(r: RoutineDef, opts: { light?: boolean } = {}): T
   const sets = new Set(moves.map((m) => m.sets));
   const restSec = Math.max(0, ...moves.map((m) => m.restSec));
   const rounds = moves.length > 1 && sets.size === 1 && restSec <= 60 ? moves[0]!.sets : null;
-  const count = `${moves.length} ${moves.length === 1 ? "move" : "moves"}`;
+  const n = moves.length;
+  const count = r.kind === "mobility" ? `${n} easy ${n === 1 ? "stretch" : "stretches"}` : `${n} ${n === 1 ? "move" : "moves"}`;
   const shape = rounds ? `${count}, ${rounds} ${rounds === 1 ? "round" : "rounds"}` : count;
   const rest = restSec ? ` Rest about ${restSec} seconds between sets.` : "";
   const intro =
     r.kind === "mobility"
-      ? `Today I'm your coach, no class needed: ${shape} of easy stretches. Move slowly and breathe.`
+      ? `${cap(shape)}. Move slowly and breathe.`
       : opts.light
         ? `Go light today: ${shape}, and stop every set with plenty left in the tank.${rest}`
-        : `Today I'm your coach, no class needed: ${shape}.${rest}`;
-  return { title: r.title, minutes: r.minutes, moves, rounds, restSec, intro };
+        : `${cap(shape)}.${rest}`;
+  return { title: r.title, minutes: r.minutes, moves, rounds, restSec, summary: cap(shape), intro };
 }
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
  * A search for demonstration videos of a move. Deliberately a search, not a

@@ -6,7 +6,7 @@ import { Chips, Field, YesNo } from "@/components/ui/choice";
 import type { Profile, PrivateHealth } from "@/server/services/profile";
 import type { ScreeningResult } from "@/core/safety/screening";
 import { LB_PER_KG, CM_PER_IN } from "@/core/units";
-import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
+import { DUMBBELL_SIZES_LB, KETTLEBELL_SIZES_LB } from "@/core/training/equipment";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, value) => ({ value, label }));
@@ -360,6 +360,7 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
                 { value: "peloton_bike_plus", label: "Peloton Bike+" },
                 { value: "exercise_mat", label: "Exercise mat" },
                 { value: "dumbbells", label: "Dumbbells" },
+                { value: "kettlebell", label: "Kettlebell" },
                 { value: "resistance_bands", label: "Resistance bands" },
                 { value: "heart_rate_monitor", label: "Heart-rate monitor" },
                 { value: "bathroom_scale", label: "Bathroom scale" },
@@ -379,6 +380,18 @@ export function Wizard({ profile, health, latestWeightKg, pelotonMode, editStep 
                 onChange={(v) => setP({ ...p, trainingPrefs: { ...p.trainingPrefs, dumbbellsLb: [...v].sort((x, y) => x - y) } })}
               />
               <p className="hint mt-1 text-[13px]">Strength days start using them after four weeks of learning the moves without weight.</p>
+            </div>
+          )}
+          {p.equipment.includes("kettlebell") && (
+            <div>
+              <p className="mb-2 text-[15px] font-medium">How heavy is the kettlebell? (lb)</p>
+              <Chips
+                label="Kettlebell weight in pounds"
+                options={KETTLEBELL_SIZES_LB.map((n) => ({ value: n as number, label: String(n) }))}
+                value={p.trainingPrefs.kettlebellLb ? [p.trainingPrefs.kettlebellLb] : []}
+                onChange={(v) => setP({ ...p, trainingPrefs: { ...p.trainingPrefs, kettlebellLb: v[v.length - 1] ?? null } })}
+              />
+              <p className="hint mt-1 text-[13px]">It&apos;s usually printed on the side; 8 kg is about 18 lb. Kettlebell deadlifts start after four weeks, swings after eight.</p>
             </div>
           )}
           <div>
