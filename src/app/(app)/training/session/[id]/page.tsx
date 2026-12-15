@@ -10,7 +10,8 @@ import { getExercise } from "@/core/training/exercises";
 import { videoSearchUrl } from "@/core/training/trainer";
 import type { RoutineDef, RoutineBlock } from "@/core/types";
 import { getProfile, getSafetyStatus } from "@/server/services/profile";
-import { gearOf, getProgramState } from "@/server/services/training";
+import { gearOf, getProgramState, learnedMoves } from "@/server/services/training";
+import { MoveDemo } from "@/components/move-demo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ function dose(b: RoutineBlock) {
   return (b.sets > 1 ? `${b.sets} sets × ${work}` : work) + (b.load ? `, ${b.load}` : "");
 }
 
-function Routine({ r, label }: { r: RoutineDef; label: string }) {
+function Routine({ r, label, learned }: { r: RoutineDef; label: string; learned: Set<string> }) {
   return (
     <section aria-label={label}>
       <h2 className="section-title">
@@ -31,17 +32,22 @@ function Routine({ r, label }: { r: RoutineDef; label: string }) {
           const e = getExercise(b.exerciseKey);
           if (!e) return null;
           const easier = e.easier ? getExercise(e.easier) : undefined;
+          const isNew = !learned.has(b.exerciseKey);
           return (
             <li key={`${b.exerciseKey}-${i}`} className="px-4 py-3">
-              <details>
+              <details open={isNew}>
                 <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
                   <span>
-                    <span className="block font-semibold">{e.name}</span>
+                    <span className="block font-semibold">
+                      {e.name}
+                      {isNew && <span className="ml-2 rounded bg-caution-wash px-1.5 py-0.5 align-middle text-[12px] font-medium">New move</span>}
+                    </span>
                     <span className="num text-[15px] text-slate">{dose(b)}</span>
                   </span>
-                  <span className="text-[13px] text-spruce">How</span>
+                  <span className="text-[13px] text-spruce">Show me</span>
                 </summary>
                 <div className="mt-2 space-y-2 text-[15px]">
+                  <MoveDemo exerciseKey={b.exerciseKey} name={e.name} className="max-w-[260px]" />
                   <p>{e.whatItIs}</p>
                   <ol className="list-decimal space-y-1 pl-5">
                     {e.howTo.map((h) => (
@@ -91,7 +97,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const s = (await sessionView(row)) as unknown as SessionVM;
   const safety = await getSafetyStatus();
   const d = s.detail as SessionVM["detail"] & { routineKind?: RoutineDef["kind"]; routineLevel?: number; routineVariant?: "A" | "B" };
-  const [profile, st] = await Promise.all([getProfile(), getProgramState()]);
+  const [profile, st, learned] = await Promise.all([getProfile(), getProgramState(), learnedMoves(row.date)]);
   const r = routineForSession({ kind: s.kind, minutes: s.minutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
 
   return (
@@ -106,9 +112,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       ) : (
         <WorkoutHero s={s} primary guided />
       )}
-      {r.warmup && <Routine r={r.warmup} label="Warm-up" />}
-      {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} />}
-      {r.cooldown && <Routine r={r.cooldown} label="Cool-down" />}
+      {r.warmup && <Routine r={r.warmup} label="Warm-up" learned={learned} />}
+      {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} learned={learned} />}
+      {r.cooldown && <Routine r={r.cooldown} label="Cool-down" learned={learned} />}
     </div>
   );
 }

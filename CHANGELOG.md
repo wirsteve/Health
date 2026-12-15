@@ -23,11 +23,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Free hosting on Vercel with a Neon database: `vercel.json`, a cron endpoint that runs the worker's jobs once a day (`/api/cron/[job]`, protected by `CRON_SECRET`), and a one-time setup link for choosing the passphrase (`/login?setup=…`, stored hashed in the new `app_settings` table) (D-042).
 
 - A personal trainer on strength and stretching days: both apps now lead with the coach's own workout (moves, sets × reps, rest, easier versions and how-to steps), with a Peloton class as the alternative. The phone app has tickable sets and a rest countdown; the hosted app has a "Start the workout" page. Each move links to a YouTube search for it. A check-in that softens the day says "Go light today" (`src/core/training/trainer.ts`, D-043).
+- Moving drawings for every exercise: a simple figure shows the start and finish of each move. Moves you haven't done yet are marked "New move" and open with the drawing and steps; after that they sit under "Show me how". Reduced-motion users see the two positions side by side (`src/lib/move-demo.ts`, `src/lib/demos/`, D-045).
 - Kettlebell support: setup asks for its weight; strength days use a kettlebell deadlift from level 3 and swings on upper-body days from level 5, never with a sore lower back or shoulder (`src/core/training/equipment.ts`, D-044, Jay 2011, Lake & Lauder 2012).
 
 ### Changed
 
 - The trainer's workout opens with what it is ("6 moves. Rest about 60 seconds between sets."), not "Today I'm your coach".
+
+### Fixed
+
+- The phone app's workout list now uses the kettlebell you entered in setup (the weekly plan already did).
 - Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.
 
 - The phone app publishes from the `main` branch, which now holds the finished work; working branches no longer deploy.

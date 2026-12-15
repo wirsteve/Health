@@ -114,6 +114,23 @@
 }
 
 @layer components {
+  /* Move drawings (src/lib/move-demo.ts): animated, or start and finish side by side when motion is off. */
+  .demo svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .demo .demo-still {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .demo .demo-anim {
+      display: none;
+    }
+    .demo .demo-still {
+      display: block;
+    }
+  }
   .num {
     font-family: var(--font-cond);
     font-variant-numeric: tabular-nums;

@@ -32,6 +32,8 @@ import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/v
 import { trainerWorkout, videoSearchUrl, type TrainerMove } from "@/core/training/trainer";
 import { FAMILY_ACTIVITIES, getFamilyActivity } from "@/core/training/family";
 import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
+import { demoSvg } from "@/lib/move-demo";
+import { getDemo } from "@/lib/demos";
 import { toIcs, type CalEvent } from "./ics";
 import { addPerson, labelOf, parsePeople, removePerson, renamePerson, storageKey, DEFAULT_PEOPLE, MAIN_ID, MAX_PEOPLE, type People } from "./people";
 import type { ShortOption } from "@/core/training/program";
@@ -206,6 +208,27 @@ import {
     if (favMemo?.s !== S) favMemo = { s: S, f: pelotonFavourites(pastClasses(S), today()) };
     return favMemo.f;
   }
+  let learnedMemo: { s: PocketState; date: ISODate; keys: Set<string> } | null = null;
+  /** Moves in workouts done before this date (last 120 days): anything else is new and opens its how-to. */
+  function learned(date: ISODate): Set<string> {
+    if (learnedMemo?.s === S && learnedMemo.date === date) return learnedMemo.keys;
+    const keys = new Set<string>();
+    const from = addDays(date, -120);
+    for (const l of Object.values(S.logs)) {
+      if (l.status !== "done" || l.slot === null || l.date >= date || l.date < from) continue;
+      const s = sessionsFor(S, l.date).find((x) => x.slot === l.slot);
+      if (!s) continue;
+      const r = routinesOf(l.date, s);
+      for (const part of [r.warmup, r.main, r.cooldown]) for (const b of part?.blocks ?? []) keys.add(b.exerciseKey);
+    }
+    learnedMemo = { s: S, date, keys };
+    return keys;
+  }
+  /** The move's drawing, or nothing if it has none. */
+  const demoOf = (key: string, name: string) => {
+    const d = getDemo(key);
+    return d ? demoSvg(d, name) : "";
+  };
   const names = (xs: { name: string; count: number }[]) => xs.map((x) => `<b>${esc(x.name)}</b> (${x.count})`).join(xs.length === 2 ? " and " : ", ");
 
   function guideSteps(cs: ClassSearch): string {
@@ -218,7 +241,7 @@ import {
       <p class="small mute">Same filters on the bike's screen, or on the web: <a href="https://members.onepeloton.com/classes/${cat}" target="_blank" rel="noopener">Peloton ${esc(cat)} classes</a>.</p>`;
   }
 
-  function routineHtml(r: RoutineDef | undefined, label: string): string {
+  function routineHtml(r: RoutineDef | undefined, label: string, known: Set<string> = new Set()): string {
     if (!r) return "";
     const rows = r.blocks.map((b) => {
       const ex = getExercise(b.exerciseKey);
@@ -227,7 +250,9 @@ import {
       const sets = (b.sets > 1 ? `${b.sets} × ${dose}` : dose) + (b.perSide ? " each side" : "");
       const name = `${esc(ex.name)}${b.load ? `<small class="load">${esc(b.load.charAt(0).toUpperCase() + b.load.slice(1))}</small>` : ""}`;
       const easier = ex.easier ? getExercise(ex.easier) : undefined;
-      return `<details class="ex"><summary><span>${name}</span><small>${esc(sets)}</small></summary>
+      const isNew = !known.has(b.exerciseKey);
+      return `<details class="ex"${isNew ? " open" : ""}><summary><span>${name}${isNew ? ` <i class="new">New</i>` : ""}</span><small>${esc(sets)}</small></summary>
+        ${demoOf(b.exerciseKey, ex.name)}
         <ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
         <p class="small">${ex.cues.map(esc).join(" ")}</p>
         ${easier ? `<p class="small">Too hard? Do <b>${esc(easier.name)}</b> instead.</p>` : ""}</details>`;
@@ -259,23 +284,24 @@ import {
 
   /** The routine the plan picked for a session, with the user's dumbbells and sore joints applied. */
   function routinesOf(date: ISODate, s: TodaySession) {
-    return routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb ? { dumbbellsLb: S.setup.dumbbellsLb } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
+    return routineForSession({ kind: s.kind, minutes: s.targetMinutes, routineKind: s.detail.routineKind === "cooldown" || s.detail.routineKind === "warmup" ? undefined : s.detail.routineKind, routineLevel: s.detail.routineLevel, routineVariant: s.detail.routineVariant, equipment: S.setup?.dumbbellsLb?.length || S.setup?.kettlebellLb ? { dumbbellsLb: S.setup.dumbbellsLb ?? [], kettlebellLb: S.setup.kettlebellLb ?? null } : null, planLevel: levelOn(S, date), limitations: S.safety?.constraints.limitations });
   }
   /** Strength and stretching days are led by the trainer; rides by a Peloton class. */
   const coachLed = (s: TodaySession) => s.kind === "strength" || s.kind === "mobility";
 
   /** Sets ticked off during a workout, kept until the page reloads. */
   const ticked = new Set<string>();
-  function moveHtml(id: string, m: TrainerMove): string {
+  function moveHtml(id: string, m: TrainerMove, isNew: boolean): string {
     const ex = getExercise(m.exerciseKey);
     const sets = Array.from({ length: m.sets }, (_, i) => {
       const k = `${id}|${m.exerciseKey}|${i}`;
       return `<label class="set"><input type="checkbox" data-set="${esc(k)}" data-rest="${m.restSec}"${ticked.has(k) ? " checked" : ""}><span>Set ${i + 1}</span></label>`;
     }).join("");
-    return `<li class="move"><div class="mv"><b>${esc(m.name)}</b><span class="dose">${esc(m.dose)}</span></div>
+    return `<li class="move"><div class="mv"><b>${esc(m.name)}${isNew ? ` <i class="new">New move</i>` : ""}</b><span class="dose">${esc(m.dose)}</span></div>
       ${m.load ? `<p class="load small">${esc(m.load.charAt(0).toUpperCase() + m.load.slice(1))}</p>` : ""}
       <div class="sets" role="group" aria-label="Sets of ${esc(m.name)}">${sets}</div>
-      <details class="ex how"><summary><span>How to do it</span></summary>
+      <details class="ex how"${isNew ? " open" : ""}><summary><span>${isNew ? "Here's how" : "Show me how"}</span></summary>
+        ${demoOf(m.exerciseKey, m.name)}
         ${ex ? `<ol>${ex.howTo.map((h) => `<li>${esc(h)}</li>`).join("")}</ol><p class="small">${ex.cues.map(esc).join(" ")}</p>` : ""}
         ${m.easier ? `<p class="small">Too hard? Do <b>${esc(m.easier)}</b> instead.</p>` : ""}
         <p class="small"><a href="${esc(videoSearchUrl(m.name))}" target="_blank" rel="noopener">Find a video of this move</a> <span class="mute">(a YouTube search, so check the video is from a qualified trainer)</span></p></details></li>`;
@@ -285,11 +311,12 @@ import {
     if (!r.main) return "";
     const w = trainerWorkout(r.main, { light: s.adjusted });
     const id = `${date}#${s.slot}`;
+    const known = learned(date);
     return `<div class="coach"><p class="coach-intro">${esc(w.intro)}</p>
-      ${r.warmup ? `<details class="sub"><summary>Warm up first, about ${r.warmup.minutes} min</summary>${routineHtml(r.warmup, "Warm-up")}</details>` : ""}
-      <ol class="moves">${w.moves.map((m) => moveHtml(id, m)).join("")}</ol>
+      ${r.warmup ? `<details class="sub"><summary>Warm up first, about ${r.warmup.minutes} min</summary>${routineHtml(r.warmup, "Warm-up", known)}</details>` : ""}
+      <ol class="moves">${w.moves.map((m) => moveHtml(id, m, !known.has(m.exerciseKey))).join("")}</ol>
       <p class="rest-timer" role="status" aria-live="polite" id="rest-${esc(id)}"></p>
-      ${r.cooldown ? `<details class="sub"><summary>Cool down after, about ${r.cooldown.minutes} min</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : ""}</div>`;
+      ${r.cooldown ? `<details class="sub"><summary>Cool down after, about ${r.cooldown.minutes} min</summary>${routineHtml(r.cooldown, "Cool-down", known)}</details>` : ""}</div>`;
   }
 
   function sessionBody(date: ISODate, s: TodaySession): string {
@@ -298,7 +325,7 @@ import {
     const more = [
       s.kind === "ride" ? `<details class="sub"><summary>Before and after</summary><ul>${[...s.detail.warmup, ...s.detail.main.slice(1), ...s.detail.cooldown].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "",
       led && s.classSearch ? `<details class="sub"><summary>Rather follow a Peloton class?</summary><p class="small mute">Same effort and length, with an instructor on screen.</p>${guideSteps(s.classSearch)}</details>` : "",
-      s.kind === "ride" && r.cooldown ? `<details class="sub"><summary>Cool-down stretches</summary>${routineHtml(r.cooldown, "Cool-down")}</details>` : "",
+      s.kind === "ride" && r.cooldown ? `<details class="sub"><summary>Cool-down stretches</summary>${routineHtml(r.cooldown, "Cool-down", learned(date))}</details>` : "",
       s.detail.swaps?.length ? `<details class="sub"><summary>Not feeling the bike? Swap it</summary><p class="small mute">Same effort, different class. Log it on this row when you're done; the minutes count the same.</p>${options(s.detail.swaps)}</details>` : "",
       s.detail.addOns?.length ? `<details class="sub"><summary>${esc(s.detail.addOns.length === 1 ? s.detail.addOns[0]!.title : "Optional extras")}</summary>${options(s.detail.addOns, s.detail.addOns.length === 1)}</details>` : "",
       s.detail.shortOptions.length ? `<details class="sub"><summary>Short on time?</summary>${s.detail.shortOptions.map((o) => `<p><b>${esc(o.title)}.</b> ${esc(o.description)}</p>${o.classSearch ? guideSteps(o.classSearch) : ""}`).join("")}</details>` : "",

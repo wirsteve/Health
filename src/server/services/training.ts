@@ -4,6 +4,7 @@ import { addDays, daysBetween, weekStart as mondayOf } from "@/core/dates";
 import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSearch } from "@/core/training/program";
 import { ALL_EXTRAS } from "@/core/training/variety";
 import type { HomeEquipment } from "@/core/training/equipment";
+import { routineForSession } from "@/core/training/routines";
 import { assessReadiness, applyReadiness, type Readiness, type ReadinessInput } from "@/core/training/readiness";
 import { evaluateProgression, returnFromBreak, type WeekStats } from "@/core/training/progression";
 import { rescheduleMissed } from "@/core/training/reschedule";
@@ -500,4 +501,26 @@ export async function weeklyReview(ws: string) {
 export async function recentWorkouts(days = 90) {
   const since = new Date(Date.now() - days * 86_400_000);
   return getDb().select().from(schema.workouts).where(gte(schema.workouts.startedAt, since)).orderBy(desc(schema.workouts.startedAt));
+}
+
+/**
+ * Exercises in workouts already completed before a date, so a page can open
+ * the how-to drawing for moves that are new to the user. Uses today's
+ * equipment and level, which is close enough for "have you done this before".
+ */
+export async function learnedMoves(before: string): Promise<Set<string>> {
+  const db = getDb();
+  const done = await db
+    .select()
+    .from(schema.plannedWorkouts)
+    .where(and(eq(schema.plannedWorkouts.status, "completed"), lte(schema.plannedWorkouts.date, addDays(before, -1)), gte(schema.plannedWorkouts.date, addDays(before, -120))));
+  if (!done.length) return new Set();
+  const [profile, st, safety] = await Promise.all([getProfile(), getProgramState(), getSafetyStatus()]);
+  const keys = new Set<string>();
+  for (const p of done) {
+    const d = p.detail as { routineKey?: string; routineKind?: "strength" | "mobility"; routineLevel?: number; routineVariant?: "A" | "B" };
+    const r = routineForSession({ kind: p.kind, minutes: p.targetMinutes, routineKey: d.routineKey, routineKind: d.routineKind, routineLevel: d.routineLevel, routineVariant: d.routineVariant, equipment: gearOf(profile), planLevel: st.level, limitations: safety.constraints.limitations });
+    for (const part of [r.warmup, r.main, r.cooldown]) for (const b of part?.blocks ?? []) keys.add(b.exerciseKey);
+  }
+  return keys;
 }
