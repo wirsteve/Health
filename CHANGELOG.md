@@ -16,6 +16,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The server app uses the same dumbbell and class-choice rules: Settings → Equipment asks for dumbbell sizes (when "Dumbbells" is ticked) and Peloton class types; changing them rebuilds the rest of the week. Workout cards show the weight guide, swaps and extras, and the exercise guide names the dumbbell for each move.
 - Peloton classes beyond the bike: opt-in swaps for easy rides (outdoor walk, low-impact cardio), a 5-minute arms class after rides, beginner yoga on every other stretching day, and optional walks, meditation or yoga on rest days.
 
+- Peloton favorites in the phone app: importing the Peloton CSV now keeps each class's instructor, the You tab shows the instructors and class types you take most over the last year, and a workout's search steps name your favorite instructors for that kind of class (`src/core/training/peloton-history.ts`). Rows imported earlier gain their instructor when the file is imported again.
+
 ### Changed
 
 - Phone app setup is now a short welcome with an example day, then four steps (about you, your week, your time, your gear) instead of one long form (D-040). The You tab groups the ten levels into five plainly named phases.

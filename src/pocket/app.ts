@@ -29,12 +29,13 @@ import { DUMBBELL_SIZES_LB } from "@/core/training/equipment";
 import { PRINCIPLES } from "@/core/training/principles";
 import { EVIDENCE } from "@/core/evidence";
 import { ALL_EXTRAS, PELOTON_EXTRAS, type PelotonExtra } from "@/core/training/variety";
+import { pelotonFavourites, type PelotonFavourites } from "@/core/training/peloton-history";
 import { toIcs, type CalEvent } from "./ics";
 import { addPerson, labelOf, parsePeople, removePerson, renamePerson, storageKey, DEFAULT_PEOPLE, MAIN_ID, MAX_PEOPLE, type People } from "./people";
 import type { ShortOption } from "@/core/training/program";
 import {
   EMPTY_HABITS, EMPTY_STATE, levelOn, deskBreaksFor, ensureWeek, habitView, logDeskBreak, missedInARow, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, localDate, logKey,
-  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold, dayStatus,
+  planFor, rpeRange, sessionsFor, startHabit, swapHabit, toggleHabitToday, weekStats, weekEvents, backupOf, parseBackup, liftScreeningHold, dayStatus, pastClasses,
   type CheckIn, type LogEntry, type PocketState, type TodaySession,
 } from "./logic";
 
@@ -195,11 +196,23 @@ import {
     return m ? `${m[1]}–${m[2]}` : null;
   }
 
+  /** Peloton disciplines in plain words. */
+  const DISCIPLINE_WORD: Record<string, string> = { cycling: "ride", strength: "strength", stretching: "stretching", yoga: "yoga", walking: "walking", running: "running", meditation: "meditation", cardio: "cardio", bootcamp: "bootcamp", bike_bootcamp: "bike bootcamp", outdoor: "outdoor" };
+  let favMemo: { s: PocketState; f: PelotonFavourites } | null = null;
+  /** Favourite instructors and class types from the imported Peloton file. */
+  function favs(): PelotonFavourites {
+    if (favMemo?.s !== S) favMemo = { s: S, f: pelotonFavourites(pastClasses(S), today()) };
+    return favMemo.f;
+  }
+  const names = (xs: { name: string; count: number }[]) => xs.map((x) => `<b>${esc(x.name)}</b> (${x.count})`).join(xs.length === 2 ? " and " : ", ");
+
   function guideSteps(cs: ClassSearch): string {
     const text = searchGuide(cs).replace(/^In the Peloton app: /, "");
     const steps = text.split(/ → /);
     const cat = { cycling: "cycling", strength: "strength", stretching: "stretching", yoga: "yoga", walking: "walking", meditation: "meditation", cardio: "cardio" }[cs.discipline];
-    return `<ol class="steps">${steps.map((s) => `<li>${esc(s.charAt(0).toUpperCase() + s.slice(1))}</li>`).join("")}</ol>
+    const who = favs().instructors[cs.discipline];
+    const fav = who?.length ? `<p class="small fav">From your Peloton history: you've taken the most ${esc(DISCIPLINE_WORD[cs.discipline] ?? cs.discipline)} classes with ${names(who)}. Add the Instructor filter to find one of theirs that fits.</p>` : "";
+    return `<ol class="steps">${steps.map((s) => `<li>${esc(s.charAt(0).toUpperCase() + s.slice(1))}</li>`).join("")}</ol>${fav}
       <p class="small mute">Same filters on the bike's screen, or on the web: <a href="https://members.onepeloton.com/classes/${cat}" target="_blank" rel="noopener">Peloton ${esc(cat)} classes</a>.</p>`;
   }
 
@@ -418,16 +431,18 @@ import {
     ].filter(Boolean);
     return `<section class="card" id="connect"><h3>Connect your data</h3>
       <p>A page like this can't log in to other apps, so you bring your data in as files. Each import adds only what's new.</p>
+      <h4>Peloton</h4>
+      <p>Your Peloton file is the richest feed: every class you've taken, with its instructor, so the coach can point you to the instructors you already like.</p>
+      <ol class="steps"><li>On a computer, sign in to Peloton on the web and open your profile.</li><li>Go to Workouts and choose <b>Download workouts</b>.</li><li>Send the file to your phone (AirDrop or email works) and pick it here.</li></ol>
+      <label class="file">Choose Peloton CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+      <p class="small mute">Do it again every few weeks; each import adds only new classes. Peloton has no way for a page like this to sync on its own.</p>
       <h4>Apple Health</h4>
-      <p>This one file brings in what Peloton, MyFitnessPal, your Apple Watch, a smart scale and most fitness apps share with Health: workouts, sleep, resting heart rate, steps, weight and food totals.</p>
+      <p>Turn on Apple Health in the Peloton app's settings on your iPhone and your classes land in Health too, with heart rate if you wear an Apple Watch. This one file brings in what Peloton, MyFitnessPal, your Apple Watch, a smart scale and most fitness apps share with Health: workouts, sleep, resting heart rate, steps, weight and food totals.</p>
       <ol class="steps"><li>On your iPhone, open the Health app and tap your picture at the top right.</li><li>Tap Export All Health Data, then Save to Files.</li><li>Pick that export.zip here. It can take a minute or two.</li></ol>
       <label class="file">Choose Apple Health export<input id="health" type="file" accept=".zip,.xml,application/zip,text/xml"></label>
       <p class="small mute" id="health-status" role="status">${esc(importNote)}${days ? ` ${days} days of Apple Health data on file.` : ""}</p>
       ${facts.length ? `<p class="small">Last 7 days: ${esc(facts.join(", "))}.</p>` : ""}
       <p class="small mute">The file is read on this device. Only daily totals from the last ${120} days and your workouts are kept.</p>
-      <h4>Peloton</h4>
-      <p>On a computer, open your Peloton profile, go to Workouts and choose <b>Download workouts</b>. Then pick that file here. If Peloton already shares with Apple Health, you can skip this.</p>
-      <label class="file">Choose Peloton CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
       <h4>${IN_CLAUDE ? "Google Calendar" : "Calendar reminders"}</h4>
       <p>From the Week tab, put your workouts on your ${IN_CLAUDE ? "" : "phone's "}calendar with a reminder 15 minutes before. Set your usual time in Setup.</p>
       <h4>MyFitnessPal</h4>
@@ -702,6 +717,21 @@ import {
       ${ws >= weekStart(today()) ? `<button class="btn ghost wide" data-act="calendar">Add this week to ${IN_CLAUDE ? "Google Calendar" : "my calendar"}</button>${calNote ? `<p class="small" role="status">${esc(calNote)}</p>` : calHtml ? `<p class="small" role="status">${calHtml}</p>` : ""}` : ""}`;
   }
 
+  /** What the imported Peloton file says this person likes. */
+  function pelotonCard(): string {
+    const f = favs();
+    if (!f.total) return "";
+    const kinds = f.disciplines.slice(0, 4).map((d) => `<div><b>${d.count}</b><span>${esc(d.name === "cycling" ? (d.count === 1 ? "ride" : "rides") : DISCIPLINE_WORD[d.name] ?? d.name.replace(/_/g, " "))}</span></div>`).join("");
+    const who = Object.entries(f.instructors).sort((a, b) => b[1][0]!.count - a[1][0]!.count).slice(0, 3)
+      .map(([d, xs]) => `<li><span class="mute">${esc((DISCIPLINE_WORD[d] ?? d).replace(/^./, (c) => c.toUpperCase()))}:</span> ${names(xs)}</li>`).join("");
+    return `<section class="card" id="peloton"><h3>Your Peloton favorites</h3>
+      <p class="small mute">From the ${f.total === 1 ? "1 class" : `${f.total} classes`} in your Peloton file over the last year.</p>
+      <div class="figs">${kinds}</div>
+      ${who ? `<h4>Instructors you keep coming back to</h4><ul class="plain fav-list">${who}</ul>` : ""}
+      ${f.classTypes.length ? `<h4>Class types you take most</h4><p>${f.classTypes.map((t) => esc(t.name)).join(", ")}.</p>` : ""}
+      <p class="small mute">When a workout's search steps match one of these, they name your favorite instructors so you can add the Instructor filter. The plan still sets the length and effort.</p></section>`;
+  }
+
   /** The five phases of the year in plain words. */
   const PHASE_PLAIN: Record<number, string> = { 1: "Build the habit", 2: "Build your engine", 3: "Add some structure", 4: "Get properly fit", 5: "Keep it for life" };
 
@@ -737,6 +767,7 @@ import {
       <section class="card" id="why"><details class="sub"><summary>Why this plan works</summary>
         ${PRINCIPLES.map((p) => `<h4>${esc(p.title)}</h4><p>${esc(p.text)}</p><p class="small mute">${p.evidence.map((id) => esc(EVIDENCE[id]!.short)).join("; ")}</p>`).join("")}
         <p class="small mute">This is general fitness coaching, not medical advice.</p></details></section>
+      ${pelotonCard()}
       ${connectSection()}
       <section class="card" id="settings"><details class="sub"${view === "setup" ? " open" : ""}><summary>Change your plan</summary>${setupForm()}</details></section>
       ${peopleCard()}

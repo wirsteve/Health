@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { addDays } from "@/core/dates";
 import {
-  EMPTY_STATE, ensureWeek, habitView, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, keepHabit, logKey, planFor, rpeRange, sessionsFor,
+  EMPTY_STATE, ensureWeek, habitView, healthHints, healthWeek, importHealth, importPelotonRecords, isOnHold, pastClasses, keepHabit, logKey, planFor, rpeRange, sessionsFor,
   startHabit, swapHabit, toggleHabitToday, weekStats, type PocketState,
 } from "@/pocket/logic";
 import { HABITS } from "@/core/nutrition/habits";
@@ -116,6 +116,19 @@ describe("Peloton CSV import", () => {
     const r2 = importPelotonRecords(r1.state, recs);
     expect(r2.added).toBe(0);
     expect(Object.keys(r2.state.logs)).toHaveLength(2);
+  });
+
+  it("keeps the instructor for favourites, and adds it to rows imported without one", () => {
+    const s = ensureWeek(fresh(), W1);
+    const plain = importPelotonRecords(s, [record(`${W1}T18:00:00`)]).state;
+    expect(pastClasses(plain)).toEqual([]);
+    const withCoach = [{ ...record(`${W1}T18:00:00`), instructor: "Coach A" }, { ...record(`${addDays(W1, 2)}T18:00:00`), instructor: "Coach A" }];
+    const again = importPelotonRecords(plain, withCoach);
+    expect(again.added).toBe(1);
+    expect(pastClasses(again.state).map((c) => [c.discipline, c.instructor, c.title])).toEqual([
+      ["cycling", "Coach A", "15 min Low Impact Ride"],
+      ["cycling", "Coach A", "15 min Low Impact Ride"],
+    ]);
   });
 });
 

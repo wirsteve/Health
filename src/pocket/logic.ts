@@ -4,6 +4,7 @@
  * safety hold is delegated to src/core; this file only stores answers and
  * feeds them in. No DOM, no network.
  */
+import type { PastClass } from "@/core/training/peloton-history";
 import { addDays, daysBetween, weekStart } from "@/core/dates";
 import type { ISODate, WorkoutKind } from "@/core/types";
 import { generateWeekPlan, planForDate, type PlannedSession, type WeekPlan } from "@/core/training/program";
@@ -73,6 +74,9 @@ export interface LogEntry {
   source: "manual" | "peloton_csv" | "apple_health";
   /** Peloton CSV row id, so a re-import never doubles up. */
   ext?: string;
+  /** From a Peloton CSV row: its discipline and instructor, for favourites. */
+  discipline?: string;
+  instructor?: string;
 }
 
 /** One day of numbers from Apple Health. Food totals come from whichever app wrote them (e.g. MyFitnessPal). */
@@ -267,6 +271,7 @@ export interface WorkoutIn {
   durationSec: number;
   discipline: string;
   title: string | null;
+  instructor?: string | null;
 }
 
 const KIND_TITLE: Partial<Record<WorkoutKind, string>> = { ride: "Ride", strength: "Strength workout", mobility: "Stretching", walk: "Walk", meditation: "Meditation" };
@@ -285,7 +290,12 @@ export function importWorkouts(s: PocketState, records: WorkoutIn[], source: Log
   let matched = 0;
   for (const r of records) {
     const xKey = `x-${r.externalId}`;
-    if (logs[xKey] || Object.values(logs).some((l) => l.ext === r.externalId)) continue;
+    const had = Object.entries(logs).find(([, l]) => l.ext === r.externalId);
+    if (had) {
+      // Imported by an older version without the instructor: add it now.
+      if (r.instructor && !had[1].instructor) logs[had[0]] = { ...had[1], discipline: r.discipline, instructor: r.instructor };
+      continue;
+    }
     const kind = KIND_BY_DISCIPLINE[r.discipline];
     if (!kind) continue;
     const date = localDate(r.startedAt);
@@ -297,7 +307,7 @@ export function importWorkouts(s: PocketState, records: WorkoutIn[], source: Log
     const open =
       today.find((p) => p.kind === kind && free(p)) ??
       (SWAP_DISCIPLINES.has(r.discipline) ? today.find((p) => p.kind === "ride" && free(p) && (p.detail.swaps ?? []).some((o) => o.classSearch?.discipline === r.discipline)) : undefined);
-    const entry: LogEntry = { date, slot: open ? open.slot : null, kind, title, status: "done", minutes, rpe: null, pain: false, source, ext: r.externalId };
+    const entry: LogEntry = { date, slot: open ? open.slot : null, kind, title, status: "done", minutes, rpe: null, pain: false, source, ext: r.externalId, ...(r.instructor ? { discipline: r.discipline, instructor: r.instructor } : {}) };
     if (open) {
       logs[logKey(date, open.slot)] = entry;
       matched++;
@@ -309,6 +319,13 @@ export function importWorkouts(s: PocketState, records: WorkoutIn[], source: Log
 
 export function importPelotonRecords(s: PocketState, records: PelotonWorkoutRecord[]) {
   return importWorkouts(s, records, "peloton_csv");
+}
+
+/** Classes from the Peloton file, for favourite instructors and class types. */
+export function pastClasses(s: PocketState): PastClass[] {
+  return Object.values(s.logs)
+    .filter((l) => l.source === "peloton_csv" && l.status === "done" && l.discipline)
+    .map((l) => ({ date: l.date, discipline: l.discipline!, instructor: l.instructor ?? null, title: l.title, minutes: l.minutes }));
 }
 
 /** Days of Apple Health numbers kept on the page. */

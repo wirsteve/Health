@@ -34,7 +34,7 @@ Choose one of three ways, from most to least automated.
    - On members.onepeloton.com, go to your profile → Workouts → Download Workouts.
    - In Settings → Peloton, pick the file under "Peloton workouts CSV".
    - Imports history only: no class catalog or recommendations. Repeat whenever you like; duplicates are skipped.
-   - The pocket ride coach page (`src/pocket/`) takes the same file under Progress → "Bring in your Peloton history". It reads it in the browser and fills matching planned rides. This is its only Peloton connection, so it shows class filters, never specific classes.
+   - The pocket ride coach page (`src/pocket/`) takes the same file under You → "Connect your data". It reads it in the browser and fills matching planned rides. From the instructor and title of each class it works out favourite instructors and class types over the last year (`src/core/training/peloton-history.ts`) and names those instructors in the matching search steps. This is its only Peloton connection, so it shows class filters and the user's own instructors, never specific classes.
 
 ### What it does
 
