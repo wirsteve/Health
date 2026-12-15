@@ -7,6 +7,7 @@ import type { McpTool } from "@/server/mcp";
 import { progressOverview } from "./analytics";
 import { sessionView } from "./briefings";
 import { listDecisions } from "./decisions";
+import { healthDays } from "./health-days";
 import { getPermissions } from "./integrations";
 import { todaysMeals } from "./meals";
 import { daySummary, healthFoodTotals, weightOverview } from "./nutrition";
@@ -196,7 +197,6 @@ const getProgress: McpTool = {
   },
 };
 
-const HEALTH_KINDS: Record<string, string> = { steps: "steps", sleep_hours: "sleepHours", resting_hr: "restingHeartRate", hrv_sdnn: "hrvMs", active_kcal: "activeKcal" };
 
 const getHealth: McpTool = {
   name: "get_health_trends",
@@ -211,10 +211,6 @@ const getHealth: McpTool = {
     const profile = await getProfile();
     const metric = profile.units === "metric";
     const w = await weightOverview(days);
-    const rows = await getDb()
-      .select()
-      .from(schema.healthMetrics)
-      .where(and(gte(schema.healthMetrics.date, from), lte(schema.healthMetrics.date, t)));
     const byDay = new Map<string, Record<string, number | null>>();
     const day = (d: string) => byDay.get(d) ?? byDay.set(d, {}).get(d)!;
     for (const p of w.series.filter((s) => s.date >= from)) {
@@ -222,12 +218,9 @@ const getHealth: McpTool = {
       e.scaleWeight = metric ? r1(p.scaleKg) : lb(p.scaleKg);
       e.trendWeight = metric ? r1(p.trendKg) : lb(p.trendKg);
     }
-    for (const m of rows) {
-      const key = HEALTH_KINDS[m.kind];
-      if (!key) continue;
-      const e = day(m.date);
-      // Several sources for one day: keep the larger, more complete value.
-      e[key] = Math.max(e[key] ?? 0, key === "sleepHours" ? r1(m.value)! : Math.round(m.value));
+    for (const { date, ...v } of await healthDays(days)) {
+      const e = day(date);
+      for (const [k, n] of Object.entries(v)) if (n != null) e[k] = n;
     }
     return {
       weightUnits: metric ? "kg" : "lb",

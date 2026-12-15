@@ -249,6 +249,11 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await page.getByRole("button", { name: "Done" }).click();
   await go("/nutrition");
   await expect(page.getByRole("region", { name: "From your food app, through Apple Health" })).toContainText("1,850 kcal, 96 g protein");
+  await go("/progress");
+  const fromHealth = page.getByRole("region", { name: "From Apple Health" });
+  await expect(fromHealth).toContainText("8,412");
+  await expect(fromHealth).toContainText("61 bpm");
+  await expect(fromHealth.getByRole("table", { name: "Apple Health numbers for the last 7 days" })).toContainText("7.5");
   await go("/settings");
   await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
   await page.getByRole("button", { name: "Turn off sync" }).click();

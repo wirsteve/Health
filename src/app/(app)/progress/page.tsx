@@ -3,7 +3,10 @@ import { LineChart, ColumnChart, TableView } from "@/components/charts";
 import { SERIES } from "@/lib/chart-colors";
 import { progressOverview } from "@/server/services/analytics";
 import { getProfile } from "@/server/services/profile";
-import { fromKg, fmtWeight } from "@/lib/format";
+import Link from "next/link";
+import { fromKg, fmtWeight, timeAgo } from "@/lib/format";
+import { healthDays, type HealthDay } from "@/server/services/health-days";
+import { healthLinkStatus } from "@/server/services/health-link";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +24,20 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
+/** When the Apple Health sync last sent anything, as "12 min ago". */
+async function lastHealthSync(): Promise<string | null> {
+  const l = await healthLinkStatus();
+  return l.lastReceivedAt ? timeAgo(l.lastReceivedAt, Date.now()) : null;
+}
+
 export default async function ProgressPage() {
-  const [p, profile] = await Promise.all([progressOverview(), getProfile()]);
+  const [p, profile, health, lastReceived] = await Promise.all([progressOverview(), getProfile(), healthDays(7), lastHealthSync()]);
+  const latest = <K extends keyof Omit<HealthDay, "date">>(k: K) => health.find((d) => d[k] != null);
+  const steps = latest("steps");
+  const sleep = latest("sleepHours");
+  const rhr = latest("restingHeartRate");
+  const hrv = latest("hrvMs");
+  const dash = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US"));
   const u = profile.units;
   const unit = u === "imperial" ? "lb" : "kg";
   const w = p.weight;
@@ -49,6 +64,58 @@ export default async function ProgressPage() {
             </ul>
           ) : (
             <p className="mt-2 text-[15px] text-slate">It takes about 4–6 weeks of consistent training before fitness changes show up reliably. Keep going; this section fills in as data arrives.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="apple-health">
+          <h2 id="apple-health" className="section-title">
+            From Apple Health
+          </h2>
+          {health.length === 0 ? (
+            <p className="text-[15px] text-slate">
+              Nothing from Apple Health in the last 7 days.{" "}
+              <Link href="/settings#apple" className="text-spruce underline">
+                Set up the sync in Settings
+              </Link>
+              .
+            </p>
+          ) : (
+            <div className="rounded-lg bg-paper p-4">
+              <div className="grid grid-cols-2 gap-2">
+                <Stat label="Steps" value={dash(steps?.steps ?? null)} note={steps ? shortDate(steps.date) : undefined} />
+                <Stat label="Sleep" value={sleep ? `${sleep.sleepHours} h` : "—"} note={sleep ? shortDate(sleep.date) : undefined} />
+                <Stat label="Resting heart rate" value={rhr ? `${rhr.restingHeartRate} bpm` : "—"} note={rhr ? shortDate(rhr.date) : undefined} />
+                <Stat label="Heart rate variability" value={hrv ? `${hrv.hrvMs} ms` : "—"} note={hrv ? shortDate(hrv.date) : undefined} />
+              </div>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-[14px]">
+                  <caption className="sr-only">Apple Health numbers for the last 7 days</caption>
+                  <thead>
+                    <tr className="text-slate">
+                      <th className="py-1 pr-3 font-medium">Date</th>
+                      <th className="py-1 pr-3 font-medium">Steps</th>
+                      <th className="py-1 pr-3 font-medium">Sleep (h)</th>
+                      <th className="py-1 pr-3 font-medium">Resting HR</th>
+                      <th className="py-1 pr-3 font-medium">Active kcal (est.)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="num">
+                    {health.map((d) => (
+                      <tr key={d.date} className="border-t border-line">
+                        <td className="py-1 pr-3">{shortDate(d.date)}</td>
+                        <td className="py-1 pr-3">{dash(d.steps)}</td>
+                        <td className="py-1 pr-3">{d.sleepHours ?? "—"}</td>
+                        <td className="py-1 pr-3">{d.restingHeartRate ?? "—"}</td>
+                        <td className="py-1 pr-3">{dash(d.activeKcal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-[13px] text-slate">
+                {lastReceived ? `Last received ${lastReceived}. ` : ""}Today&apos;s numbers fill in through the day as your phone sends them. Active calories are your watch&apos;s estimate.
+              </p>
+            </div>
           )}
         </section>
 
