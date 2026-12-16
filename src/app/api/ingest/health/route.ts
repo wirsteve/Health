@@ -3,6 +3,7 @@ import { ingestJson } from "@/server/services/health-import";
 import { healthKeyMatches, healthLinkStatus } from "@/server/services/health-link";
 import { getPermissions } from "@/server/services/integrations";
 import { today } from "@/server/services/profile";
+import { isDatabaseError, safeErrorMessage } from "@/server/errors";
 
 /**
  * Token-authenticated endpoint for Apple Health data: an iPhone Shortcut (flat
@@ -16,6 +17,9 @@ export async function POST(req: NextRequest) {
   if (!(await healthLinkStatus()).configured) return NextResponse.json({ error: "Apple Health sync is not set up. Make a key in Settings first." }, { status: 404 });
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > 20 * 1024 * 1024) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  // A key in the header is checked before the body is read, so a stranger can't make the server parse megabytes.
+  const header = (req.headers.get("authorization") ?? "").replace(/^(Authorization:?\s*)?Bearer\s+/i, "").trim();
+  if (header && !(await healthKeyMatches(header))) return NextResponse.json({ error: "unauthorized: the key is missing or wrong. Copy it again from Settings, Apple Health." }, { status: 401 });
   let payload: unknown;
   try {
     payload = await req.json();
@@ -24,7 +28,7 @@ export async function POST(req: NextRequest) {
   }
   // The key goes in the Authorization header, or (simpler to set up in Shortcuts) as a "key"
   // field in the JSON body, which is removed before the numbers are read.
-  let got = (req.headers.get("authorization") ?? "").replace(/^(Authorization:?\s*)?Bearer\s+/i, "").trim();
+  let got = header;
   if (payload && typeof payload === "object" && !Array.isArray(payload) && "key" in payload) {
     const { key, ...rest } = payload as Record<string, unknown>;
     if (!got && typeof key === "string") got = key.replace(/^Bearer\s+/i, "").trim();
@@ -36,6 +40,10 @@ export async function POST(req: NextRequest) {
     const result = await ingestJson(payload, await today(), req.headers.get("automation-period"));
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
+    if (isDatabaseError(e)) {
+      console.error("[ingest] store failed:", safeErrorMessage(e));
+      return NextResponse.json({ error: safeErrorMessage(e) }, { status: 500 });
+    }
     return NextResponse.json({ error: e instanceof Error ? e.message.slice(0, 200) : "Invalid payload" }, { status: 400 });
   }
 }

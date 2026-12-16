@@ -38,7 +38,8 @@ export async function revokeHealthKey(): Promise<void> {
 export async function healthKeyMatches(token: string): Promise<boolean> {
   if (!token) return false;
   const env = process.env.HEALTH_INGEST_TOKEN;
-  if (env) {
+  // A key set in the environment must be as long as the other secrets (CRON_SECRET, SETUP_CODE).
+  if (env && env.length >= 16) {
     const a = sha(token);
     if (timingSafeEqual(a, sha(env))) return true;
   }

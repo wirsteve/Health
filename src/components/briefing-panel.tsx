@@ -114,7 +114,7 @@ export function GenerateBriefing({ kind }: { kind: "weekly" | "evening" }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await api(`/api/briefings/${kind}?generate=1`).catch(() => null);
+        await api(`/api/briefings/${kind}`, { method: "POST" }).catch(() => null);
         setBusy(false);
         router.refresh();
       }}

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeErrorMessage } from "@/server/errors";
 import { SESSION_COOKIE, authBypassEnabled } from "@/server/session";
 import { activeSessionId } from "@/server/services/sessions";
 
@@ -23,7 +24,7 @@ export async function proxy(req: NextRequest) {
   // The signed cookie must also match a session that hasn't been signed out. If the database
   // can't be reached, fail closed.
   const ok = await activeSessionId(req.cookies.get(SESSION_COOKIE)?.value).catch((e: unknown) => {
-    console.error("[proxy] session check failed:", e instanceof Error ? e.message : e);
+    console.error("[proxy] session check failed:", safeErrorMessage(e));
     return null;
   });
   if (ok) return NextResponse.next();

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type ZodType } from "zod";
+import { safeErrorMessage } from "./errors";
 
 export class HttpError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -20,7 +21,8 @@ export function route<T>(fn: (req: NextRequest, params: Record<string, string>) 
     } catch (e) {
       if (e instanceof ZodError) return NextResponse.json({ error: "Invalid input", issues: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 400 });
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
-      const msg = e instanceof Error ? e.message : String(e);
+      // Database errors carry query parameters (health data): safeErrorMessage reduces them to a code.
+      const msg = safeErrorMessage(e);
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}:`, msg);
       // Messages from our own services are user-facing; keep them, but never include stacks.
       return NextResponse.json({ error: msg.slice(0, 300) }, { status: 500 });

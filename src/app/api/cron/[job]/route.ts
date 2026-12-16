@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeErrorMessage } from "@/server/errors";
 import { cronAuthorized } from "@/server/cron-auth";
 import { runCatalogRefresh, runHousekeeping, runPelotonSyncAnyHour, runPelotonSync, runTick } from "@/server/services/jobs";
 
@@ -18,7 +19,7 @@ const JOBS: Record<string, () => Promise<unknown>> = {
         await fn();
         results[name] = "ok";
       } catch (e) {
-        console.error(`[cron] ${name} failed:`, e instanceof Error ? e.message : e);
+        console.error(`[cron] ${name} failed:`, safeErrorMessage(e));
         results[name] = "failed";
       }
     }
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ job: string
     // Only a coarse outcome: no health data or integration details in the response.
     return NextResponse.json({ ok: true, job, ...(job === "daily" ? { results: r } : {}) });
   } catch (e) {
-    console.error(`[cron] ${job} failed:`, e instanceof Error ? e.message : e);
+    console.error(`[cron] ${job} failed:`, safeErrorMessage(e));
     return NextResponse.json({ ok: false, job }, { status: 500 });
   }
 }

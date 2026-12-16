@@ -40,6 +40,9 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
       <h1 className="text-[2rem] leading-tight">Connect {client.name} to your coach?</h1>
+      <p role="note" className="mt-3 rounded-md bg-caution-wash p-3 text-[14px]">
+        Only press Allow if you started this yourself, just now, from Claude&apos;s connector settings. If someone sent you this link, close the page: allowing it would let their Claude account read your data.
+      </p>
       {reads.length ? (
         <>
           <p className="mt-3 text-[15px]">{client.name} will be able to read, so you can ask it about your real numbers:</p>

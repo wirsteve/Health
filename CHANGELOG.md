@@ -4,6 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- Database errors no longer write health values to the server logs or send them back in error messages; only the error code is kept.
+- After signing in, a crafted `next` link can no longer send you to another website.
+- Failed sign-ins are counted in the database, so the 8-per-address and 30-overall limits hold on every server instance (Vercel runs several).
+- The Claude connector no longer passes on the symptom behind a safety pause, only that workouts are paused.
+- Briefings are generated only by a same-site POST, so a link from another site can't spend AI credit or write data.
+- The Apple Health key in the header is checked before a large body is read, and a key set in the environment must be at least 16 characters.
+- The Claude consent page warns not to press Allow on a link someone else sent.
+
 ### Changed
 
 - Today now opens with one plan for the day: what to do, how hard and how long, and why; a shorter option and a gentler one; what changed since yesterday; a checklist (check-in, workout, a step goal from your own average, weigh-in, two meals) that Apple Health and your logs tick off; one food priority and one everyday habit, each with its reason; and what the coach doesn't know yet, with a link to fix each. The plan follows safety holds and your morning check-in; watch numbers can only suggest an easier day. There's no score. The morning notification says the same thing (D-059).

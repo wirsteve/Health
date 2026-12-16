@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeErrorMessage } from "@/server/errors";
 import { handleMcp } from "@/server/mcp";
 import { MCP_PATH, publicOrigin, verifyAccessToken } from "@/server/oauth";
 import { grantActive } from "@/server/services/connector";
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   }
   const out = await handleMcp(body, CONNECTOR_TOOLS, (e) => {
     if (isNotAllowed(e)) return e.message;
-    console.error("[mcp] tool failed:", e instanceof Error ? e.message : e);
+    console.error("[mcp] tool failed:", safeErrorMessage(e));
     return null;
   });
   if (out === null) return new NextResponse(null, { status: 202 });

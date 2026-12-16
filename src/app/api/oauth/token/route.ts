@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeErrorMessage } from "@/server/errors";
 import { ACCESS_TOKEN_TTL_SEC, MCP_PATH, publicOrigin, signAccessToken, verifyClientId } from "@/server/oauth";
 import { GrantError, exchangeCode, rotateRefreshToken } from "@/server/services/connector";
 
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ access_token: accessToken, token_type: "Bearer", expires_in: ACCESS_TOKEN_TTL_SEC, refresh_token: r.refreshToken, scope: "read" }, { headers });
   } catch (e) {
     if (e instanceof GrantError) return fail(e.code === "access_denied" ? "invalid_grant" : e.code, e.message);
-    console.error("[oauth] token failed:", e instanceof Error ? e.message : e);
+    console.error("[oauth] token failed:", safeErrorMessage(e));
     return fail("server_error", "Something went wrong. Try again.", 500);
   }
 }

@@ -50,6 +50,11 @@ function classOut(c: Awaited<ReturnType<typeof sessionView>>["class"]) {
     : { title: c.title, instructor: c.instructor, minutes: c.durationMin, link: null, source: "demo example, not a real class" };
 }
 
+/** A paused day's reason quotes the reported symptom; the connector says only that workouts are paused. */
+export function connectorWhy(s: { title: string; rationale: string | null }): string | null {
+  return s.title.startsWith("Rest — workouts paused") ? "Workouts are paused for safety. The app explains why." : s.rationale;
+}
+
 async function programFacts() {
   const st = await getProgramState();
   const level = getLevel(st.level);
@@ -97,7 +102,7 @@ const getToday: McpTool = {
         status: s.status,
         howHard: s.detail.howHard ?? null,
         effortOutOf10: s.rpeTarget,
-        why: s.rationale,
+        why: connectorWhy(s),
         trainer: s.trainer ? { summary: s.trainer.summary, intro: s.trainer.intro, moves: s.trainer.moves.map((m) => ({ name: m.name, dose: m.dose, restSec: m.restSec, load: m.load ?? null, easier: m.easier ?? null })) } : null,
         pelotonClass: classOut(s.class),
         howToFindAClass: s.searchGuide,
@@ -267,7 +272,12 @@ const getChanges: McpTool = {
     await need("readTraining");
     const { limit } = args as { limit: number };
     const rows = await listDecisions(limit);
-    return { changes: rows.map((d) => ({ date: d.date, area: d.domain, title: d.title, why: d.rationale })) };
+    // Safety entries quote the reported symptom; Claude only learns that workouts were paused (SECURITY.md).
+    return {
+      changes: rows.map((d) =>
+        d.domain === "safety" ? { date: d.date, area: d.domain, title: "Workouts paused or resumed for safety", why: null } : { date: d.date, area: d.domain, title: d.title, why: d.rationale },
+      ),
+    };
   },
 };
 

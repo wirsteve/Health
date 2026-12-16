@@ -11,7 +11,7 @@ This is a personal, single-user project. If you find a vulnerability, open a pri
 | Threat | Mitigation |
 |---|---|
 | Someone on the network opens the app | Passphrase login. Session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when served over HTTPS. Each sign-in creates a server-side session; signing out ends it on the server, and Settings → Signed-in devices can end any other device's session. The app binds to `127.0.0.1` and is meant to be reached through Tailscale or an HTTPS reverse proxy. |
-| Passphrase guessing | scrypt hash (N=16384, r=8, p=1, random salt) compared in constant time. Login is rate-limited to 8 attempts per IP and 30 overall per 15 minutes. Failures are audit-logged. |
+| Passphrase guessing | scrypt hash (N=16384, r=8, p=1, random salt) compared in constant time. Failed sign-ins are counted in the database (`server/services/auth-attempts.ts`), so the limit holds across every server instance: 8 per IP and 30 overall per 15 minutes (setup links: 5 and 20). The IP is stored only as a keyed hash. An in-memory limit in front of it saves a database query on bursts. After sign-in, the `next` address is resolved against the site's own origin, so a crafted link can't send you to another site. |
 | Cross-site request forgery | `src/proxy.ts` rejects state-changing `/api/*` requests whose `Origin` is not this host. `SameSite=Lax` keeps the cookie off cross-site POSTs. |
 | Cross-site scripting, clickjacking | React escaping; CSP `default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`; `X-Frame-Options: DENY`; `nosniff`. |
 | Database or backup leak | Highest-risk fields are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY`, which lives only in `.env`: private health answers (conditions, medications, limitations, clinician notes) and every integration credential. PostgreSQL publishes no port in Compose. `scripts/backup.sh` encrypts every dump to an age public key, so the server can't read its own backups. |
@@ -56,7 +56,7 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 | Open Food Facts | Barcode lookups and packaged-food search | The barcode or search text, with a generic User-Agent |
 | USDA FoodData Central | Food search, if a key is set | The search text |
 | AI provider | Coach chat, briefings, photo and label estimates, if enabled | The computed facts for that request (targets, plan, recent totals) and recent chat turns; photos you choose to analyze. Health conditions only if you enable that permission. |
-| Anthropic, through your Claude account | Only after you add the connector in Claude and press Allow, then whenever Claude calls a tool in a chat | The tool results: plan, workouts, weight, sleep, steps, heart rate, food log and targets, as allowed in Settings → What each connection may do → Claude app. Never private health notes, screening answers, memories or credentials. Anthropic handles it under your Claude account's privacy settings |
+| Anthropic, through your Claude account | Only after you add the connector in Claude and press Allow, then whenever Claude calls a tool in a chat | The tool results: plan, workouts, weight, sleep, steps, heart rate, food log and targets, as allowed in Settings → What each connection may do → Claude app. Never private health notes, screening answers, memories, lab results or credentials. A day paused for safety is reported only as paused; the symptom you reported isn't passed on. Anthropic handles it under your Claude account's privacy settings |
 | Recipe sites | When you import a recipe URL | A GET request to that URL |
 | Your push service (Apple) and webhook | Notifications | Short notification text. Keep the webhook on a host you control. |
 
@@ -85,13 +85,15 @@ Food product images from Open Food Facts load directly in the browser (CSP `img-
 These are accepted for a single-user deployment behind Tailscale or HTTPS. Revisit them before exposing the app more widely.
 
 1. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
-2. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
+2. **Connector refresh tokens are rotated without reuse detection.** An old refresh token stops working, but presenting it doesn't revoke the connection. Reuse detection would disconnect Claude whenever its client retries a refresh after a dropped response; for one person, that cost is higher than the risk. Disconnect in Settings → Claude app at any time.
 3. **Most fields are not encrypted.** Private health notes, lab results and connection credentials are encrypted with `APP_ENCRYPTION_KEY`; lab results use an HMAC of the result as their duplicate key, so the key itself reveals nothing. Weight, food logs and workouts are protected by database access only. Use disk encryption on the server. Backups made with `scripts/backup.sh` are encrypted.
 4. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
+5. **Preview deployments share the production database variables.** They don't have `SESSION_SECRET` or `APP_ENCRYPTION_KEY`, so they can't sign anyone in or read encrypted fields, but a preview build runs migrations. Only `main` is deployed (`vercel.json` turns off `claude/*` previews); don't push migrations to other branches.
 
 ## For contributors
 
-- Never log request bodies, tokens, passwords or health fields. Use `audit()` with non-sensitive detail.
+- Never log request bodies, tokens, passwords or health fields. Use `audit()` with non-sensitive detail. Log and return errors through `safeErrorMessage()` (`server/errors.ts`): database errors carry every query parameter, and it reduces them to the Postgres error code.
+- A `GET` never writes data or calls an AI provider: a cross-site link can trigger a `GET` with your cookie. Generation and changes use `POST`, which the proxy checks for same-origin.
 - New external calls go through an adapter in `src/integrations/`, validate responses with zod, and get a permission toggle if they send personal data.
 - New secrets go in `src/server/env.ts` and `.env.example` (empty value) and are documented here.
 - Test data must be fictional. Real exports, screenshots with real data and real credentials never enter the repository.

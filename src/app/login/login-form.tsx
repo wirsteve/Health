@@ -1,4 +1,5 @@
 "use client";
+import { safeNextPath } from "@/lib/safe-next";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
@@ -15,7 +16,7 @@ export function LoginForm() {
     try {
       await api("/api/auth/login", { body: { passphrase: pass } });
       const next = params.get("next");
-      window.location.href = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/today";
+      window.location.href = safeNextPath(next, window.location.origin);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
