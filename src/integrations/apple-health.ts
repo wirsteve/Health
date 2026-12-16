@@ -9,7 +9,7 @@
  * Dates are taken *as written* (the local date in "2024-01-15 07:01:00 -0500"), never
  * re-zoned, so a reading belongs to the day the user experienced it.
  */
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./sha256";
 import sax from "sax";
 import { Unzip, UnzipInflate } from "fflate";
 import type { DietKind, HealthImportResult } from "./types";
@@ -273,7 +273,7 @@ function finishWorkout(w: PendingWorkout): Workout | null {
   if (distanceKm == null && Number.isFinite(td) && td > 0) distanceKm = toKm(td, a.totalDistanceUnit);
 
   const type = a.workoutActivityType ?? "unknown";
-  const hash = createHash("sha256").update(`${a.startDate}|${type}|${a.duration ?? durationSec}`).digest("hex").slice(0, 20);
+  const hash = sha256Hex(`${a.startDate}|${type}|${a.duration ?? durationSec}`).slice(0, 20);
   return {
     externalId: `ah-${hash}`,
     startedAt: new Date(start.ms),
@@ -418,6 +418,13 @@ class ExportXmlHandler {
         break;
       case "HKQuantityTypeIdentifierHeartRateVariabilitySDNN":
         if (start && this.keep(start.ms)) used = this.agg.addAverage("hrv_sdnn", start.date, value);
+        break;
+      case "HKQuantityTypeIdentifierVO2Max":
+        if (start && this.keep(start.ms)) used = this.agg.addAverage("vo2max", start.date, value);
+        break;
+      case "HKQuantityTypeIdentifierBodyFatPercentage":
+        // Stored as a fraction (0.282) with unit "%".
+        if (start && this.keep(start.ms)) used = this.agg.addAverage("body_fat_pct", start.date, value <= 1 ? value * 100 : value);
         break;
       case "HKQuantityTypeIdentifierStepCount":
         if (start && this.keep(start.ms) && value <= RANGES.steps[1]) used = this.agg.addSourceSum("steps", start.date, source, value);

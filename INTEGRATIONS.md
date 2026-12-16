@@ -84,16 +84,17 @@ Notes:
 ### One-off import of the full export
 
 1. On iPhone: Health app → your profile picture → Export All Health Data. This produces `export.zip`, which can be hundreds of MB.
-2. In Coach: Settings → Apple Health → choose `export.zip`.
+2. In Coach: Settings → Apple Health → Bring in your history → choose `export.zip` (save it to Files first).
 
-The file is streamed and parsed on the server and then discarded. Only these are kept:
+The browser reads the file on the phone, with the same parser the pocket page uses, and posts only the daily numbers and workouts from the last 365 days as JSON (validated with zod). The file itself never leaves the phone, which also keeps the request well under a hosting platform's upload limit (4.5 MB on Vercel). A multipart upload of the file to the same endpoint still works on a self-hosted server. Only these are kept:
 
 - daily weight
 - resting heart rate and HRV
+- cardio fitness (VO2 max) and body fat percentage, shown as estimates
 - sleep hours
 - steps and active energy
 - daily food totals (energy, protein, carbohydrate, fat, fibre) that a food app such as MyFitnessPal wrote to Health; the larger app total wins each day
-- non-Peloton workouts (Peloton rides are de-duplicated)
+- workouts; Peloton rides are skipped while the Peloton connection is on (D-051)
 
 The pocket page (`src/pocket/`) imports the same `export.zip` in the browser, under Progress → Connect your data. It uses the same parser: the file is read on the device and never uploaded. It keeps daily numbers from the last 120 days and workouts. This is how the page reaches MyFitnessPal: in MyFitnessPal, allow it to write nutrition to Apple Health, then export. The import is manual; it is not live sync.
 

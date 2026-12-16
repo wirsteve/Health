@@ -256,6 +256,16 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(fromHealth.getByRole("table", { name: "Apple Health numbers for the last 7 days" })).toContainText("7.5");
   await go("/settings");
   await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
+
+  // History: the browser reads Apple's export and sends only the daily numbers.
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const rec = (type: string, unit: string, value: string, d: string) => `<Record type="${type}" sourceName="Scale" unit="${unit}" startDate="${d} 07:00:00 +0000" endDate="${d} 07:00:00 +0000" value="${value}"/>`;
+  const exportXml = `<?xml version="1.0" encoding="UTF-8"?><HealthData locale="en_US">${rec("HKQuantityTypeIdentifierBodyMass", "lb", "218", day(10))}${rec("HKQuantityTypeIdentifierBodyMass", "lb", "216.5", day(3))}${rec("HKQuantityTypeIdentifierVO2Max", "mL/min·kg", "31.4", day(3))}<Workout workoutActivityType="HKWorkoutActivityTypeWalking" duration="30" durationUnit="min" sourceName="Apple Watch" startDate="${day(5)} 17:00:00 +0000" endDate="${day(5)} 17:30:00 +0000"/></HealthData>`;
+  await page.getByLabel("Apple Health export").setInputFiles({ name: "export.xml", mimeType: "text/xml", buffer: Buffer.from(exportXml) });
+  await expect(page.getByText("Brought in 2 weigh-ins, 1 daily numbers and 1 workouts.")).toBeVisible();
+  await go("/progress");
+  await expect(page.getByRole("region", { name: "From Apple Health" })).toContainText("31.4");
+  await go("/settings");
   await page.getByRole("button", { name: "Turn off sync" }).click();
   await expect(status).toHaveText(/^Sync is off\. Last data received/);
 });

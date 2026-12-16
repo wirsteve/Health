@@ -280,7 +280,7 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
   );
 }
 
-const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories", diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber" };
+const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories", diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber", vo2max: "cardio fitness", body_fat_pct: "body fat", workouts: "workouts" };
 
 /** Plain-language list of what arrived: "weight, steps and sleep". */
 function kindsText(kinds: string[]): string {
@@ -329,6 +329,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
   const [made, setMade] = useState<{ key: string; url: string } | null>(null);
   const [working, setWorking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const router = useRouter();
 
   async function keyAction(action: "create" | "revoke") {
@@ -405,7 +406,9 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
 
       <div className="space-y-2 border-t border-line pt-3">
         <h3 className="font-semibold">Bring in your history</h3>
-        <p>On iPhone: Health app, your picture, Export All Health Data. Then choose the export.zip here. Only weight, resting heart rate, HRV, sleep, steps and non-Peloton workouts are imported.</p>
+        <p>
+          One time, to give the coach your past year: on iPhone open the Health app, tap your picture, then Export All Health Data. When it&apos;s ready, save it to Files and choose the export.zip here. Your phone reads the file; only the daily numbers and workouts are sent, never the file.
+        </p>
         <input
           type="file"
           accept=".zip,.xml,application/zip,text/xml"
@@ -415,16 +418,38 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
-            const form = new FormData();
-            form.set("file", f);
             await save(async () => {
-              const r = await api<{ weights?: number; metrics?: number; workouts?: number }>("/api/import/apple-health", { form });
-              return r;
-            }, "Apple Health data imported.");
+              try {
+                setProgress("Reading the file on this phone…");
+                const { importAppleHealthExport } = await import("@/integrations/apple-health");
+                let read = 0;
+                let shown = 0;
+                async function* chunks(): AsyncGenerator<Uint8Array> {
+                  const reader = f!.stream().getReader();
+                  for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) return;
+                    read += value.length;
+                    if (read - shown > 8 * 1048576) {
+                      shown = read;
+                      setProgress(`Reading ${Math.round(read / 1048576)} of ${Math.round(f!.size / 1048576)} MB…`);
+                    }
+                    yield value;
+                  }
+                }
+                const parsed = await importAppleHealthExport(chunks(), { since: new Date(Date.now() - 365 * 86_400_000) });
+                setProgress("Sending the daily numbers…");
+                const r = await api<{ weights: number; metrics: number; workouts: number }>("/api/import/apple-health", { body: { ...parsed, workouts: parsed.workouts.map((w) => ({ ...w, startedAt: w.startedAt.toISOString() })) } });
+                setProgress(`Brought in ${r.weights} weigh-ins, ${r.metrics} daily numbers and ${r.workouts} workouts.`);
+              } catch (err) {
+                setProgress(null);
+                throw new Error(`That file couldn't be brought in: ${(err as Error).message}. Choose the export.zip the Health app made.`);
+              }
+            }, "Apple Health history imported.");
             e.target.value = "";
           }}
         />
-        {busy && <p className="text-slate">Importing… large exports can take a minute.</p>}
+        {progress && <p className="text-slate">{progress}</p>}
         <Msg m={msg} />
       </div>
     </div>
