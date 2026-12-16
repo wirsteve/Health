@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Living documents for continuous development: CLAUDE.md (the standing product mandate, with no personal details), PRODUCT_VISION.md, BACKLOG.md, DATA_SOURCES.md, HEALTH_ALGORITHMS.md and DESIGN_SYSTEM.md. ROADMAP.md's project phases now point at the backlog.
 - Apple Health workouts: a Health Auto Export automation with Data type Workouts sends your rides, walks and classes, and each one ticks off the matching planned session. Cardio fitness (VO2 max) and body fat from your scale show on Progress, labelled as estimates. Peloton rides that come through Apple Health count while the Peloton connection is off; a later Peloton sync upgrades them in place instead of counting them twice (D-051).
 - Progress now has a "From Apple Health" section: the latest steps, sleep, resting heart rate and heart rate variability, and a table of the last 7 days, with when the sync last sent data. Before this, synced steps and heart rate variability were stored but shown nowhere.
 - Apple Health without building a Shortcut: Settings → Apple Health now offers the Health Auto Export app first (paste the address and key, tick the numbers), with the Shortcut as the free option. Food totals (calories, protein, carbs, fat, fiber) from that app are read too.

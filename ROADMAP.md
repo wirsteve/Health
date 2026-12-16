@@ -42,23 +42,22 @@ Throughout the year:
 - **App shell.** PWA (manifest, icons, offline page).
 - **Delivery.** Docker images, Compose, CI with unit, integration and end-to-end tests.
 
-### Next: verify with real services
+### Now: Apple Health first (0.2)
 
-These need the owner's accounts or devices and can't be done from the development environment.
+- **Done.** Health Auto Export push, Apple Health workouts, VO2 max and body fat, history import read on the phone, "From Apple Health" on Progress, time zone from the phone.
+- **In progress.** Every useful Apple Health metric, readiness from personal baselines, a data-quality view and lab results from clinical records. Detail and order in [BACKLOG.md](BACKLOG.md).
 
-1. Connect a real Peloton account. Confirm login, sync, catalog search, class links and (optionally) Stacks. Record the result in INTEGRATIONS.md.
-2. Install on the iPhone over HTTPS. Test Add to Home Screen, push notifications, camera barcode scanning and photo upload.
-3. Build the Apple Health Shortcut and confirm a daily push arrives.
-4. Exercise Open Food Facts and USDA (with a free key) on a handful of real barcodes and searches.
-5. If an AI provider is enabled, review a week of briefings and chat answers against the guardrails.
+### Next: coaching relationship (0.3)
+
+- Weekly and monthly reviews from real data, a morning briefing, and a Today screen that answers "what do I do today?" at a glance.
+- 5–60 minute options for every session from verified Peloton classes.
 
 ### Later
 
 - **Backups.** An optional off-site copy step (for example restic or rclone) after `scripts/backup.sh`.
-- **More logging, still optional.** Strength-set logging with simple load tracking once equipment is added (dumbbells, bands). Heart-rate-based readiness from Apple Health resting heart rate and HRV trends.
+- **More logging, still optional.** Strength-set logging with simple load tracking once equipment is added (dumbbells, bands).
 - **Peloton extras.** Guided strength and yoga classes from the Peloton catalog as alternatives to the built-in routines.
 - **Meals.**
   - More recipes and seasonal rotation.
   - Cost estimates per plan.
   - A shared grocery list for the household (read-only link).
-- **Appearance.** Dark mode.

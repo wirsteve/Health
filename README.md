@@ -261,6 +261,12 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | [INTEGRATIONS.md](INTEGRATIONS.md) | Peloton, food databases, Apple Health, AI, notifications: setup and limits |
 | [SECURITY.md](SECURITY.md) | Threat model, how secrets and health data are protected |
 | [EVIDENCE.md](EVIDENCE.md) | The guidelines and studies behind each coaching rule |
+| [CLAUDE.md](CLAUDE.md) | The standing product mandate for development sessions |
+| [PRODUCT_VISION.md](PRODUCT_VISION.md) | Who it's for and what great looks like |
+| [BACKLOG.md](BACKLOG.md) | Prioritized work and where to resume |
+| [DATA_SOURCES.md](DATA_SOURCES.md) | Every data type, its source and its use |
+| [HEALTH_ALGORITHMS.md](HEALTH_ALGORITHMS.md) | Every calculation, its constants and evidence |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Tokens, type, layout and component rules |
 | [ROADMAP.md](ROADMAP.md) | The 52-week training roadmap and the project's own roadmap |
 | [DECISIONS.md](DECISIONS.md) | Design decisions and why |
 | [TEST_PLAN.md](TEST_PLAN.md) | What is tested and how |

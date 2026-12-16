@@ -1,0 +1,46 @@
+# Data sources
+
+Every kind of data the coach knows about: where it comes from, what it's called in each source, and what the app does with it. Apple Health is the primary source (D-048, D-051). Update this file whenever a source or a use changes.
+
+## How data arrives
+
+| Path | When | What | Code |
+|---|---|---|---|
+| Health Auto Export → `POST /api/ingest/health` | Hourly, while the phone is unlocked | Health Metrics (`data.metrics`) and Workouts (`data.workouts`) automations | `src/integrations/apple-health-ingest.ts` |
+| iPhone Shortcut → same endpoint | When it runs | Flat one-day JSON (`steps`, `weight`, `sleep`, …) | `src/integrations/apple-health-flat.ts` |
+| Settings → Bring in your history | Once, by hand | Apple's `export.zip`, read on the phone; only daily numbers and workouts from the last 365 days are sent | `src/integrations/apple-health.ts`, `src/app/api/import/apple-health/route.ts` |
+| Peloton | Scheduled sync when connected; CSV upload | Workouts with output, cadence, resistance and class; the class catalog | `src/integrations/peloton*` |
+| In-app logging | By hand | Food, check-ins, how moves felt, manual workouts | `src/app/api/*` |
+
+Each day's value is stored once per kind and source in `health_metrics` (unique on date, kind and source). A resend replaces the day rather than adding to it. When several devices report the same thing (phone and watch steps, two food apps), each source keeps its own total and the largest wins, so nothing is counted twice.
+
+## What's read today
+
+| Data | Health Auto Export name | export.xml identifier | Stored as | Used for |
+|---|---|---|---|---|
+| Weight | `weight_body_mass` | `HKQuantityTypeIdentifierBodyMass` | `weight_entries` (first weigh-in of the day) | Trend weight, adaptive calorie targets, Progress |
+| Body fat % | `body_fat_percentage` | `HKQuantityTypeIdentifierBodyFatPercentage` | `body_fat_pct` | Progress (scale estimate) |
+| Steps | `step_count` | `HKQuantityTypeIdentifierStepCount` | `steps` | Progress |
+| Active energy | `active_energy` | `HKQuantityTypeIdentifierActiveEnergyBurned` | `active_kcal` | Progress (watch estimate), never added to food targets |
+| Resting heart rate | `resting_heart_rate` | `HKQuantityTypeIdentifierRestingHeartRate` | `resting_hr` | Check-in pre-fill against a 30-day baseline, Progress |
+| Heart rate variability | `heart_rate_variability` | `HKQuantityTypeIdentifierHeartRateVariabilitySDNN` | `hrv_sdnn` | Progress |
+| VO2 max | `vo2_max` | `HKQuantityTypeIdentifierVO2Max` | `vo2max` | Progress (watch estimate) |
+| Sleep | `sleep_analysis` (asleep, not in bed or awake) | `HKCategoryTypeIdentifierSleepAnalysis` | `sleep_hours`, dated to the wake-up day | Check-in pre-fill, Progress |
+| Food energy and macros | `dietary_energy`, `protein`, `carbohydrates`, `total_fat`, `fiber` | `HKQuantityTypeIdentifierDietary*` | `diet_*` | Nutrition page "from your food app"; not used for recalibration (D-049) |
+| Workouts | `data.workouts` (v1, v2) | `<Workout>` | `workouts` (source `apple_health`) | Ticks off planned sessions; Peloton rides are skipped while the Peloton connection is on, and a Peloton sync upgrades them in place |
+
+## Not read yet (see BACKLOG.md)
+
+- **Body:** lean body mass, waist circumference, BMI (calculated from height and weight instead).
+- **Heart:** walking heart rate average, heart rate recovery, blood pressure, cardio recovery.
+- **Sleep and recovery:** sleep stages, respiratory rate, wrist temperature, blood oxygen.
+- **Activity:** resting energy, exercise minutes, stand hours, walking and running distance; workout heart rate zones, cycling power and cadence from Apple Health (Peloton supplies these when connected).
+- **Nutrition:** sodium, saturated fat, sugar, water.
+- **Clinical records:** labs (lipid panel, A1C, glucose) and medications. Health Auto Export doesn't send them. Apple's `export.zip` includes FHIR resources under `clinical-records/` when Health Records is set up, so they can be read on the phone from the same history import, with opt-in. They stay separate from training and nutrition decisions (CLAUDE.md).
+
+## Known gaps and quality risks
+
+- Health Auto Export sends only while the phone is unlocked, so a day's totals can lag until the phone is used.
+- Food totals arrive as of the last sync; a late dinner may be missing until the next send (D-049).
+- An Apple Watch estimates VO2 max only now and then, so Progress shows the latest value within 30 days.
+- There is no automatic check yet for stale or conflicting sources. A data-quality view is planned.
