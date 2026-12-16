@@ -4,15 +4,14 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
-Phase: intelligent personal coaching. Data integrity first (done: D-058), then the engine, then Today.
+Phase: intelligent personal coaching. Data integrity (D-058) and the daily plan on Today (D-059) are done.
 
-1. **Unified daily coaching engine** (`core/coach/daily-plan.ts`): one deterministic daily plan from sleep, HRV and resting HR against baselines, recent load and effort, adherence, weight trend, food logging, movement, equipment, time and safety limits. Output: what to do, how hard and how long, why, what changed since yesterday, a shorter option, a recovery option, one nutrition priority, one lifestyle step, and what's missing or uncertain. No invented score.
-2. **Today redesign** around that plan: understood in five seconds, a checklist, one-tap logging, workouts recognised from Apple Health, supporting numbers behind disclosure.
+1. **Proactive coaching**: post-workout note (from the workout that arrives through Apple Health), evening wrap-up from the plan's checklist, weekly and monthly reviews built on the daily plan; Vercel's free cron allows one daily job, so generate on open and on ingest; quiet hours, de-duplication, settings.
+2. **Coaching memory**: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
+3. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
 
 ## Next
 
-- Coaching memory: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes). Observation vs correlation vs evidence labelled.
-- Proactive coaching: morning, post-workout, evening, weekly and monthly reviews; reliable scheduling on Vercel's free cron (one daily job) plus on-open generation; quiet hours, de-duplication, settings.
 - Peloton: verify the live connection; 5–60 minute alternatives from verified classes; learned instructor and class preferences; vacations and inactivity; strength progression.
 - Nutrition: meals that fit the remaining targets from pantry and family recipes, repeat logging, patterns from complete records only.
 - Privacy and reliability audit: auth, connector scopes, encryption, logs, dependencies, backups, no-AI mode.
@@ -34,6 +33,7 @@ Phase: intelligent personal coaching. Data integrity first (done: D-058), then t
 
 ## Done recently
 
+- Daily plan: one deterministic plan on Today with reasons, options, changes, checklist, food and habit priorities and what's missing; the morning push says the same (D-059).
 - Data integrity: one reconciliation for every number, totals that can't shrink, not-recorded vs zero, wake-date sleep, Since Last Sync warning, data needs per rule (D-058).
 - Past year through Health Auto Export's Manual Upload, prompted until it arrives; bulk storage (D-057).
 - Lab results from Health Records: opt-in import, encrypted storage, Progress → Lab results (D-056).

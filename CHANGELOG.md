@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- Today now opens with one plan for the day: what to do, how hard and how long, and why; a shorter option and a gentler one; what changed since yesterday; a checklist (check-in, workout, a step goal from your own average, weigh-in, two meals) that Apple Health and your logs tick off; one food priority and one everyday habit, each with its reason; and what the coach doesn't know yet, with a link to fix each. The plan follows safety holds and your morning check-in; watch numbers can only suggest an easier day. There's no score. The morning notification says the same thing (D-059).
+
 ### Fixed
 
 - Health numbers from several sources are now combined the same way everywhere: resting heart rate and HRV no longer take the higher of two readings, a partial re-send can't shrink a day's steps, a nearly empty day (under 100 steps, 0 food calories) counts as no data rather than zero, and nights are dated by the morning you wake. The data check warns if Health Auto Export is set to send days in pieces (D-058).

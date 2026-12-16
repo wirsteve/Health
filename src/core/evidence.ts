@@ -191,6 +191,12 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Buchheit M. Monitoring training status with HR measures: do all roads lead to Rome? Front Physiol. 2014;5:73.",
     usedFor: "Resting heart rate and HRV change with fatigue but are noisy day to day; read them as trends against your own baseline, alongside how you feel.",
   },
+  paluch2022: {
+    id: "paluch2022",
+    short: "Daily steps and mortality, 15 cohorts (Paluch 2022)",
+    citation: "Paluch AE, Bajpai S, Bassett DR, et al. Daily steps and all-cause mortality: a meta-analysis of 15 international cohorts. Lancet Public Health. 2022;7(3):e219-e228. doi:10.1016/S2468-2667(21)00302-9",
+    usedFor: "More steps a day went with lower risk, with the steepest gains at the low end and benefits levelling off around 8,000-10,000 for adults under 60. So a step nudge starts from your own average, not from 10,000.",
+  },
   lally2010: {
     id: "lally2010",
     short: "How habits form in real life (Lally 2010)",

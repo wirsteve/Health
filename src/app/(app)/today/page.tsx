@@ -11,9 +11,8 @@ import { getSafetyStatus, getProfile, today } from "@/server/services/profile";
 import { dayLabel, hourIn } from "@/lib/format";
 import { BodySignalsCard } from "@/components/body-signals";
 import { todaysBodySignals } from "@/server/services/health-days";
-import { healthLinkStatus } from "@/server/services/health-link";
-import { syncFreshness } from "@/core/analytics/data-quality";
-import { appleHistory } from "@/server/services/data-quality";
+import { todaysPlan } from "@/server/services/daily-plan";
+import { TodayPlanCard, PlanChecklist, PlanHabits, PlanUnknowns } from "@/components/today-plan";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +25,6 @@ interface Morning {
   coachNote?: string | null;
 }
 
-/** The request time (server-side). */
-function nowMs() {
-  return Date.now();
-}
-
 /** True when `at` is no more than `hours` in the past (server-side, per request). */
 function isWithinHours(at: Date, hours: number) {
   return Date.now() - at.getTime() < hours * 3600 * 1000;
@@ -41,13 +35,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const date = await today();
   const profile = await getProfile();
   const morning = ((await getBriefing(date, "morning")) ?? (await morningBriefing(date))) as Morning;
-  const [planned, safety, checkin, day, recent, body, link] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals(), healthLinkStatus()]);
-  const history = await appleHistory(link.configured, date);
+  const [planned, safety, checkin, day, recent, body, plan] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals(), todaysPlan(date)]);
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
   const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
   const t = day.targets;
-  const sync = syncFreshness(link.configured, link.lastReceivedAt, nowMs());
 
   return (
     <>
@@ -61,35 +53,29 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </section>
         )}
         {safety.hold && <SafetyHold reason={safety.holdReason} />}
-        {(sync.status === "late" || sync.status === "never") && (
-          <p role="status" className="rounded-md bg-caution-wash p-3 text-[14px]">
-            {sync.message}{" "}
-            <Link href="/settings#s-data" className="font-medium text-spruce underline">
-              Data check
-            </Link>
-          </p>
+        {!safety.hold && <TodayPlanCard plan={plan} />}
+        {!checkin && !safety.hold && (
+          <div id="checkin" className="scroll-mt-4">
+            <MorningCheckin />
+          </div>
         )}
-        {history.status === "thin" && sync.status === "ok" && (
-          <p role="status" className="rounded-md bg-wash p-3 text-[14px]">
-            The coach has only {history.daysWith} day{history.daysWith === 1 ? "" : "s"} of Apple Health. Send your past year once from Health Auto Export; it takes about a minute.{" "}
-            <Link href="/settings#s-apple" className="font-medium text-spruce underline">
-              Show me how
-            </Link>
-          </p>
-        )}
-        {!safety.hold && <BodySignalsCard s={body} />}
-        {!checkin && !safety.hold && <MorningCheckin />}
         {unrated && <RateWorkout workout={{ id: unrated.id, title: unrated.title ?? unrated.discipline, minutes: Math.round(unrated.durationSec / 60) }} />}
+        <PlanChecklist plan={plan} />
 
-        {!safety.hold && sessions.map((s, i) => <WorkoutHero key={s.id} s={s} primary={i === 0} />)}
-        {!safety.hold && sessions.length === 0 && <p className="hint">Nothing planned today. A relaxed 10–20 minute walk is a great default.</p>}
-
-        {morning.objective && (
-          <section>
-            <h2 className="section-title">One thing today</h2>
-            <p className="text-[17px] leading-snug">{morning.objective}</p>
+        {!safety.hold && sessions.some((s) => s.kind !== "rest") && (
+          <section aria-labelledby="how-title" className="space-y-3">
+            <h2 id="how-title" className="section-title">
+              The workout
+            </h2>
+            {sessions
+              .filter((s) => s.kind !== "rest")
+              .map((s) => (
+                <WorkoutHero key={s.id} s={s} primary={false} />
+              ))}
           </section>
         )}
+
+        <PlanHabits plan={plan} />
 
         {t && (
           <section aria-labelledby="fuel">
@@ -135,16 +121,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </section>
         )}
 
-        {morning.recovery && morning.recovery.length > 0 && (
-          <section>
-            <h2 className="section-title">Recovery</h2>
-            <ul className="space-y-1 text-[15px]">
-              {morning.recovery.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {!safety.hold && <BodySignalsCard s={body} />}
+        <PlanUnknowns plan={plan} />
 
         {morning.concept && (
           <section className="rounded-lg border border-line p-4">

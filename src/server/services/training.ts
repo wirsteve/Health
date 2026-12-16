@@ -173,7 +173,7 @@ export interface CheckinResult {
   safetyMessage: string | null;
 }
 
-async function restingHrContext(date: string) {
+export async function restingHrContext(date: string) {
   const rows = await metricSeries("resting_hr", addDays(date, -30), date);
   const todayRow = rows.find((r) => r.date === date);
   const base = rows.filter((r) => r.date !== date);

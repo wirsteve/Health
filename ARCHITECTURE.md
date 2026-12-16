@@ -92,6 +92,7 @@ Briefings (morning, post-workout, evening, Sunday review) follow the same patter
 
   Every decision comes with plain-language reasons. Two or more overtraining signals force a lighter week.
 - **Daily readiness.** `readiness.ts` scores the morning check-in. It can shorten or soften today's session, or swap it for mobility. It never adds volume.
+- **Daily plan.** `core/coach/daily-plan.ts` (pure) builds the day's plan from an input that `server/services/daily-plan.ts` assembles from the training plan, check-ins, reconciled Apple Health days, workouts, weights and food logs (D-059). Today and the morning push render it; it can only soften the planned session.
 - **Rescheduling.** `reschedule.ts` handles missed sessions and returns after a break. There is no "make-up" doubling and no punishment workouts.
 - **Peloton suggestions.** `classes.ts` filters the cached real catalog by level, duration and class type. A suggestion without a verified title, instructor, duration and URL is never shown. Fixture classes carry `[DEMO]` and no "Open in Peloton" link.
 

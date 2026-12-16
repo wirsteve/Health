@@ -19,6 +19,7 @@ import { getClassById } from "./classes";
 import { getPermissions } from "./integrations";
 import { notify } from "./notify";
 import { listDecisions } from "./decisions";
+import { todaysPlan } from "./daily-plan";
 
 export type BriefingKind = "morning" | "evening" | "weekly" | "post_workout";
 
@@ -291,10 +292,10 @@ export async function dueBriefings(now = new Date()) {
   const prefs = profile.notificationPrefs;
   const fired: string[] = [];
   if (hhmm >= prefs.morningTime && !(await getBriefing(d, "morning"))) {
-    const b = await morningBriefing(d);
-    const ws = b.workouts as Array<{ title: string; kind: string }>;
-    const main = ws.find((w) => w.kind !== "rest");
-    await notify({ kind: "morning", title: "Today's plan", body: `${main ? main.title : "Rest day"}. ${String(b.objective).slice(0, 120)}`, url: "/today" });
+    await morningBriefing(d);
+    // The push says what Today says: the daily plan's headline and its first reason (D-059).
+    const plan = await todaysPlan(d);
+    await notify({ kind: "morning", title: plan.headline, body: (plan.why[0] ?? "Open Today for the plan.").slice(0, 160), url: "/today" });
     fired.push("morning");
   }
   if (hhmm >= prefs.eveningTime && !(await getBriefing(d, "evening"))) {

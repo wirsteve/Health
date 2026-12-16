@@ -140,7 +140,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
           <WaterButtons date={date} />
         </section>
 
-        <section aria-labelledby="weight-title">
+        <section id="weight" aria-labelledby="weight-title" className="scroll-mt-4">
           <h2 id="weight-title" className="section-title">
             Weight
           </h2>

@@ -119,11 +119,19 @@ test("Peloton password is never stored or returned", async () => {
 
 test("Today shows a planned workout, check-in adapts it, demo classes are labelled", async () => {
   await go("/today");
+  // The daily plan answers first, with its reasons and what it doesn't know yet.
+  await expect(page.getByRole("list", { name: "Why" })).toBeVisible();
+  const list = page.getByRole("region", { name: "Today's list" });
+  await expect(list.getByRole("link", { name: /Morning check-in.*to do/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "What the coach doesn't know yet" })).toContainText("No check-in yet");
   await expect(page.getByRole("heading", { name: /how are you this morning/i })).toBeVisible();
   await page.getByRole("group", { name: "Energy" }).getByRole("button", { name: "4" }).click();
   await page.getByRole("group", { name: "Muscle soreness" }).getByRole("button", { name: "2" }).click();
   await page.getByRole("button", { name: "Save check-in" }).click();
   await expect(page.getByRole("status").first()).toBeVisible();
+  await go("/today");
+  await expect(list).toContainText("Morning check-in (30 seconds), done");
+  await expect(page.getByText("No check-in yet")).toHaveCount(0);
   // Fixture classes are never presented as real Peloton classes with links.
   const demo = page.getByText(/Demo class \(sample data/);
   if (await demo.count()) await expect(page.getByRole("link", { name: /open in peloton/i })).toHaveCount(0);
