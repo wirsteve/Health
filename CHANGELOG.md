@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- Health numbers from several sources are now combined the same way everywhere: resting heart rate and HRV no longer take the higher of two readings, a partial re-send can't shrink a day's steps, a nearly empty day (under 100 steps, 0 food calories) counts as no data rather than zero, and nights are dated by the morning you wake. The data check warns if Health Auto Export is set to send days in pieces (D-058).
+
 ### Added
 
 - Your past year now comes through Health Auto Export, with no file to export: until it arrives, Settings → Apple Health shows the Manual Upload steps with the exact dates, and Today shows a one-line reminder. It disappears by itself once the history is in. A year of data is stored in one send in seconds (D-057).

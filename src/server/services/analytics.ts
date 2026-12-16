@@ -1,4 +1,5 @@
 import { gte } from "drizzle-orm";
+import { metricSeries } from "./health-days";
 import { getDb, schema } from "@/db/client";
 import { addDays } from "@/core/dates";
 import { comparableTrends, enduranceStats, fitnessVerdict, milestones, nutritionConsistency, weeklyConsistency, type WorkoutRecord } from "@/core/analytics/progress";
@@ -44,12 +45,12 @@ export async function progressOverview() {
   const nd = await nutritionDays(30);
   const nutrition = targets ? nutritionConsistency(nd, targets.calories, targets.proteinG, targets.fiberG) : null;
   const sleepRows = await getDb().select().from(schema.checkins).where(gte(schema.checkins.date, addDays(t, -30)));
-  const metricRows = await getDb().select().from(schema.healthMetrics).where(gte(schema.healthMetrics.date, addDays(t, -60)));
+  const [sleepSeries, rhrSeries] = await Promise.all([metricSeries("sleep_hours", addDays(t, -60), t), metricSeries("resting_hr", addDays(t, -60), t)]);
   const sleepByDay = new Map<string, number>();
-  for (const m of metricRows.filter((m) => m.kind === "sleep_hours")) sleepByDay.set(m.date, m.value);
+  for (const m of sleepSeries) sleepByDay.set(m.date, m.value);
   for (const c of sleepRows) if (c.sleepHours != null && c.kind === "morning") sleepByDay.set(c.date, c.sleepHours);
   const sleep = [...sleepByDay.entries()].filter(([d]) => d >= addDays(t, -30)).sort(([a], [b]) => a.localeCompare(b)).map(([date, hours]) => ({ date, hours }));
-  const rhr = metricRows.filter((m) => m.kind === "resting_hr").sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ date: m.date, bpm: m.value }));
+  const rhr = rhrSeries.map((m) => ({ date: m.date, bpm: m.value }));
   const strength = workouts.filter((w) => w.discipline === "strength");
   return {
     today: t,

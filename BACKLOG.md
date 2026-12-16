@@ -4,16 +4,19 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
-1. **Feed body signals into the morning briefing and the weekly review** (trend of days off-baseline).
+Phase: intelligent personal coaching. Data integrity first (done: D-058), then the engine, then Today.
+
+1. **Unified daily coaching engine** (`core/coach/daily-plan.ts`): one deterministic daily plan from sleep, HRV and resting HR against baselines, recent load and effort, adherence, weight trend, food logging, movement, equipment, time and safety limits. Output: what to do, how hard and how long, why, what changed since yesterday, a shorter option, a recovery option, one nutrition priority, one lifestyle step, and what's missing or uncertain. No invented score.
+2. **Today redesign** around that plan: understood in five seconds, a checklist, one-tap logging, workouts recognised from Apple Health, supporting numbers behind disclosure.
 
 ## Next
 
-- Weekly review 2.0: what went well, what changed and why, one focus for next week, from real data.
-- Monthly review: trend weight, consistency, ride output like-for-like, and labs if present.
-- Today redesign: one hero card answering "what do I do today?", with the reason and readiness on one screen. Screenshot-checked.
-- Program: 5–60 minute options for every session, all from verified classes.
-- Nutrition: suggested meals from family recipes that fit the remaining macros; less manual logging.
-- Morning briefing push notification with today's plan.
+- Coaching memory: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes). Observation vs correlation vs evidence labelled.
+- Proactive coaching: morning, post-workout, evening, weekly and monthly reviews; reliable scheduling on Vercel's free cron (one daily job) plus on-open generation; quiet hours, de-duplication, settings.
+- Peloton: verify the live connection; 5–60 minute alternatives from verified classes; learned instructor and class preferences; vacations and inactivity; strength progression.
+- Nutrition: meals that fit the remaining targets from pantry and family recipes, repeat logging, patterns from complete records only.
+- Privacy and reliability audit: auth, connector scopes, encryption, logs, dependencies, backups, no-AI mode.
+- Feed body signals into the morning briefing and the weekly review.
 
 ## Later
 
@@ -31,6 +34,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Done recently
 
+- Data integrity: one reconciliation for every number, totals that can't shrink, not-recorded vs zero, wake-date sleep, Since Last Sync warning, data needs per rule (D-058).
 - Past year through Health Auto Export's Manual Upload, prompted until it arrives; bulk storage (D-057).
 - Lab results from Health Records: opt-in import, encrypted storage, Progress → Lab results (D-056).
 - Settings → Data check and a Today nudge when Apple Health goes quiet (D-055).

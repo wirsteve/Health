@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!(await healthKeyMatches(got))) return NextResponse.json({ error: "unauthorized: the key is missing or wrong. Copy it again from Settings, Apple Health." }, { status: 401 });
   if (!(await getPermissions("apple_health")).ingest) return NextResponse.json({ error: "Ingest disabled in Settings" }, { status: 403 });
   try {
-    const result = await ingestJson(payload, await today());
+    const result = await ingestJson(payload, await today(), req.headers.get("automation-period"));
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message.slice(0, 200) : "Invalid payload" }, { status: 400 });

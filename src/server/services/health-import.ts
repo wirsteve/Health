@@ -5,6 +5,9 @@ import { importAppleHealthExport } from "@/integrations/apple-health";
 import { normalizeIngest } from "@/integrations/apple-health-ingest";
 import { matchWorkouts } from "./training";
 import { isHistorySend } from "@/core/analytics/data-quality";
+import { RULE } from "@/core/analytics/reconcile";
+
+const TOTAL_KINDS = Object.keys(RULE).filter((k) => RULE[k] === "total");
 import { markHistorySent } from "./data-quality";
 import { today as profileToday } from "./profile";
 import { audit } from "./audit";
@@ -26,7 +29,11 @@ export async function storeHealthImport(r: HealthImportResult, source = "apple_h
     await db
       .insert(schema.healthMetrics)
       .values(metricRows.slice(i, i + 1000))
-      .onConflictDoUpdate({ target: [schema.healthMetrics.date, schema.healthMetrics.kind, schema.healthMetrics.source], set: { value: sql`excluded.value` } });
+      // Daily totals never go down for the same source (a send covering part of a day can't replace the whole day); readings take the newer value (core/analytics/reconcile.ts storedValue).
+      .onConflictDoUpdate({
+        target: [schema.healthMetrics.date, schema.healthMetrics.kind, schema.healthMetrics.source],
+        set: { value: sql`case when excluded.kind in (${sql.join(TOTAL_KINDS.map((k) => sql`${k}`), sql`, `)}) then greatest(${schema.healthMetrics.value}, excluded.value) else excluded.value end`, createdAt: sql`now()` },
+      });
   }
   let workouts = 0;
   const known = await db.select({ s: schema.workouts.startedAt }).from(schema.workouts);
@@ -58,10 +65,11 @@ export async function importExportFile(buf: Buffer, isZip: boolean) {
 }
 
 /** Data pushed by the iPhone Shortcut or Health Auto Export. Records when it last arrived, for the Settings status line. */
-export async function ingestJson(payload: unknown, today?: string) {
+/** `period` is Health Auto Export's automation-period header (its Date Range setting), kept to warn about settings that send days in pieces. */
+export async function ingestJson(payload: unknown, today?: string, period?: string | null) {
   const r = normalizeIngest(payload, today);
   const saved = await storeHealthImport(r, "apple_health");
   const kinds = [...new Set([...(r.weights.length ? ["weight"] : []), ...r.metrics.map((m) => m.kind), ...(r.workouts.length ? ["workouts"] : [])])];
-  await upsertIntegration("apple_health", { enabled: true, status: "connected", lastSyncAt: new Date(), lastError: null, meta: { lastIngest: { kinds, days: [...new Set([...r.weights.map((w) => w.date), ...r.metrics.map((m) => m.date)])].length } } });
+  await upsertIntegration("apple_health", { enabled: true, status: "connected", lastSyncAt: new Date(), lastError: null, meta: { lastIngest: { kinds, days: [...new Set([...r.weights.map((w) => w.date), ...r.metrics.map((m) => m.date)])].length, period: period ? period.slice(0, 40) : null } } });
   return saved;
 }

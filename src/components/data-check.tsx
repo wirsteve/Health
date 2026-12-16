@@ -28,6 +28,11 @@ export function DataCheck({ q, imperial }: { q: DataQuality; imperial: boolean }
       <p role="status" aria-label="Apple Health delivery" className={`text-[15px] ${q.sync.status === "late" || q.sync.status === "never" ? "rounded-md bg-caution-wash p-2" : ""}`}>
         {q.sync.message}
       </p>
+      {q.settingWarning && (
+        <p role="alert" className="rounded-md bg-caution-wash p-2 text-[14px]">
+          {q.settingWarning}
+        </p>
+      )}
       <ul aria-label="Data over the last 14 days" className="divide-y divide-line border-y border-line">
         {q.streams.map((s) => {
           const st = STATUS[s.status];

@@ -1,4 +1,5 @@
-import { and, gte, lte } from "drizzle-orm";
+import { and, gte, inArray, lte } from "drizzle-orm";
+import { reconcile, type Reconciled } from "@/core/analytics/reconcile";
 import { getDb, schema } from "@/db/client";
 import { addDays } from "@/core/dates";
 import { today } from "./profile";
@@ -78,26 +79,37 @@ const emptyDay = (date: string): HealthDay => ({
   ...(Object.fromEntries(Object.values(KINDS).map((f) => [f, null])) as Omit<HealthDay, "date">),
 });
 
-/**
- * The last `days` days of Apple Health numbers, newest first, only days that
- * have at least one. When several sources wrote the same day (a Shortcut and
- * Health Auto Export, say), the larger, more complete value is kept.
- */
-export async function healthDays(days: number): Promise<HealthDay[]> {
-  const t = await today();
-  const from = addDays(t, -days + 1);
+/** Reconciled daily values (one per day and kind, see core/analytics/reconcile.ts) between two dates, optionally for some kinds only. */
+export async function reconciledMetrics(from: string, to: string, kinds?: string[]): Promise<Reconciled[]> {
+  const conds = [gte(schema.healthMetrics.date, from), lte(schema.healthMetrics.date, to)];
+  if (kinds?.length) conds.push(inArray(schema.healthMetrics.kind, kinds));
   const rows = await getDb()
     .select()
     .from(schema.healthMetrics)
-    .where(and(gte(schema.healthMetrics.date, from), lte(schema.healthMetrics.date, t)));
+    .where(and(...conds));
+  return reconcile(rows.map((r) => ({ date: r.date, kind: r.kind, value: r.value, source: r.source, writtenAt: r.createdAt.getTime() })));
+}
+
+/** One kind as a dated series, oldest first. */
+export async function metricSeries(kind: string, from: string, to: string): Promise<Array<{ date: string; value: number; source: string }>> {
+  return (await reconciledMetrics(from, to, [kind])).map((r) => ({ date: r.date, value: r.value, source: r.source })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * The last `days` days of Apple Health numbers, newest first, only days that
+ * have at least one. Several sources for one day are reconciled by kind:
+ * totals keep the most complete, readings the most trusted source, and a
+ * total below its floor counts as not recorded (D-058).
+ */
+export async function healthDays(days: number): Promise<HealthDay[]> {
+  const t = await today();
   const byDay = new Map<string, HealthDay>();
-  for (const m of rows) {
+  for (const m of await reconciledMetrics(addDays(t, -days + 1), t)) {
     const key = KINDS[m.kind];
     if (!key) continue;
     const d = byDay.get(m.date) ?? emptyDay(m.date);
     const f = 10 ** (DECIMALS[key] ?? 0);
-    const v = Math.round(m.value * f) / f;
-    d[key] = Math.max(d[key] ?? 0, v);
+    d[key] = Math.round(m.value * f) / f;
     byDay.set(m.date, d);
   }
   return [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date));

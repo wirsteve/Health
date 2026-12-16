@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays } from "@/core/dates";
-import { findConflicts, historyStatus, HISTORY_FILL_DAYS, QUALITY_WINDOW_DAYS, type HistoryStatus, STREAMS, streamQuality, syncFreshness, type Conflict, type StreamKey, type StreamQuality, type SyncFreshness, type SourceReading } from "@/core/analytics/data-quality";
+import { isRecorded, reconcileWeights } from "@/core/analytics/reconcile";
+import { findConflicts, historyStatus, periodWarning, HISTORY_FILL_DAYS, QUALITY_WINDOW_DAYS, type HistoryStatus, STREAMS, streamQuality, syncFreshness, type Conflict, type StreamKey, type StreamQuality, type SyncFreshness, type SourceReading } from "@/core/analytics/data-quality";
 import { getProfile, today } from "./profile";
 import { healthLinkStatus } from "./health-link";
 
@@ -26,6 +27,8 @@ const METRIC_STREAM: Record<string, StreamKey> = {
 
 export interface DataQuality {
   sync: SyncFreshness;
+  /** A Health Auto Export setting that would distort daily totals, in words. */
+  settingWarning: string | null;
   history: HistoryStatus;
   streams: StreamQuality[];
   conflicts: Conflict[];
@@ -46,27 +49,27 @@ export async function dataQuality(): Promise<DataQuality> {
   const dates: Record<StreamKey, string[]> = { weight: [], steps: [], sleep: [], resting_hr: [], hrv: [], active_kcal: [], food_log: [], workouts: [] };
   for (const m of metrics) {
     const s = METRIC_STREAM[m.kind];
-    if (s) dates[s].push(m.date);
+    // A total under its floor (40 steps, 0 food calories) is not a day with data.
+    if (s && isRecorded(m.kind, m.value)) dates[s].push(m.date);
   }
   for (const w of weights) dates.weight.push(w.date);
   for (const f of foods) dates.food_log.push(f.date);
   for (const w of workouts) dates.workouts.push(w.startedAt.toLocaleDateString("en-CA", { timeZone: profile.timezone }));
 
-  // First weigh-in per source and day, as the trend uses.
+  // One weigh-in per source and day, chosen as the trend chooses (core/analytics/reconcile.ts).
   const firstWeight = new Map<string, SourceReading>();
-  for (const w of [...weights].sort((a, b) => a.id - b.id)) {
-    const k = `${w.date}|${w.source}`;
-    if (!firstWeight.has(k)) firstWeight.set(k, { date: w.date, kind: "weight_kg", source: w.source, value: w.weightKg });
-  }
+  const sources = [...new Set(weights.map((w) => w.source))];
+  for (const src of sources) for (const w of reconcileWeights(weights.filter((x) => x.source === src))) firstWeight.set(`${w.date}|${src}`, { date: w.date, kind: "weight_kg", source: src, value: w.weightKg });
   const recent = addDays(t, -QUALITY_WINDOW_DAYS);
   const readings: SourceReading[] = [
-    ...metrics.filter((m) => m.date >= recent).map((m) => ({ date: m.date, kind: m.kind, source: m.source, value: m.value })),
+    ...metrics.filter((m) => m.date >= recent && isRecorded(m.kind, m.value)).map((m) => ({ date: m.date, kind: m.kind, source: m.source, value: m.value })),
     ...[...firstWeight.values()].filter((w) => w.date >= recent),
   ];
 
   return {
     sync: syncFreshness(link.configured, link.lastReceivedAt, Date.now()),
     history: await appleHistory(link.configured, t),
+    settingWarning: periodWarning(link.lastPeriod),
     streams: STREAMS.map((r) => streamQuality(r, dates[r.key], t)),
     conflicts: findConflicts(readings),
   };

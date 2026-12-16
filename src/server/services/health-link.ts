@@ -53,15 +53,18 @@ export interface HealthLinkStatus {
   fromServerSetting: boolean;
   lastReceivedAt: string | null;
   lastKinds: string[];
+  /** Health Auto Export's Date Range on the last send, when it says. */
+  lastPeriod: string | null;
 }
 
 export async function healthLinkStatus(): Promise<HealthLinkStatus> {
   const [stored, row] = await Promise.all([storedHash(), getIntegration("apple_health")]);
-  const last = (row?.meta as { lastIngest?: { kinds?: string[] } } | undefined)?.lastIngest;
+  const last = (row?.meta as { lastIngest?: { kinds?: string[]; period?: string | null } } | undefined)?.lastIngest;
   return {
     configured: Boolean(stored || process.env.HEALTH_INGEST_TOKEN),
     fromServerSetting: Boolean(process.env.HEALTH_INGEST_TOKEN),
     lastReceivedAt: row?.lastSyncAt ? row.lastSyncAt.toISOString() : null,
     lastKinds: last?.kinds ?? [],
+    lastPeriod: last?.period ?? null,
   };
 }

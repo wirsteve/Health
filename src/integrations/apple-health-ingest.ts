@@ -37,6 +37,7 @@ const HaeDatum = z.looseObject({
   diastolic: z.number().finite().optional(),
   value: z.string().optional(),
   source: z.string().optional(),
+  sleepEnd: z.string().optional(),
 });
 
 const Qty = z.looseObject({ qty: z.number().finite(), units: z.string().optional() });
@@ -201,10 +202,12 @@ export function normalizeIngest(payload: unknown, today?: string): HealthImportR
             }
             const hours = d.totalSleep ?? d.asleep ?? d.qty;
             const factor = units && /^min/i.test(units) ? 1 / 60 : 1;
-            take(hours != null && agg.addSleepHours(date, hours * factor));
+            // A night belongs to the morning you wake up, as in the export file reader.
+            const night = d.sleepEnd && /^\d{4}-\d{2}-\d{2}/.test(d.sleepEnd) ? dateOf(d.sleepEnd) : date;
+            take(hours != null && agg.addSleepHours(night, hours * factor));
             // Totalled nights carry deep and REM hours; single samples name their stage.
-            if (d.deep != null) agg.addSleepStageHours(date, "deep", d.deep * factor);
-            if (d.rem != null) agg.addSleepStageHours(date, "rem", d.rem * factor);
+            if (d.deep != null) agg.addSleepStageHours(night, "deep", d.deep * factor);
+            if (d.rem != null) agg.addSleepStageHours(night, "rem", d.rem * factor);
             if (d.qty != null && d.value && /^deep$/i.test(d.value)) agg.addSleepStageHours(date, "deep", d.qty * factor);
             if (d.qty != null && d.value && /^rem$/i.test(d.value)) agg.addSleepStageHours(date, "rem", d.qty * factor);
             break;

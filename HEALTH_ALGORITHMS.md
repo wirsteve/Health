@@ -43,6 +43,7 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 | Like-for-like ride comparisons | `analytics/progress.ts` | Compares only rides of the same discipline, class type and length. | — |
 | Weekly consistency | `analytics/progress.ts` | Completed ÷ planned minutes per week. | lally2010 |
 | Fitness verdict | `analytics/progress.ts` | Plain-language summary from output trend, consistency, endurance and effort; says "too early" when data is thin. | — |
+| Source reconciliation | `analytics/reconcile.ts` | One value per day and kind for every screen and rule. Daily totals (steps, energy, exercise, food): the most complete source; a re-send from the same source never lowers a total. Sleep: a de-duplicated source (Health Auto Export, export file) before a summed one. Readings (resting HR, HRV, vitals, body composition): never the largest; trusted source first (apple_health, manual, ingest, Peloton), then the newest write. Not recorded, rather than zero: steps < 100, active or food calories 0, resting energy < 300, sleep < 0.5 h. Weight: typed by hand first, then the day's earliest weigh-in. Nights are dated by the wake-up day. | — (data handling) |
 | History fill | `analytics/data-quality.ts` (`historyStatus`) | Ask for the past year while the earliest Apple Health reading is under 30 days old and no send has reached back more than 7 days. Fill dates: today − 365 to today. | — (descriptive) |
 | Data check | `analytics/data-quality.ts` | Per stream: days with data of the last 14 (today excluded), stale after 2–10 days depending on the stream, missing when nothing in 14 days. Source conflicts beyond 1 kg, 20 % of steps or sleep, 5 bpm, 25 % of active calories or 20 % of food calories. Sync late after 36 h. | — (descriptive, no score) |
 | Milestones | `analytics/progress.ts` | Firsts and streaks from real workouts only. | — |
@@ -54,3 +55,19 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 | Symptom screening and red flags (chest pain, fainting, severe breathlessness, irregular heartbeat) stop exercise and point to medical help | `safety/symptoms.ts`, `safety/guardrails.ts` | acsmGuidelines11 |
 | Clinician limits (calorie floor, intensity cap, notes) override every engine | `safety/guardrails.ts` | — |
 | Allergen filter: peanuts and tree nuts never recommended, no product called nut-free | `meals/allergens.ts` | — |
+
+## Data each rule needs
+
+A rule that lacks its minimum says so and gives no number. All rules read reconciled data (above).
+
+| Rule | Needs | Stale after |
+|---|---|---|
+| Body signals: HRV, resting heart rate | 14 days in the last 30 | today's reading missing → that signal is skipped |
+| Body signals: sleep | 7 nights in the last 30 | last night missing → skipped |
+| Readiness: resting heart rate term | 7 days of baseline in the last 30, plus today's reading | today's reading missing → term skipped |
+| Observed maintenance (calorie target) | 14 days, 10 complete log days, 6 weigh-ins in 28 days | weigh-ins older than 7 days pause recalibration |
+| Weight trend | 2 weigh-ins; a direction needs ≥ 6 over 14+ days | — |
+| Like-for-like ride trend | 4 rides of the same discipline, type and length | — |
+| Progression | a full week of the plan | a week or more off → return-from-break rule |
+| Data check streams | see `STREAMS` in `analytics/data-quality.ts` | 2–10 days by stream |
+

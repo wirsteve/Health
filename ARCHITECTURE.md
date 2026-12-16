@@ -48,7 +48,7 @@ The optional language model sits at the edge. It can phrase things, but it never
 
 - **You:** `profile`, `private_health` (encrypted fields), `program_state` (level, phase, deload counters)
 - **Training:** `planned_workouts`, `move_feedback` (how each move felt, D-046), `workouts` (Peloton, manual, Apple Health), `checkins` (morning and post-workout), `peloton_classes` (verified catalog cache)
-- **Body:** `weight_entries`, `health_metrics` (resting HR, HRV, sleep, steps and the rest of Apple Health's daily numbers), `lab_results` (encrypted, opt-in, shown only, D-056)
+- **Body:** (read through `core/analytics/reconcile.ts`, D-058) `weight_entries`, `health_metrics` (resting HR, HRV, sleep, steps and the rest of Apple Health's daily numbers), `lab_results` (encrypted, opt-in, shown only, D-056)
 - **Food:** `nutrition_targets` (versioned with a rationale), `foods` (cached OFF/USDA/manual items with their source), `food_logs`, `favorite_meals`, `water_logs`
 - **Meals:** `recipes`, `meal_plans`, `pantry_items`, `grocery_lists`
 - **Coach:** `coach_messages`, `memories`, `decisions` (the decision log), `briefings`

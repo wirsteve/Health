@@ -6,6 +6,7 @@
  */
 import type { ISODate } from "../types";
 import { addDays } from "../dates";
+import { reconcileOne } from "./reconcile";
 
 export const QUALITY_WINDOW_DAYS = 14;
 
@@ -91,8 +92,8 @@ const TOLERANCE: Record<string, { fraction: number; floor: number }> = {
 };
 
 /**
- * Days where two sources wrote clearly different numbers for the same thing.
- * The app keeps the larger (most complete) daily total, except for weight, where the first weigh-in is used.
+ * Days where two sources wrote clearly different numbers for the same thing, with the one the app uses:
+ * the same choice every screen makes (core/analytics/reconcile.ts), and the first weigh-in for weight.
  */
 export function findConflicts(readings: SourceReading[]): Conflict[] {
   const groups = new Map<string, SourceReading[]>();
@@ -110,7 +111,8 @@ export function findConflicts(readings: SourceReading[]): Conflict[] {
     const lo = Math.min(...values);
     const t = TOLERANCE[rs[0]!.kind]!;
     if (hi - lo <= Math.max(t.floor, t.fraction * hi)) continue;
-    const used = rs[0]!.kind === "weight_kg" ? rs[0]!.source : rs.find((r) => r.value === hi)!.source;
+    // Weight: a typed weight wins, then the earlier weigh-in (readings arrive in insertion order).
+    const used = rs[0]!.kind === "weight_kg" ? (rs.find((r) => r.source === "manual") ?? rs[0]!).source : (reconcileOne(rs)?.source ?? rs[0]!.source);
     out.push({ date: rs[0]!.date, kind: rs[0]!.kind, readings: rs.map((r) => ({ source: r.source, value: r.value })), used });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
@@ -168,3 +170,9 @@ export function historyStatus(configured: boolean, dates: ISODate[], today: ISOD
 
 /** Does a send reach back past the last week? Then it was a history fill, not the daily sync. */
 export const isHistorySend = (dates: ISODate[], today: ISODate) => dates.some((d) => d < addDays(today, -7));
+
+/** Health Auto Export's "Since Last Sync" sends each day in pieces; daily totals need whole days ("Default"). */
+export function periodWarning(period: string | null): string | null {
+  if (!period || !/since/i.test(period)) return null;
+  return "Health Auto Export is set to send \"Since Last Sync\", which sends each day in pieces. In the automation, set Date Range to Default so steps and calories arrive as whole days.";
+}

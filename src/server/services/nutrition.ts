@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { reconciledMetrics } from "./health-days";
+import { reconcileWeights } from "@/core/analytics/reconcile";
 import { getDb, schema } from "@/db/client";
 import { addDays, dateRange, weekStart as mondayOf } from "@/core/dates";
 import { computeTargets, type NutritionTargets, type TargetInputs } from "@/core/nutrition/targets";
@@ -38,10 +40,8 @@ export async function addWeight(input: { date?: string; weightKg: number; source
 export async function listWeights(days = 120) {
   const t = await todayDate();
   const rows = await getDb().select().from(schema.weightEntries).where(gte(schema.weightEntries.date, addDays(t, -days))).orderBy(asc(schema.weightEntries.date));
-  // One point per day (prefer manual over imported).
-  const byDate = new Map<string, { date: string; weightKg: number }>();
-  for (const r of rows) if (!byDate.has(r.date) || r.source === "manual") byDate.set(r.date, { date: r.date, weightKg: r.weightKg });
-  return [...byDate.values()];
+  // One point per day, the same choice everywhere (core/analytics/reconcile.ts).
+  return reconcileWeights(rows).map(({ date, weightKg }) => ({ date, weightKg }));
 }
 
 export async function weightOverview(days = 120): Promise<{ summary: WeightSummary; series: ReturnType<typeof computeTrend> }> {
@@ -289,16 +289,10 @@ export interface HealthFoodDay {
  * logged later that night and an undercounted day would pull targets down (D-049).
  */
 export async function healthFoodTotals(date: string): Promise<HealthFoodDay | null> {
-  const rows = await getDb()
-    .select({ kind: schema.healthMetrics.kind, value: schema.healthMetrics.value })
-    .from(schema.healthMetrics)
-    .where(and(eq(schema.healthMetrics.date, date), sql`${schema.healthMetrics.kind} like 'diet_%'`));
+  // Reconciled like every other number: several sources keep the most complete total; an empty (0 kcal) day is no data.
+  const rows = await reconciledMetrics(date, date, ["diet_kcal", "diet_protein_g", "diet_carbs_g", "diet_fat_g", "diet_fiber_g"]);
   if (!rows.length) return null;
-  // Several sources for one day (the export file and the Shortcut): the larger total is the more complete one.
-  const best = (kind: string) => {
-    const v = rows.filter((r) => r.kind === kind).map((r) => r.value);
-    return v.length ? Math.max(...v) : null;
-  };
+  const best = (kind: string) => rows.find((r) => r.kind === kind)?.value ?? null;
   const out = { kcal: best("diet_kcal"), proteinG: best("diet_protein_g"), carbsG: best("diet_carbs_g"), fatG: best("diet_fat_g"), fiberG: best("diet_fiber_g") };
   return Object.values(out).some((v) => v !== null) ? out : null;
 }

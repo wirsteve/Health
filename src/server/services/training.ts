@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { metricSeries } from "./health-days";
 import { getDb, schema } from "@/db/client";
 import { addDays, daysBetween, weekStart as mondayOf } from "@/core/dates";
 import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSearch } from "@/core/training/program";
@@ -173,10 +174,7 @@ export interface CheckinResult {
 }
 
 async function restingHrContext(date: string) {
-  const rows = await getDb()
-    .select()
-    .from(schema.healthMetrics)
-    .where(and(eq(schema.healthMetrics.kind, "resting_hr"), gte(schema.healthMetrics.date, addDays(date, -30)), lte(schema.healthMetrics.date, date)));
+  const rows = await metricSeries("resting_hr", addDays(date, -30), date);
   const todayRow = rows.find((r) => r.date === date);
   const base = rows.filter((r) => r.date !== date);
   const baseline = base.length >= 7 ? base.reduce((a, r) => a + r.value, 0) / base.length : null;

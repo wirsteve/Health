@@ -423,6 +423,8 @@ describe("Every useful Apple Health number", () => {
     expect(metric(r, "diet_satfat_g", d)).toBe(12);
     expect(metric(r, "diet_sugar_g", d)).toBe(30);
     expect(metric(r, "bp_systolic", d)).toBe(118);
+    // The night is dated by the date the app gave it when no sleepEnd is sent.
+    expect(metric(r, "sleep_hours", "2024-03-02")).toBe(7.2);
     expect(metric(r, "bp_diastolic", d)).toBe(76);
     expect(metric(r, "sleep_hours", "2024-03-02")).toBe(7.2);
     expect(metric(r, "sleep_deep_h", "2024-03-02")).toBe(0.9);
@@ -442,5 +444,15 @@ describe("Every useful Apple Health number", () => {
     });
     expect(metric(r, "resting_kcal", "2024-03-01")).toBe(1700);
     expect(metric(r, "walking_hr", "2024-03-01")).toBe(95);
+  });
+});
+
+describe("Health Auto Export sleep dating", () => {
+  it("dates a night by when it ended", () => {
+    const r = normalizeIngest({
+      data: { metrics: [{ name: "sleep_analysis", units: "hr", data: [{ date: "2026-03-01 00:00:00 -0600", sleepStart: "2026-03-01 23:10:00 -0600", sleepEnd: "2026-03-02 06:40:00 -0600", totalSleep: 7, deep: 1, rem: 1.5 }] }] },
+    });
+    expect(r.metrics.filter((m) => m.kind === "sleep_hours")).toEqual([{ date: "2026-03-02", kind: "sleep_hours", value: 7 }]);
+    expect(r.metrics.find((m) => m.kind === "sleep_deep_h")?.date).toBe("2026-03-02");
   });
 });
