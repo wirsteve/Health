@@ -40,6 +40,26 @@ export default async function ProgressPage() {
   const hrv = latest("hrvMs");
   const vo2 = latest("vo2max");
   const fat = latest("bodyFatPct");
+  const imperial = profile.units === "imperial";
+  // Everything else Apple Health sends, newest reading within 30 days, shown only when it arrived.
+  const more: Array<{ label: string; value: string; note: string }> = [];
+  const add = <K extends keyof Omit<HealthDay, "date">>(k: K, label: string, show: (v: number, d: HealthDay) => string, kind: string) => {
+    const d = latest(k);
+    if (d && d[k] != null) more.push({ label, value: show(d[k] as number, d), note: `${kind}, ${shortDate(d.date)}` });
+  };
+  add("exerciseMin", "Exercise minutes", (v) => `${v} min`, "Apple Watch");
+  add("standHours", "Stand hours", (v) => `${v}`, "Apple Watch");
+  add("distanceKm", "Walking and running", (v) => (imperial ? `${(v * 0.621371).toFixed(1)} mi` : `${v.toFixed(1)} km`), "measured");
+  add("sleepDeepHours", "Deep sleep", (v) => `${v} h`, "Apple Watch estimate");
+  add("sleepRemHours", "REM sleep", (v) => `${v} h`, "Apple Watch estimate");
+  add("walkingHeartRate", "Walking heart rate", (v) => `${v} bpm`, "average");
+  add("heartRateRecovery", "Cardio recovery", (v) => `${v} bpm`, "drop 1 min after exercise");
+  add("respiratoryRate", "Breathing rate", (v) => `${v}/min`, "during sleep");
+  add("bloodOxygenPct", "Blood oxygen", (v) => `${v}%`, "measured");
+  add("bpSystolic", "Blood pressure", (v, d) => `${v}/${d.bpDiastolic ?? "—"}`, "mmHg, measured");
+  add("leanMassKg", "Lean mass", (v) => (imperial ? `${(v / 0.45359237).toFixed(1)} lb` : `${v} kg`), "scale estimate");
+  add("waistCm", "Waist", (v) => (imperial ? `${(v / 2.54).toFixed(1)} in` : `${v} cm`), "measured");
+  add("waterMl", "Water", (v) => (imperial ? `${Math.round(v / 29.5735)} fl oz` : `${(v / 1000).toFixed(1)} L`), "logged");
   const dash = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US"));
   const u = profile.units;
   const unit = u === "imperial" ? "lb" : "kg";
@@ -92,6 +112,21 @@ export default async function ProgressPage() {
                 {vo2 && <Stat label="Cardio fitness (VO₂ max)" value={`${vo2.vo2max}`} note={`Apple Watch estimate, ${shortDate(vo2.date)}`} />}
                 {fat && <Stat label="Body fat" value={`${fat.bodyFatPct}%`} note={`scale estimate, ${shortDate(fat.date)}`} />}
               </div>
+              {more.length > 0 && (
+                <dl aria-label="More Apple Health readings" className="mt-3 divide-y divide-line border-y border-line">
+                  {more.map((m) => (
+                    <div key={m.label} className="flex items-baseline justify-between gap-3 py-2">
+                      <dt className="min-w-0">
+                        <span className="block text-[15px]">{m.label}</span>
+                        <span className="block text-[12px] text-slate">{m.note}</span>
+                      </dt>
+                      <dd className="num shrink-0 text-[1.15rem] font-semibold" style={{ fontFamily: "var(--font-cond)" }}>
+                        {m.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {health.length > 0 && (
                 <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-[14px]">

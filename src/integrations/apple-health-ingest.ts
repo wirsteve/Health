@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { DailyAggregator, LB_TO_KG, parseAppleDate, toKcal, toKm } from "./apple-health";
 import type { HealthImportResult } from "./types";
+import { EXTRA_BY_HAE } from "./apple-health-metrics";
 import { isFlatHealth, parseFlatHealth } from "./apple-health-flat";
 
 // ---------------------------------------------------------------------------
@@ -30,6 +31,10 @@ const HaeDatum = z.looseObject({
   qty: z.number().finite().optional(),
   totalSleep: z.number().finite().optional(),
   asleep: z.number().finite().optional(),
+  deep: z.number().finite().optional(),
+  rem: z.number().finite().optional(),
+  systolic: z.number().finite().optional(),
+  diastolic: z.number().finite().optional(),
   value: z.string().optional(),
   source: z.string().optional(),
 });
@@ -197,10 +202,29 @@ export function normalizeIngest(payload: unknown, today?: string): HealthImportR
             const hours = d.totalSleep ?? d.asleep ?? d.qty;
             const factor = units && /^min/i.test(units) ? 1 / 60 : 1;
             take(hours != null && agg.addSleepHours(date, hours * factor));
+            // Totalled nights carry deep and REM hours; single samples name their stage.
+            if (d.deep != null) agg.addSleepStageHours(date, "deep", d.deep * factor);
+            if (d.rem != null) agg.addSleepStageHours(date, "rem", d.rem * factor);
+            if (d.qty != null && d.value && /^deep$/i.test(d.value)) agg.addSleepStageHours(date, "deep", d.qty * factor);
+            if (d.qty != null && d.value && /^rem$/i.test(d.value)) agg.addSleepStageHours(date, "rem", d.qty * factor);
             break;
           }
-          default:
-            break; // other metrics are ignored, not counted
+          case "blood_pressure": {
+            const sys = d.systolic != null && agg.addAverage("bp_systolic", date, d.systolic);
+            const dia = d.diastolic != null && agg.addAverage("bp_diastolic", date, d.diastolic);
+            take(sys && dia);
+            break;
+          }
+          default: {
+            const extra = EXTRA_BY_HAE.get(metric.name);
+            if (!extra) break; // other metrics are ignored, not counted
+            if (d.qty == null) {
+              take(false);
+              break;
+            }
+            const v = extra.m.convert(d.qty, units);
+            take(extra.mode === "average" ? agg.addAverage(extra.m.kind, date, v) : agg.addSourceSum(extra.m.kind, date, "ingest", v));
+          }
         }
       }
     }

@@ -138,9 +138,45 @@ export interface ImportedRecipe {
 /** Daily food totals another app (such as MyFitnessPal) wrote to Apple Health. */
 export type DietKind = "diet_kcal" | "diet_protein_g" | "diet_carbs_g" | "diet_fat_g" | "diet_fiber_g";
 
+/** Every daily number the Apple Health readers store, by `health_metrics.kind`. */
+export const HEALTH_METRIC_KINDS = [
+  "resting_hr",
+  "hrv_sdnn",
+  "vo2max",
+  "body_fat_pct",
+  "sleep_hours",
+  "sleep_deep_h",
+  "sleep_rem_h",
+  "steps",
+  "active_kcal",
+  "resting_kcal",
+  "exercise_min",
+  "stand_hours",
+  "distance_km",
+  "walking_hr",
+  "hr_recovery",
+  "resp_rate",
+  "spo2_pct",
+  "wrist_temp_c",
+  "bp_systolic",
+  "bp_diastolic",
+  "lean_mass_kg",
+  "waist_cm",
+  "diet_kcal",
+  "diet_protein_g",
+  "diet_carbs_g",
+  "diet_fat_g",
+  "diet_fiber_g",
+  "diet_sodium_mg",
+  "diet_satfat_g",
+  "diet_sugar_g",
+  "diet_water_ml",
+] as const;
+export type HealthMetricKind = (typeof HEALTH_METRIC_KINDS)[number];
+
 export interface HealthImportResult {
   weights: Array<{ date: string; weightKg: number }>;
-  metrics: Array<{ date: string; kind: "resting_hr" | "hrv_sdnn" | "vo2max" | "body_fat_pct" | "sleep_hours" | "steps" | "active_kcal" | DietKind; value: number }>;
+  metrics: Array<{ date: string; kind: HealthMetricKind; value: number }>;
   workouts: Array<{ externalId: string; startedAt: Date; durationSec: number; discipline: string; caloriesEst: number | null; distanceKm: number | null; avgHr: number | null; sourceName: string | null }>;
   stats: { recordsSeen: number; recordsUsed: number; skipped: number };
 }

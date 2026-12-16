@@ -12,12 +12,14 @@
 import { sha256Hex } from "./sha256";
 import sax from "sax";
 import { Unzip, UnzipInflate } from "fflate";
-import type { DietKind, HealthImportResult } from "./types";
+import type { DietKind, HealthImportResult, HealthMetricKind } from "./types";
+import { EXTRA_AVERAGE_RANGE, EXTRA_BY_HK, EXTRA_DP, EXTRA_SUM_RANGE, type ExtraAverageKind, type ExtraSumKind } from "./apple-health-metrics";
 
-type MetricKind = HealthImportResult["metrics"][number]["kind"];
 type Workout = HealthImportResult["workouts"][number];
-type SumKind = "steps" | "active_kcal" | DietKind;
-type AverageKind = "resting_hr" | "hrv_sdnn" | "vo2max" | "body_fat_pct";
+type SumKind = "steps" | "active_kcal" | DietKind | ExtraSumKind;
+type AverageKind = "resting_hr" | "hrv_sdnn" | "vo2max" | "body_fat_pct" | ExtraAverageKind;
+/** Sleep stages kept as their own daily totals (hours). */
+export type SleepStage = "deep" | "rem";
 
 /** Apple Health dietary types (written by MyFitnessPal, Lose It!, Cronometer, ...). */
 const DIET_TYPES: Record<string, DietKind> = {
@@ -53,7 +55,27 @@ export const RANGES = {
   dietGrams: [0, 2_000],
 } as const satisfies Record<string, readonly [number, number]>;
 
-const AVERAGE_RANGE: Record<AverageKind, readonly [number, number]> = { resting_hr: RANGES.hr, hrv_sdnn: RANGES.hrv, vo2max: RANGES.vo2max, body_fat_pct: RANGES.bodyFatPct };
+const AVERAGE_RANGE: Record<AverageKind, readonly [number, number]> = {
+  resting_hr: RANGES.hr,
+  hrv_sdnn: RANGES.hrv,
+  vo2max: RANGES.vo2max,
+  body_fat_pct: RANGES.bodyFatPct,
+  ...EXTRA_AVERAGE_RANGE,
+};
+
+function sumRange(kind: SumKind): readonly [number, number] {
+  if (kind === "steps") return RANGES.steps;
+  if (kind === "active_kcal") return RANGES.activeKcal;
+  if (kind === "diet_kcal") return RANGES.dietKcal;
+  if (kind in EXTRA_SUM_RANGE) return EXTRA_SUM_RANGE[kind as ExtraSumKind];
+  return RANGES.dietGrams;
+}
+
+/** Decimal places a stored value keeps. */
+function places(kind: string): number {
+  if (kind in EXTRA_DP) return EXTRA_DP[kind]!;
+  return kind.endsWith("_g") ? 1 : 0;
+}
 
 const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
@@ -85,7 +107,9 @@ export class DailyAggregator {
   private averages = new Map<string, { sum: number; n: number }>(); // `${kind}|${date}`
   private sourceSums = new Map<string, Map<string, number>>(); // `${kind}|${date}` -> source -> sum
   private sleepIntervals = new Map<string, Array<{ start: number; end: number; endDate: string }>>(); // source -> intervals
+  private stageIntervals = new Map<string, Array<{ start: number; end: number; stage: SleepStage }>>(); // source -> staged intervals
   private directSleep = new Map<string, number>(); // date -> hours (already aggregated sources)
+  private directStages = new Map<string, number>(); // `${stage}|${date}` -> hours
   workouts: Workout[] = [];
 
   addWeight(date: string, ms: number, kg: number): boolean {
@@ -114,11 +138,24 @@ export class DailyAggregator {
     return true;
   }
 
-  addSleepInterval(source: string, start: number, end: number, endDate: string): boolean {
+  addSleepInterval(source: string, start: number, end: number, endDate: string, stage?: SleepStage): boolean {
     if (!(end > start) || end - start > 24 * 3600_000) return false;
     let list = this.sleepIntervals.get(source);
     if (!list) this.sleepIntervals.set(source, (list = []));
     list.push({ start, end, endDate });
+    if (stage) {
+      let staged = this.stageIntervals.get(source);
+      if (!staged) this.stageIntervals.set(source, (staged = []));
+      staged.push({ start, end, stage });
+    }
+    return true;
+  }
+
+  /** Hours of one sleep stage already totalled for a night (Health Auto Export). */
+  addSleepStageHours(date: string, stage: SleepStage, hours: number): boolean {
+    if (!Number.isFinite(hours) || hours < 0) return false;
+    const k = `${stage}|${date}`;
+    this.directStages.set(k, (this.directStages.get(k) ?? 0) + hours);
     return true;
   }
 
@@ -128,10 +165,15 @@ export class DailyAggregator {
     return true;
   }
 
-  /** Per source: merge overlapping asleep intervals, group into sessions, attribute to wake-up date. */
-  private sleepByDate(): Map<string, number> {
+  /**
+   * Per source: merge overlapping asleep intervals, group into sessions, attribute to wake-up date.
+   * Stage hours (deep, REM) follow the session they fall in, so a stage before midnight
+   * counts toward the same night as the rest of that sleep.
+   */
+  private sleepByDate(): { total: Map<string, number>; stages: Map<string, number> } {
     const best = new Map<string, number>();
-    for (const list of this.sleepIntervals.values()) {
+    const bestStages = new Map<string, number>(); // `${stage}|${date}` -> hours
+    for (const [source, list] of this.sleepIntervals) {
       list.sort((a, b) => a.start - b.start);
       const merged: Array<{ start: number; end: number; endDate: string }> = [];
       for (const iv of list) {
@@ -146,50 +188,63 @@ export class DailyAggregator {
         }
       }
       const perDate = new Map<string, number>();
-      let session: { ms: number; endDate: string; lastEnd: number } | null = null;
-      const flush = () => {
-        if (session) perDate.set(session.endDate, (perDate.get(session.endDate) ?? 0) + session.ms);
-      };
+      const sessions: Array<{ ms: number; endDate: string; firstStart: number; lastEnd: number }> = [];
       for (const b of merged) {
+        const session = sessions[sessions.length - 1];
         if (session && b.start - session.lastEnd <= SLEEP_SESSION_GAP_MS) {
           session.ms += b.end - b.start;
           session.lastEnd = b.end;
           session.endDate = b.endDate;
         } else {
-          flush();
-          session = { ms: b.end - b.start, endDate: b.endDate, lastEnd: b.end };
+          sessions.push({ ms: b.end - b.start, endDate: b.endDate, firstStart: b.start, lastEnd: b.end });
         }
       }
-      flush();
+      for (const s of sessions) perDate.set(s.endDate, (perDate.get(s.endDate) ?? 0) + s.ms);
       for (const [date, ms] of perDate) best.set(date, Math.max(best.get(date) ?? 0, ms / 3600_000));
+
+      const perStage = new Map<string, number>();
+      for (const iv of this.stageIntervals.get(source) ?? []) {
+        const s = sessions.find((x) => iv.start >= x.firstStart && iv.start <= x.lastEnd);
+        if (!s) continue;
+        const k = `${iv.stage}|${s.endDate}`;
+        perStage.set(k, (perStage.get(k) ?? 0) + (iv.end - iv.start));
+      }
+      for (const [k, ms] of perStage) bestStages.set(k, Math.max(bestStages.get(k) ?? 0, ms / 3600_000));
     }
     for (const [date, h] of this.directSleep) best.set(date, Math.max(best.get(date) ?? 0, h));
-    return best;
+    for (const [k, h] of this.directStages) bestStages.set(k, Math.max(bestStages.get(k) ?? 0, h));
+    return { total: best, stages: bestStages };
   }
 
   result(stats: HealthImportResult["stats"]): HealthImportResult {
     const metrics: HealthImportResult["metrics"] = [];
     for (const [k, { sum, n }] of this.averages) {
-      const [kind, date] = k.split("|") as [MetricKind, string];
-      metrics.push({ date, kind, value: round(sum / n, 1) });
+      const [kind, date] = k.split("|") as [AverageKind, string];
+      metrics.push({ date, kind, value: round(sum / n, Math.max(1, places(kind))) });
     }
     for (const [k, bySource] of this.sourceSums) {
       const [kind, date] = k.split("|") as [SumKind, string];
       // Each source keeps its own total; the largest wins, so phone + watch (or two food apps) never double up.
       const max = Math.max(...bySource.values());
-      const range = kind === "steps" ? RANGES.steps : kind === "active_kcal" ? RANGES.activeKcal : kind === "diet_kcal" ? RANGES.dietKcal : RANGES.dietGrams;
-      if (!inRange(max, range)) {
+      if (!inRange(max, sumRange(kind))) {
         stats.skipped += 1;
         continue;
       }
-      metrics.push({ date, kind, value: kind.endsWith("_g") ? round(max, 1) : Math.round(max) });
+      metrics.push({ date, kind, value: round(max, places(kind)) });
     }
-    for (const [date, hours] of this.sleepByDate()) {
+    const sleep = this.sleepByDate();
+    for (const [date, hours] of sleep.total) {
       if (!inRange(hours, RANGES.sleepHours)) {
         stats.skipped += 1;
         continue;
       }
       metrics.push({ date, kind: "sleep_hours", value: round(hours, 2) });
+    }
+    for (const [k, hours] of sleep.stages) {
+      const [stage, date] = k.split("|") as [SleepStage, string];
+      if (!inRange(hours, RANGES.sleepHours)) continue;
+      const kind: HealthMetricKind = stage === "deep" ? "sleep_deep_h" : "sleep_rem_h";
+      metrics.push({ date, kind, value: round(hours, 2) });
     }
     metrics.sort((a, b) => (a.date === b.date ? a.kind.localeCompare(b.kind) : a.date.localeCompare(b.date)));
     const weights = [...this.weights.entries()]
@@ -447,11 +502,27 @@ class ExportXmlHandler {
           break;
         }
         const end = parseAppleDate(a.endDate);
-        if (start && end && this.keep(end.ms)) used = this.agg.addSleepInterval(source, start.ms, end.ms, end.date);
+        const stage = a.value === "HKCategoryValueSleepAnalysisAsleepDeep" ? "deep" : a.value === "HKCategoryValueSleepAnalysisAsleepREM" ? "rem" : undefined;
+        if (start && end && this.keep(end.ms)) used = this.agg.addSleepInterval(source, start.ms, end.ms, end.date, stage);
         break;
       }
-      default:
-        relevant = false;
+      case "HKCategoryTypeIdentifierAppleStandHour":
+        if (a.value !== "HKCategoryValueAppleStandHourStood") {
+          relevant = false;
+          break;
+        }
+        if (start && this.keep(start.ms)) used = this.agg.addSourceSum("stand_hours", start.date, source, 1);
+        break;
+      default: {
+        const extra = type ? EXTRA_BY_HK.get(type) : undefined;
+        if (!extra) {
+          relevant = false;
+          break;
+        }
+        if (!start || !this.keep(start.ms)) break;
+        const v = extra.m.convert(value, a.unit);
+        used = extra.mode === "average" ? this.agg.addAverage(extra.m.kind, start.date, v) : this.agg.addSourceSum(extra.m.kind, start.date, source, v);
+      }
     }
     if (used) this.stats.recordsUsed += 1;
     else if (relevant) this.stats.skipped += 1;

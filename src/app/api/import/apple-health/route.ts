@@ -2,9 +2,10 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { route, HttpError } from "@/server/api";
 import { importExportFile, storeHealthImport } from "@/server/services/health-import";
+import { HEALTH_METRIC_KINDS } from "@/integrations/types";
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const MetricKind = z.enum(["resting_hr", "hrv_sdnn", "vo2max", "body_fat_pct", "sleep_hours", "steps", "active_kcal", "diet_kcal", "diet_protein_g", "diet_carbs_g", "diet_fat_g", "diet_fiber_g"]);
+const MetricKind = z.enum(HEALTH_METRIC_KINDS);
 const num = z.number().finite();
 
 /** What the browser sends after reading export.zip on the phone: daily numbers and workouts, never the file. */

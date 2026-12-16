@@ -29,14 +29,31 @@ Each day's value is stored once per kind and source in `health_metrics` (unique 
 | Food energy and macros | `dietary_energy`, `protein`, `carbohydrates`, `total_fat`, `fiber` | `HKQuantityTypeIdentifierDietary*` | `diet_*` | Nutrition page "from your food app"; not used for recalibration (D-049) |
 | Workouts | `data.workouts` (v1, v2) | `<Workout>` | `workouts` (source `apple_health`) | Ticks off planned sessions; Peloton rides are skipped while the Peloton connection is on, and a Peloton sync upgrades them in place |
 
-## Not read yet (see BACKLOG.md)
+### Stored and shown on Progress, not yet used in decisions (D-053)
 
-- **Body:** lean body mass, waist circumference, BMI (calculated from height and weight instead).
-- **Heart:** walking heart rate average, heart rate recovery, blood pressure, cardio recovery.
-- **Sleep and recovery:** sleep stages, respiratory rate, wrist temperature, blood oxygen.
-- **Activity:** resting energy, exercise minutes, stand hours, walking and running distance; workout heart rate zones, cycling power and cadence from Apple Health (Peloton supplies these when connected).
-- **Nutrition:** sodium, saturated fat, sugar, water.
+| Data | Health Auto Export name | export.xml identifier | Stored as |
+|---|---|---|---|
+| Lean body mass | `lean_body_mass` | `LeanBodyMass` | `lean_mass_kg` |
+| Waist | `waist_circumference` | `WaistCircumference` | `waist_cm` |
+| Walking heart rate | `walking_heart_rate_average` | `WalkingHeartRateAverage` | `walking_hr` |
+| Cardio recovery | `cardio_recovery` | `HeartRateRecoveryOneMinute` | `hr_recovery` |
+| Breathing rate | `respiratory_rate` | `RespiratoryRate` | `resp_rate` |
+| Blood oxygen | `blood_oxygen_saturation` | `OxygenSaturation` | `spo2_pct` |
+| Sleeping wrist temperature | `apple_sleeping_wrist_temperature` | `AppleSleepingWristTemperature` | `wrist_temp_c` (absolute, °C) |
+| Blood pressure | `blood_pressure` (`systolic`, `diastolic`) | `BloodPressureSystolic`, `BloodPressureDiastolic` | `bp_systolic`, `bp_diastolic` |
+| Resting energy | `basal_energy_burned` | `BasalEnergyBurned` | `resting_kcal` |
+| Exercise minutes | `apple_exercise_time` | `AppleExerciseTime` | `exercise_min` |
+| Stand hours | `apple_stand_hour` | `HKCategoryTypeIdentifierAppleStandHour` (Stood) | `stand_hours` |
+| Walking and running distance | `walking_running_distance` | `DistanceWalkingRunning` | `distance_km` |
+| Deep and REM sleep | `sleep_analysis` (`deep`, `rem`) | `SleepAnalysis` (AsleepDeep, AsleepREM) | `sleep_deep_h`, `sleep_rem_h` |
+| Sodium, saturated fat, sugar, water | `sodium`, `saturated_fat`, `dietary_sugar`, `dietary_water` | `Dietary*` | `diet_sodium_mg`, `diet_satfat_g`, `diet_sugar_g`, `diet_water_ml` |
+
+Identifiers without a prefix are `HKQuantityTypeIdentifier…`. Alternative Health Auto Export spellings are listed in `src/integrations/apple-health-metrics.ts`.
+
+## Not read yet
+
 - **Clinical records:** labs (lipid panel, A1C, glucose) and medications. Health Auto Export doesn't send them. Apple's `export.zip` includes FHIR resources under `clinical-records/` when Health Records is set up, so they can be read on the phone from the same history import, with opt-in. They stay separate from training and nutrition decisions (CLAUDE.md).
+- Workout heart rate zones, cycling power and cadence from Apple Health (Peloton supplies these when connected).
 
 ## Known gaps and quality risks
 

@@ -338,8 +338,9 @@ export function pastClasses(s: PocketState): PastClass[] {
 /** Days of Apple Health numbers kept on the page. */
 export const HEALTH_KEEP_DAYS = 120;
 
-const METRIC_FIELD: Record<HealthImportResult["metrics"][number]["kind"], keyof HealthDay | null> = {
-  sleep_hours: "sleep", resting_hr: "rhr", steps: "steps", active_kcal: null, hrv_sdnn: null, vo2max: null, body_fat_pct: null,
+/** The numbers the pocket page keeps; every other kind is left to the full app. */
+const METRIC_FIELD: Partial<Record<HealthImportResult["metrics"][number]["kind"], keyof HealthDay>> = {
+  sleep_hours: "sleep", resting_hr: "rhr", steps: "steps",
   diet_kcal: "kcal", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber",
 };
 

@@ -281,11 +281,18 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
   );
 }
 
-const HEALTH_KIND_LABEL: Record<string, string> = { weight: "weight", steps: "steps", sleep_hours: "sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability", active_kcal: "active calories", diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber", vo2max: "cardio fitness", body_fat_pct: "body fat", workouts: "workouts" };
+const HEALTH_KIND_LABEL: Record<string, string> = {
+  weight: "weight", steps: "steps", sleep_hours: "sleep", sleep_deep_h: "deep sleep", sleep_rem_h: "REM sleep", resting_hr: "resting heart rate", hrv_sdnn: "heart rate variability",
+  active_kcal: "active calories", resting_kcal: "resting calories", exercise_min: "exercise minutes", stand_hours: "stand hours", distance_km: "walking distance",
+  walking_hr: "walking heart rate", hr_recovery: "cardio recovery", resp_rate: "breathing rate", spo2_pct: "blood oxygen", wrist_temp_c: "wrist temperature",
+  bp_systolic: "blood pressure", bp_diastolic: "blood pressure", lean_mass_kg: "lean mass", waist_cm: "waist", vo2max: "cardio fitness", body_fat_pct: "body fat",
+  diet_kcal: "food calories", diet_protein_g: "protein", diet_carbs_g: "carbs", diet_fat_g: "fat", diet_fiber_g: "fiber", diet_sodium_mg: "sodium", diet_satfat_g: "saturated fat",
+  diet_sugar_g: "sugar", diet_water_ml: "water", workouts: "workouts",
+};
 
 /** Plain-language list of what arrived: "weight, steps and sleep". */
 function kindsText(kinds: string[]): string {
-  const names = kinds.filter((k) => HEALTH_KIND_LABEL[k]).map((k) => HEALTH_KIND_LABEL[k]!);
+  const names = kinds.filter((k) => HEALTH_KIND_LABEL[k]).map((k) => HEALTH_KIND_LABEL[k]!).filter((n, i, all) => all.indexOf(n) === i);
   if (names.length < 2) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
@@ -489,7 +496,7 @@ function AutoExportSteps() {
         Under Headers, add one: name <code>Authorization</code>, value the key (it starts with &ldquo;Bearer&rdquo;).
       </li>
       <li>
-        Data type: Health Metrics. Choose Step Count, Weight &amp; Body Mass, Body Fat Percentage, Resting Heart Rate, Heart Rate Variability, VO2 Max, Sleep Analysis and Active Energy, plus Dietary Energy and Protein if you log food in MyFitnessPal or a similar app.
+        Data type: Health Metrics. The simplest choice is to select all metrics: the coach keeps only the ones it uses and ignores the rest. To pick by hand, choose Step Count, Weight &amp; Body Mass, Body Fat Percentage, Lean Body Mass, Waist Circumference, Resting Heart Rate, Heart Rate Variability, Walking Heart Rate Average, Cardio Recovery, VO2 Max, Blood Pressure, Blood Oxygen, Respiratory Rate, Sleeping Wrist Temperature, Sleep Analysis, Active Energy, Resting Energy, Exercise Time, Stand Hours and Walking + Running Distance, plus Dietary Energy, Protein, Carbohydrates, Fat, Fiber, Saturated Fat, Sugar, Sodium and Water if you log food in MyFitnessPal or a similar app.
       </li>
       <li>Format JSON, version 2 if it asks, and group the data by day. Have it send every hour.</li>
       <li>Turn the automation on and tap Run Now once. Reload this page: the status above should say Connected.</li>

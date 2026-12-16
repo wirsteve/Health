@@ -4,10 +4,9 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
-1. **Read every useful Apple Health metric.** Add lean body mass, waist, walking heart rate, heart rate recovery, blood pressure, respiratory rate, wrist temperature, blood oxygen, resting energy, exercise minutes, stand hours, walking distance, sleep stages, sodium, saturated fat, sugar and water. Do it for both Health Auto Export and export.xml, and show them on Progress where useful. See DATA_SOURCES.md "Not read yet".
-2. **Readiness from personal baselines.** Compare today's HRV, resting heart rate and sleep with the owner's rolling 30-day baseline, and show it on Today as an estimate, with its inputs and why. It nudges the check-in, never overrides it, and needs enough days of data before it says anything.
-3. **Data quality view.** For each source: last received, days missing in the last 14, stale sources, and conflicts (for example, two scales disagreeing). Put it in Settings → Connections, with a one-line warning on Today when something important is stale.
-4. **Lab results from Apple Health clinical records.** Read the FHIR `clinical-records/` folder from `export.zip` on the phone, opt in, and store it privately and encrypted. Show a long-term view with units, reference ranges, dates and sources. Keep it out of training and nutrition decisions.
+1. **Readiness from personal baselines.** Compare today's HRV, resting heart rate and sleep with the owner's rolling 30-day baseline, and show it on Today as an estimate, with its inputs and why. It nudges the check-in, never overrides it, and needs enough days of data before it says anything.
+2. **Data quality view.** For each source: last received, days missing in the last 14, stale sources, and conflicts (for example, two scales disagreeing). Put it in Settings → Connections, with a one-line warning on Today when something important is stale.
+3. **Lab results from Apple Health clinical records.** Read the FHIR `clinical-records/` folder from `export.zip` on the phone, opt in, and store it privately and encrypted. Show a long-term view with units, reference ranges, dates and sources. Keep it out of training and nutrition decisions.
 
 ## Next
 
@@ -33,6 +32,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Done recently
 
+- Every useful Apple Health metric read and shown on Progress (D-053).
 - Time zone follows the phone; dates on the client use the profile's zone (D-052).
 - Apple Health history read on the phone, only numbers sent (works on Vercel).
 - Apple Health workouts, VO2 max and body fat (D-051).

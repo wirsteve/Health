@@ -288,3 +288,159 @@ describe("Health JSON ingest", () => {
     expect(() => normalizeIngest("nope")).toThrow();
   });
 });
+
+describe("Every useful Apple Health number", () => {
+  const doc = (...rows: string[]) => `<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="en_US">\n${rows.join("\n")}\n</HealthData>`;
+  const rec = (type: string, unit: string, value: number | string, at = "2024-03-01 09:00:00 -0500", end = at, source = "Watch") =>
+    `<Record type="${type}" sourceName="${source}" unit="${unit}" startDate="${at}" endDate="${end}" value="${value}"/>`;
+
+  it("reads heart, body and activity numbers from export.xml, converting units", async () => {
+    const r = await importAppleHealthExport(
+      strToU8(
+        doc(
+          rec("HKQuantityTypeIdentifierWalkingHeartRateAverage", "count/min", 98),
+          rec("HKQuantityTypeIdentifierHeartRateRecoveryOneMinute", "count/min", 22),
+          rec("HKQuantityTypeIdentifierRespiratoryRate", "count/min", 14.5),
+          rec("HKQuantityTypeIdentifierOxygenSaturation", "%", 0.965),
+          rec("HKQuantityTypeIdentifierAppleSleepingWristTemperature", "degC", 35.84),
+          `<Correlation type="HKCorrelationTypeIdentifierBloodPressure" startDate="2024-03-01 09:00:00 -0500" endDate="2024-03-01 09:00:00 -0500">`,
+          rec("HKQuantityTypeIdentifierBloodPressureSystolic", "mmHg", 124),
+          rec("HKQuantityTypeIdentifierBloodPressureDiastolic", "mmHg", 79),
+          `</Correlation>`,
+          rec("HKQuantityTypeIdentifierLeanBodyMass", "lb", 150),
+          rec("HKQuantityTypeIdentifierWaistCircumference", "in", 40),
+          rec("HKQuantityTypeIdentifierBasalEnergyBurned", "kcal", 900),
+          rec("HKQuantityTypeIdentifierBasalEnergyBurned", "kcal", 1000, "2024-03-01 15:00:00 -0500"),
+          rec("HKQuantityTypeIdentifierAppleExerciseTime", "min", 12),
+          rec("HKQuantityTypeIdentifierAppleExerciseTime", "min", 9, "2024-03-01 18:00:00 -0500"),
+          rec("HKQuantityTypeIdentifierDistanceWalkingRunning", "mi", 1),
+          rec("HKQuantityTypeIdentifierDietaryWater", "fl_oz_us", 16),
+          rec("HKQuantityTypeIdentifierDietarySodium", "mg", 2300),
+          rec("HKQuantityTypeIdentifierDietaryFatSaturated", "g", 18.25),
+          rec("HKQuantityTypeIdentifierDietarySugar", "g", 40),
+          `<Record type="HKCategoryTypeIdentifierAppleStandHour" sourceName="Watch" startDate="2024-03-01 09:00:00 -0500" endDate="2024-03-01 10:00:00 -0500" value="HKCategoryValueAppleStandHourStood"/>`,
+          `<Record type="HKCategoryTypeIdentifierAppleStandHour" sourceName="Watch" startDate="2024-03-01 10:00:00 -0500" endDate="2024-03-01 11:00:00 -0500" value="HKCategoryValueAppleStandHourIdle"/>`,
+          `<Record type="HKCategoryTypeIdentifierAppleStandHour" sourceName="Watch" startDate="2024-03-01 11:00:00 -0500" endDate="2024-03-01 12:00:00 -0500" value="HKCategoryValueAppleStandHourStood"/>`,
+        ),
+      ),
+    );
+    const d = "2024-03-01";
+    expect(metric(r, "walking_hr", d)).toBe(98);
+    expect(metric(r, "hr_recovery", d)).toBe(22);
+    expect(metric(r, "resp_rate", d)).toBe(14.5);
+    expect(metric(r, "spo2_pct", d)).toBe(96.5);
+    expect(metric(r, "wrist_temp_c", d)).toBe(35.84);
+    expect(metric(r, "bp_systolic", d)).toBe(124);
+    expect(metric(r, "bp_diastolic", d)).toBe(79);
+    expect(metric(r, "lean_mass_kg", d)).toBe(68);
+    expect(metric(r, "waist_cm", d)).toBe(101.6);
+    expect(metric(r, "resting_kcal", d)).toBe(1900);
+    expect(metric(r, "exercise_min", d)).toBe(21);
+    expect(metric(r, "distance_km", d)).toBe(1.61);
+    expect(metric(r, "diet_water_ml", d)).toBe(473);
+    expect(metric(r, "diet_sodium_mg", d)).toBe(2300);
+    expect(metric(r, "diet_satfat_g", d)).toBe(18.3);
+    expect(metric(r, "diet_sugar_g", d)).toBe(40);
+    expect(metric(r, "stand_hours", d)).toBe(2);
+  });
+
+  it("drops readings outside believable ranges and unknown units", async () => {
+    const r = await importAppleHealthExport(
+      strToU8(
+        doc(
+          rec("HKQuantityTypeIdentifierOxygenSaturation", "%", 0.4),
+          rec("HKQuantityTypeIdentifierBloodPressureSystolic", "mmHg", 400),
+          rec("HKQuantityTypeIdentifierWaistCircumference", "furlong", 1),
+        ),
+      ),
+    );
+    expect(r.metrics).toEqual([]);
+    expect(r.stats.skipped).toBe(3);
+  });
+
+  it("splits sleep into deep and REM hours, counted toward the night they belong to", async () => {
+    const s = (value: string, start: string, end: string) =>
+      `<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="${start}" endDate="${end}" value="HKCategoryValueSleepAnalysis${value}"/>`;
+    const r = await importAppleHealthExport(
+      strToU8(
+        doc(
+          s("AsleepCore", "2024-03-01 23:00:00 -0500", "2024-03-01 23:30:00 -0500"),
+          s("AsleepDeep", "2024-03-01 23:30:00 -0500", "2024-03-02 00:30:00 -0500"),
+          s("AsleepCore", "2024-03-02 00:30:00 -0500", "2024-03-02 03:00:00 -0500"),
+          s("AsleepREM", "2024-03-02 03:00:00 -0500", "2024-03-02 04:30:00 -0500"),
+          s("Awake", "2024-03-02 04:30:00 -0500", "2024-03-02 04:45:00 -0500"),
+          s("AsleepCore", "2024-03-02 04:45:00 -0500", "2024-03-02 06:15:00 -0500"),
+        ),
+      ),
+    );
+    expect(metric(r, "sleep_hours", "2024-03-02")).toBe(7);
+    expect(metric(r, "sleep_deep_h", "2024-03-02")).toBe(1);
+    expect(metric(r, "sleep_rem_h", "2024-03-02")).toBe(1.5);
+    expect(metric(r, "sleep_deep_h", "2024-03-01")).toBeUndefined();
+  });
+
+  it("reads the same numbers from Health Auto Export, by any of their names", () => {
+    const at = "2024-03-01 09:00:00 -0500";
+    const m = (name: string, units: string, qty: number) => ({ name, units, data: [{ date: at, qty }] });
+    const r = normalizeIngest({
+      data: {
+        metrics: [
+          m("walking_heart_rate_average", "count/min", 101),
+          m("cardio_recovery", "count/min", 20),
+          m("respiratory_rate", "count/min", 15),
+          m("blood_oxygen_saturation", "%", 97),
+          m("apple_sleeping_wrist_temperature", "degF", 96.8),
+          m("lean_body_mass", "lb", 150),
+          m("waist_circumference", "in", 40),
+          m("basal_energy_burned", "kJ", 8368),
+          m("apple_exercise_time", "min", 25),
+          m("apple_stand_hour", "count", 9),
+          m("walking_running_distance", "mi", 2),
+          m("dietary_water", "mL", 1500),
+          m("sodium", "mg", 1800),
+          m("saturated_fat", "g", 12),
+          m("dietary_sugar", "g", 30),
+          { name: "blood_pressure", units: "mmHg", data: [{ date: at, systolic: 118, diastolic: 76 }] },
+          { name: "sleep_analysis", units: "hr", data: [{ date: "2024-03-02 06:00:00 -0500", totalSleep: 7.2, deep: 0.9, rem: 1.6, core: 4.7 }] },
+          m("some_metric_we_do_not_use", "count", 3),
+        ],
+      },
+    });
+    const d = "2024-03-01";
+    expect(metric(r, "walking_hr", d)).toBe(101);
+    expect(metric(r, "hr_recovery", d)).toBe(20);
+    expect(metric(r, "resp_rate", d)).toBe(15);
+    expect(metric(r, "spo2_pct", d)).toBe(97);
+    expect(metric(r, "wrist_temp_c", d)).toBe(36);
+    expect(metric(r, "lean_mass_kg", d)).toBe(68);
+    expect(metric(r, "waist_cm", d)).toBe(101.6);
+    expect(metric(r, "resting_kcal", d)).toBe(2000);
+    expect(metric(r, "exercise_min", d)).toBe(25);
+    expect(metric(r, "stand_hours", d)).toBe(9);
+    expect(metric(r, "distance_km", d)).toBe(3.22);
+    expect(metric(r, "diet_water_ml", d)).toBe(1500);
+    expect(metric(r, "diet_sodium_mg", d)).toBe(1800);
+    expect(metric(r, "diet_satfat_g", d)).toBe(12);
+    expect(metric(r, "diet_sugar_g", d)).toBe(30);
+    expect(metric(r, "bp_systolic", d)).toBe(118);
+    expect(metric(r, "bp_diastolic", d)).toBe(76);
+    expect(metric(r, "sleep_hours", "2024-03-02")).toBe(7.2);
+    expect(metric(r, "sleep_deep_h", "2024-03-02")).toBe(0.9);
+    expect(metric(r, "sleep_rem_h", "2024-03-02")).toBe(1.6);
+    expect(r.stats.recordsUsed).toBe(17);
+  });
+
+  it("takes other spellings Health Auto Export has used", () => {
+    const at = "2024-03-01 09:00:00 -0500";
+    const r = normalizeIngest({
+      data: {
+        metrics: [
+          { name: "resting_energy", units: "kcal", data: [{ date: at, qty: 1700 }] },
+          { name: "walking_heart_rate", units: "count/min", data: [{ date: at, qty: 95 }] },
+        ],
+      },
+    });
+    expect(metric(r, "resting_kcal", "2024-03-01")).toBe(1700);
+    expect(metric(r, "walking_hr", "2024-03-01")).toBe(95);
+  });
+});

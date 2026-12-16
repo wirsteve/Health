@@ -376,3 +376,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 
 **Why.** Nothing set the zone, so a hosted account ran on New York time wherever the owner lived, and every "today" (plan, steps, food, briefings) rolled over at the wrong hour. Asking the owner to type a zone is a chore he shouldn't need; the phone knows. Putting the owner's zone in the repository or a server variable would record where he lives in a public place, which the phone-side approach avoids.
 
+### D-053: Read every useful Apple Health number, store it, decide with few
+
+**Decision.** The Apple Health readers (export.xml and Health Auto Export) now also store lean body mass, waist, walking heart rate, cardio recovery, breathing rate, blood oxygen, sleeping wrist temperature, blood pressure, resting energy, exercise minutes, stand hours, walking and running distance, deep and REM sleep, sodium, saturated fat, sugar and water. One table (`src/integrations/apple-health-metrics.ts`) names, converts and range-checks each number for both readers. Health Auto Export names are accepted in every spelling known to have been used; an unknown name is ignored rather than guessed. Progress shows the newest reading of each, labelled measured, estimated or logged, in a compact list under the main tiles. None of them changes the plan or targets yet.
+
+**Why.** Apple Health is the primary source, and the owner shouldn't have to pick metrics by hand ("select all" now works). Storing first and deciding later lets readiness and the data-quality view build on real history once they ship, each with its own tested rule. Using a number in a decision before there is a validated rule for it would be guessing.
+
