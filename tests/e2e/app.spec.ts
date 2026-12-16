@@ -36,7 +36,18 @@ test.afterEach(() => {
 
 /** Navigate and wait for the client bundle to hydrate before interacting. */
 async function go(path: string) {
-  await page.goto(path);
+  // A client refresh still in flight (after a save) can turn into a full navigation in WebKit
+  // and interrupt this one; let it settle, and retry if it still wins the race.
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.goto(path);
+      break;
+    } catch (e) {
+      if (attempt >= 2 || !/interrupted by another navigation/.test(String(e))) throw e;
+      await page.waitForLoadState("load");
+    }
+  }
   await page.waitForLoadState("networkidle");
 }
 
