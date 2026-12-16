@@ -7,6 +7,7 @@ import Link from "next/link";
 import { fromKg, fmtWeight, timeAgo } from "@/lib/format";
 import { healthDays, type HealthDay } from "@/server/services/health-days";
 import { healthLinkStatus } from "@/server/services/health-link";
+import { labCount } from "@/server/services/labs";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ async function lastHealthSync(): Promise<string | null> {
 }
 
 export default async function ProgressPage() {
-  const [p, profile, health, lastReceived, month] = await Promise.all([progressOverview(), getProfile(), healthDays(7), lastHealthSync(), healthDays(30)]);
+  const [p, profile, health, lastReceived, month, labs] = await Promise.all([progressOverview(), getProfile(), healthDays(7), lastHealthSync(), healthDays(30), labCount()]);
   // Latest value within 30 days: the watch estimates VO2 max only now and then.
   const latest = <K extends keyof Omit<HealthDay, "date">>(k: K) => month.find((d) => d[k] != null);
   const steps = latest("steps");
@@ -286,6 +287,21 @@ export default async function ProgressPage() {
               <p className="mt-2 text-[14px] text-slate">A slowly falling resting heart rate over months is a sign of better aerobic fitness. Single days vary with sleep, stress and illness.</p>
               <TableView caption="Resting heart rate" columns={["Date", "bpm"]} rows={p.restingHr.map((r) => [shortDate(r.date), Math.round(r.bpm)]).reverse()} />
             </div>
+          </section>
+        )}
+
+        {labs > 0 && (
+          <section aria-labelledby="labs">
+            <h2 id="labs" className="section-title">
+              Lab results
+            </h2>
+            <Link href="/progress/labs" className="flex items-center justify-between rounded-lg bg-paper p-4 text-[15px]">
+              <span>
+                {labs} result{labs === 1 ? "" : "s"} from your health records
+                <span className="block text-[13px] text-slate">For reference only; not used for your plan</span>
+              </span>
+              <span aria-hidden className="text-slate">›</span>
+            </Link>
           </section>
         )}
 

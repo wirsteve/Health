@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
+import { zipSync, strToU8 } from "fflate";
 import { E2E_PASSPHRASE } from "../../playwright.config";
 
 /**
@@ -277,6 +278,33 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await go("/progress");
   await expect(page.getByRole("region", { name: "From Apple Health" })).toContainText("31.4");
   await expect(page.getByRole("region", { name: "From Apple Health" })).toContainText(/Walking heart rate.*104 bpm/);
+  await expect(page.getByRole("region", { name: "Lab results" })).toHaveCount(0);
+
+  // Lab results come in only when he ticks the box, from the zip's clinical records (fictional record).
+  await go("/settings");
+  const observation = {
+    resourceType: "Observation",
+    status: "final",
+    category: [{ coding: [{ code: "laboratory" }] }],
+    code: { text: "Fictional panel value", coding: [{ system: "http://loinc.org", code: "0000-0" }] },
+    effectiveDateTime: day(40),
+    valueQuantity: { value: 5.6, unit: "mmol/L" },
+    referenceRange: [{ low: { value: 3.5 }, high: { value: 5.0 } }],
+  };
+  const zip = zipSync({ "apple_health_export/export.xml": strToU8(exportXml), "apple_health_export/clinical-records/Observation-1.json": strToU8(JSON.stringify(observation)) });
+  await page.getByLabel(/Also bring in lab results/).check();
+  await page.getByLabel("Apple Health export").setInputFiles({ name: "export.zip", mimeType: "application/zip", buffer: Buffer.from(zip) });
+  await expect(page.getByText(/Lab results: 1 found, 1 new\./)).toBeVisible();
+  await go("/progress");
+  await page.getByRole("region", { name: "Lab results" }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Lab results", level: 1 })).toBeVisible();
+  const tests = page.getByRole("list", { name: "Lab tests" });
+  await expect(tests).toContainText("Fictional panel value");
+  await expect(tests).toContainText("5.6 mmol/L");
+  await expect(tests).toContainText("Above the lab's range");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete lab results" }).click();
+  await expect(page.getByRole("heading", { name: "No lab results yet" })).toBeVisible();
   await go("/settings");
   await page.getByRole("button", { name: "Turn off sync" }).click();
   await expect(status).toHaveText(/^Sync is off\. Last data received/);

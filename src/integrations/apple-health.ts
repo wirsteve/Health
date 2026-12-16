@@ -11,7 +11,8 @@
  */
 import { sha256Hex } from "./sha256";
 import sax from "sax";
-import { Unzip, UnzipInflate } from "fflate";
+import { Unzip, UnzipInflate, type UnzipFile } from "fflate";
+import { isClinicalRecordPath, labsFromFiles, type LabResult } from "./fhir-labs";
 import type { DietKind, HealthImportResult, HealthMetricKind } from "./types";
 import { EXTRA_AVERAGE_RANGE, EXTRA_BY_HK, EXTRA_DP, EXTRA_SUM_RANGE, type ExtraAverageKind, type ExtraSumKind } from "./apple-health-metrics";
 
@@ -41,6 +42,8 @@ const MAX_ELEMENTS = 5_000_000;
 const MAX_ATTR_LEN = 2048;
 const MAX_PARSE_ERRORS = 1000;
 const SLEEP_SESSION_GAP_MS = 3 * 3600_000;
+const MAX_CLINICAL_FILES = 20_000;
+const MAX_CLINICAL_BYTES = 512 * 1024;
 
 export const RANGES = {
   weightKg: [30, 300],
@@ -551,17 +554,41 @@ async function* chunksOf(input: HealthExportInput): AsyncGenerator<Uint8Array> {
  */
 export async function importAppleHealthExport(
   input: HealthExportInput,
-  opts: { isZip?: boolean; since?: Date } = {},
-): Promise<HealthImportResult> {
+  opts: { isZip?: boolean; since?: Date; labs?: boolean } = {},
+): Promise<HealthImportResult & { labs?: LabResult[] }> {
   const handler = new ExportXmlHandler(opts.since);
   let isZip = opts.isZip;
   let unzip: Unzip | null = null;
   let foundXml = false;
   let pendingError: unknown = null;
+  const clinical: string[] = [];
+
+  /** Clinical records (lab results) only when asked: a few small JSON files, each capped. */
+  const readClinical = (file: UnzipFile) => {
+    if (clinical.length >= MAX_CLINICAL_FILES) return;
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (err, data, final) => {
+      if (err || size > MAX_CLINICAL_BYTES) return;
+      size += data.length;
+      parts.push(data);
+      if (final && size <= MAX_CLINICAL_BYTES) {
+        const all = new Uint8Array(size);
+        let at = 0;
+        for (const p of parts) {
+          all.set(p, at);
+          at += p.length;
+        }
+        clinical.push(new TextDecoder().decode(all));
+      }
+    };
+    file.start();
+  };
 
   const setupZip = () => {
     unzip = new Unzip((file) => {
       const name = file.name.replace(/\\/g, "/");
+      if (opts.labs && isClinicalRecordPath(name)) return readClinical(file);
       if (foundXml || !/(^|\/)export\.xml$/i.test(name)) return; // ignore export_cda.xml, ECG csv, routes, ...
       foundXml = true;
       file.ondata = (err, data, final) => {
@@ -601,5 +628,6 @@ export async function importAppleHealthExport(
   } else {
     handler.end();
   }
-  return handler.agg.result(handler.stats);
+  const result = handler.agg.result(handler.stats);
+  return opts.labs ? { ...result, labs: labsFromFiles(clinical) } : result;
 }

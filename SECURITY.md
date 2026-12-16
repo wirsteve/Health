@@ -60,6 +60,8 @@ Generate secrets with `pnpm gen-keys`. Never paste them into chats, issues or co
 | Recipe sites | When you import a recipe URL | A GET request to that URL |
 | Your push service (Apple) and webhook | Notifications | Short notification text. Keep the webhook on a host you control. |
 
+Lab results imported from Health Records go nowhere: no row in the table above receives them, the Claude connector has no tool for them, and the AI provider never sees them.
+
 The pocket ride coach page (`src/pocket/`) has no server. When it runs as a claude.ai artifact, it saves your setup, which joints you said are sore, check-ins and workout logs to the viewer's private area of the artifact's storage on claude.ai. Elsewhere it uses the browser's local storage. A Peloton CSV you pick is read in the browser. Only the date, type, minutes, title and instructor of each workout are kept; the instructor is used to show favourite instructors. An Apple Health export is also read in the browser and never uploaded. From it the page keeps daily sleep, resting heart rate, steps, weight and food totals for the last 120 days, plus the date, type and minutes of workouts, in the same private storage. Food-habit progress (which habit and the days ticked) is stored there too.
 
 The installed phone app (`pnpm app:build`, served by GitHub Pages) is the same page with no claude.ai storage: everything stays in the phone's local storage for that site, including the first names of the people using it, each person's plan under its own key. The host only serves the static files and receives ordinary page requests; it never receives your plan or logs. "Download a backup" writes your whole saved state to a JSON file you choose where to keep, so treat that file as private health information. The calendar buttons build a calendar file on the phone and hand it to the phone's calendar; nothing is sent anywhere. The service worker caches only the page, its icons and the fonts. Like the artifact, it loads the Barlow fonts from Google Fonts.
@@ -84,7 +86,7 @@ These are accepted for a single-user deployment behind Tailscale or HTTPS. Revis
 
 1. **CSP allows `'unsafe-inline'` scripts.** Next.js needs it without per-request nonces. React escaping is the main XSS defence.
 2. **Rate limits are in memory.** They reset on restart. That's fine for one app instance; it is not suitable for scaling out.
-3. **Most fields are not encrypted.** Weight, food logs and workouts are protected by database access only. Use disk encryption on the server. Backups made with `scripts/backup.sh` are encrypted.
+3. **Most fields are not encrypted.** Private health notes, lab results and connection credentials are encrypted with `APP_ENCRYPTION_KEY`; lab results use an HMAC of the result as their duplicate key, so the key itself reveals nothing. Weight, food logs and workouts are protected by database access only. Use disk encryption on the server. Backups made with `scripts/backup.sh` are encrypted.
 4. **Peloton's API is unofficial.** Using it may conflict with Peloton's terms. CSV import is the conservative alternative.
 
 ## For contributors

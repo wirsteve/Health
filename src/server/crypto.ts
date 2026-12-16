@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 /**
  * AES-256-GCM field encryption for sensitive health data and integration credentials.
@@ -30,6 +30,11 @@ export function decrypt(payload: string, k: Buffer = key()): string {
   const decipher = createDecipheriv("aes-256-gcm", k, Buffer.from(ivB, "base64url"));
   decipher.setAuthTag(Buffer.from(tagB, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(ctB, "base64url")), decipher.final()]).toString("utf8");
+}
+
+/** A keyed hash (HMAC-SHA256, hex) for finding duplicates without storing the value in the clear. */
+export function keyedHash(text: string, k: Buffer = key()): string {
+  return createHmac("sha256", k).update(`dedupe:${text}`).digest("hex");
 }
 
 export function encryptJson(value: unknown): string {

@@ -1,6 +1,7 @@
 import { getDb, schema } from "@/db/client";
 import { getPrivateHealth } from "./profile";
 import { audit } from "./audit";
+import { listLabs } from "./labs";
 
 /** Full export of everything the app stores about the user (credentials excluded). */
 export async function exportAll() {
@@ -31,6 +32,7 @@ export async function exportAll() {
     db.select({ id: schema.integrations.id, enabled: schema.integrations.enabled, permissions: schema.integrations.permissions, status: schema.integrations.status, lastSyncAt: schema.integrations.lastSyncAt }).from(schema.integrations),
   ]);
   const privateHealth = await getPrivateHealth().catch(() => null);
+  const labResults = await listLabs();
   await audit("privacy.export", {});
   return {
     exportedAt: new Date().toISOString(),
@@ -38,6 +40,7 @@ export async function exportAll() {
     note: "Contains personal health information. Store it somewhere private. Integration credentials are never exported.",
     profile: profile[0] ?? null,
     privateHealth,
+    labResults,
     weights,
     checkins,
     healthMetrics: metrics,
@@ -74,6 +77,7 @@ export async function deleteData(scope: DeleteScope) {
     };
     if (scope === "health" || scope === "everything") {
       await del(schema.privateHealth);
+      await del(schema.labResults);
       await del(schema.checkins);
       await del(schema.healthMetrics);
       await del(schema.weightEntries);

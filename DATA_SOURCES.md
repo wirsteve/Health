@@ -50,9 +50,13 @@ Each day's value is stored once per kind and source in `health_metrics` (unique 
 
 Identifiers without a prefix are `HKQuantityTypeIdentifier…`. Alternative Health Auto Export spellings are listed in `src/integrations/apple-health-metrics.ts`.
 
+## Lab results (opt-in)
+
+From the `clinical-records/*.json` FHIR files in Apple's `export.zip`, when Health Records is set up and the owner ticks "Also bring in lab results" in the history import (D-056). Read on the phone; only laboratory Observations are kept: test name, LOINC code, date, result (number, or text such as "Negative" or "<0.5"), unit, the lab's range and flag, and the reporting lab. Stored encrypted in `lab_results`. Shown on Progress → Lab results as reported (labelled with the lab's own range). Used by no rule, target, plan, briefing or connector tool.
+
 ## Not read yet
 
-- **Clinical records:** labs (lipid panel, A1C, glucose) and medications. Health Auto Export doesn't send them. Apple's `export.zip` includes FHIR resources under `clinical-records/` when Health Records is set up, so they can be read on the phone from the same history import, with opt-in. They stay separate from training and nutrition decisions (CLAUDE.md).
+- **Medications** from clinical records. Lab results are read (below); medications are not yet.
 - Workout heart rate zones, cycling power and cadence from Apple Health (Peloton supplies these when connected).
 
 ## Known gaps and quality risks

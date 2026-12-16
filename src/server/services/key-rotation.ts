@@ -1,6 +1,8 @@
 import { eq, isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { decrypt, encrypt, parseKey } from "@/server/crypto";
+import { decrypt, encrypt, keyedHash, parseKey } from "@/server/crypto";
+import { labIdentity } from "./labs";
+import type { LabResult } from "@/integrations/fhir-labs";
 
 export interface RotationResult {
   /** Fields re-encrypted with the new key. */
@@ -11,7 +13,7 @@ export interface RotationResult {
 }
 
 /**
- * Re-encrypts every encrypted field (private health and integration credentials) from
+ * Re-encrypts every encrypted field (private health, lab results and integration credentials) from
  * `oldKeyB64` to `newKeyB64` in one transaction. Nothing is written if any field can be
  * read with neither key, or in a dry run. Safe to run again: fields already under the
  * new key are skipped. Stop the app and worker first so nothing writes with the old key
@@ -52,6 +54,15 @@ export async function rotateEncryptionKey(oldKeyB64: string | undefined, newKeyB
     for (const r of creds) {
       const next = reencrypt(r.enc!, `Credentials for the ${r.id} connection`);
       if (next) updates.push(() => tx.update(schema.integrations).set({ credentialsEnc: next }).where(eq(schema.integrations.id, r.id)));
+    }
+    // Lab results: re-encrypt, and recompute the keyed duplicate check under the new key.
+    const labs = await tx.select({ id: schema.labResults.id, enc: schema.labResults.payloadEnc }).from(schema.labResults).for("update");
+    for (const r of labs) {
+      const next = reencrypt(r.enc, `Lab result ${r.id}`);
+      if (!next) continue;
+      const lab = JSON.parse(decrypt(next, newKey)) as LabResult;
+      const dedupeKey = keyedHash(labIdentity(lab), newKey);
+      updates.push(() => tx.update(schema.labResults).set({ payloadEnc: next, dedupeKey }).where(eq(schema.labResults.id, r.id)));
     }
     if (dryRun) return;
     for (const u of updates) await u();

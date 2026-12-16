@@ -2,7 +2,8 @@
  * Database schema (PostgreSQL via Drizzle ORM).
  *
  * Single-user application: the "profile" table holds one row (id = 1).
- * Sensitive medical information lives ONLY in `private_health.payload_enc`
+ * Sensitive medical information lives ONLY in `private_health.payload_enc` and
+ * `lab_results.payload_enc`
  * (AES-256-GCM, see src/server/crypto.ts). Integration credentials live only in
  * `integrations.credentials_enc`.
  */
@@ -194,6 +195,23 @@ export const healthMetrics = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("health_metric_unique").on(t.date, t.kind, t.source)],
+);
+
+/**
+ * Lab results from Apple Health clinical records (opt-in). Everything but the date is in
+ * `payload_enc` (AES-256-GCM). `dedupe_key` is an HMAC under the encryption key, so it reveals
+ * nothing about the result. Shown for reference only; never used in training or nutrition decisions.
+ */
+export const labResults = pgTable(
+  "lab_results",
+  {
+    id: serial("id").primaryKey(),
+    date: date("date").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    payloadEnc: text("payload_enc").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("lab_results_dedupe").on(t.dedupeKey)],
 );
 
 // ---------------------------------------------------------------------------

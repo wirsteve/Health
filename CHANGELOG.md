@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Lab results from Health Records: tick "Also bring in lab results" before choosing your Apple Health export, and Progress → Lab results lists each test with its latest result, date, the lab's range, where it sits against that range, and earlier results. Stored encrypted, shown only to you, never used for training or food, never sent to the Claude connector, and deletable on the page (D-056).
 - Settings → Data check: for each kind of data, how many of the last 14 days arrived, whether it's stale or missing and how to fix it, and days where two sources disagree with the one the app uses. Today shows a one-line nudge when Apple Health has been silent for a day and a half (D-055).
 - Today: "Your body today" compares heart rate variability, resting heart rate and last night's sleep with your own last 30 days, says when they're off, and suggests an easier day when several are. It's labelled an estimate, needs 14 days of readings first, and leaves the decision to your morning check-in (D-054).
 - Apple Health: lean mass, waist, walking heart rate, cardio recovery, breathing rate, blood oxygen, wrist temperature, blood pressure, resting energy, exercise minutes, stand hours, walking distance, deep and REM sleep, sodium, saturated fat, sugar and water are now read from Health Auto Export and from the history import, and shown on Progress with what kind of number each is. In Health Auto Export you can now simply select all metrics (D-053).

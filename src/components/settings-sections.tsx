@@ -338,6 +338,7 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
   const [working, setWorking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [withLabs, setWithLabs] = useState(false);
   const router = useRouter();
 
   async function keyAction(action: "create" | "revoke") {
@@ -417,6 +418,12 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
         <p>
           One time, to give the coach your past year: on iPhone open the Health app, tap your picture, then Export All Health Data. When it&apos;s ready, save it to Files and choose the export.zip here. Your phone reads the file; only the daily numbers and workouts are sent, never the file.
         </p>
+        <label className="flex items-start gap-2 text-[14px]">
+          <input type="checkbox" className="mt-1" checked={withLabs} onChange={(e) => setWithLabs(e.target.checked)} disabled={busy} />
+          <span>
+            Also bring in lab results from Health Records. They&apos;re stored encrypted, shown only to you under Progress → Lab results, and never used to change your training or food targets.
+          </span>
+        </label>
         <input
           type="file"
           accept=".zip,.xml,application/zip,text/xml"
@@ -445,10 +452,15 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
                     yield value;
                   }
                 }
-                const parsed = await importAppleHealthExport(chunks(), { since: new Date(Date.now() - 365 * 86_400_000) });
+                const { labs, ...parsed } = await importAppleHealthExport(chunks(), { since: new Date(Date.now() - 365 * 86_400_000), labs: withLabs });
                 setProgress("Sending the daily numbers…");
                 const r = await api<{ weights: number; metrics: number; workouts: number }>("/api/import/apple-health", { body: { ...parsed, workouts: parsed.workouts.map((w) => ({ ...w, startedAt: w.startedAt.toISOString() })) } });
-                setProgress(`Brought in ${r.weights} weigh-ins, ${r.metrics} daily numbers and ${r.workouts} workouts.`);
+                let labText = "";
+                if (withLabs) {
+                  const l = labs?.length ? await api<{ added: number }>("/api/labs", { body: { labs } }) : { added: 0 };
+                  labText = labs?.length ? ` Lab results: ${labs.length} found, ${l.added} new.` : " No lab results were in the file; Health Records may not be set up in the Health app.";
+                }
+                setProgress(`Brought in ${r.weights} weigh-ins, ${r.metrics} daily numbers and ${r.workouts} workouts.${labText}`);
               } catch (err) {
                 setProgress(null);
                 throw new Error(`That file couldn't be brought in: ${(err as Error).message}. Choose the export.zip the Health app made.`);
