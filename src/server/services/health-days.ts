@@ -2,6 +2,7 @@ import { and, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays } from "@/core/dates";
 import { today } from "./profile";
+import { bodySignals, BASELINE_DAYS, type BodySignals } from "@/core/training/body-signals";
 
 /** One day of Apple Health numbers, as stored by the sync. Missing values are null. */
 export interface HealthDay {
@@ -100,4 +101,13 @@ export async function healthDays(days: number): Promise<HealthDay[]> {
     byDay.set(m.date, d);
   }
   return [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Today's HRV, resting heart rate and sleep against the owner's last 30 days (an estimate; see core/training/body-signals.ts). */
+export async function todaysBodySignals(): Promise<BodySignals> {
+  const [t, days] = await Promise.all([today(), healthDays(BASELINE_DAYS + 1)]);
+  return bodySignals(
+    days.map((d) => ({ date: d.date, hrvMs: d.hrvMs, restingHr: d.restingHeartRate, sleepHours: d.sleepHours })),
+    t,
+  );
 }

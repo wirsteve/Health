@@ -257,6 +257,10 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(fromHealth).toContainText("8,412");
   await expect(fromHealth).toContainText("61 bpm");
   await expect(fromHealth.getByRole("table", { name: "Apple Health numbers for the last 7 days" })).toContainText("7.5");
+  // Workouts are still paused from the chest pain check-in, so Today shows no recovery advice.
+  await go("/today");
+  await expect(page.getByRole("heading", { name: "Workouts are paused" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your body today" })).toHaveCount(0);
   await go("/settings");
   await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
 

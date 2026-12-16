@@ -26,6 +26,7 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 | Levels | `training/levels.ts` | 10 levels over 52 weeks: weekly minutes, intensity mix, minimum weeks at a level, planned lighter weeks. | pag2018, acsmGuidelines11 |
 | Weekly plan | `training/program.ts` | Places rides, strength and mobility on the owner's available days and minutes; rest days kept. | pag2018, who2020 |
 | Readiness (today) | `training/readiness.ts` | From the morning check-in: sleep (<5 h −30, <6.5 h −15), poor sleep quality −10, energy (1 −25, 2 −12), soreness (≥7 −30, ≥5 −12), stress 5 −10, resting heart rate ≥7 bpm above the 30-day baseline −15. Score ≥75 green, ≥50 yellow, else red. Yellow trims time to 75 % and caps intensity at easy; red swaps to 10 min mobility. A safety symptom holds training entirely. Readiness never adds volume. | sleep2015, overtraining2013, acsmGuidelines11 |
+| Body signals (Today) | `training/body-signals.ts` | HRV: 3-day geometric mean vs 30-day log mean − 1 SD. Resting heart rate: high at mean + max(5 bpm, 2 SD). Sleep: short under 6 h or 1.5 h under the 30-day median. Needs 14 days (HRV, RHR) or 7 nights (sleep). One flag → "go by how you feel"; two or more → suggest an easier session or rest. Informs the check-in; never changes the plan. | plews2013, javaloyes2019, buchheit2014, sleep2015 |
 | Progression | `training/progression.ts` | Weekly: hold, advance, deload, step back or pause. Overtraining signals are average RPE ≥8, soreness ≥8, pain reports, ≥2 red days, sleep <6 h, rising effort at the same output, and resting heart rate elevated ≥3 days. Two signals → lighter week, three → step back a level. Under 50 % of planned minutes two weeks running → step back. Advancing needs the minimum weeks at the level, ≥80 % completion, comfortable RPE, and a volume increase within the allowed step. | acsmGuidelines11, acsmQuantity2011, overtraining2013 |
 | Return from a break | `training/progression.ts` | A week or more off restarts one or two levels lower. | acsmGuidelines11 |
 | Missed sessions | `training/reschedule.ts` | Moves a missed session only into free capacity; never stacks two hard days or doubles up. | lally2010 |
@@ -54,5 +55,4 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 
 ## Not built yet
 
-- Readiness from wearable data against personal rolling baselines (HRV, resting heart rate, sleep), shown as an estimate with its inputs. See BACKLOG.md.
 - Data-quality scoring per source.

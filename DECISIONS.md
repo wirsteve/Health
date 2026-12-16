@@ -382,3 +382,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 
 **Why.** Apple Health is the primary source, and the owner shouldn't have to pick metrics by hand ("select all" now works). Storing first and deciding later lets readiness and the data-quality view build on real history once they ship, each with its own tested rule. Using a number in a decision before there is a validated rule for it would be guessing.
 
+### D-054: Body signals on Today inform the check-in, never replace it
+
+**Decision.** Today shows "Your body today": heart rate variability, resting heart rate and last night's sleep compared with the owner's own last 30 days (`core/training/body-signals.ts`). HRV uses a 3-day average on a log scale against mean − 1 SD; resting heart rate is high at the average + max(5 bpm, 2 SD); sleep is short under 6 h or 1.5 h under the usual. Nothing is judged before 14 days of readings, and the card says how many it has. One sign off says "go by how you feel"; two or more suggest an easier session or rest. The card is labelled an estimate, opens its numbers only when something is off, and is hidden during a safety hold. It does not change the plan: the morning check-in still decides through readiness.ts.
+
+**Why.** The coach collected HRV, resting heart rate and sleep but used only resting heart rate, against a fixed 7 bpm rule. Personal baselines are how HRV-guided training works in the research (Plews 2013, Javaloyes 2019), and they suit a beginner whose numbers will drift as fitness improves. Apple Watch HRV is sampled irregularly and is noisy, so a single reading must not move the plan; keeping the person's own judgement in the loop avoids false alarms costing trust, and a wearable never overrides how he actually feels.
+

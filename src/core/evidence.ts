@@ -173,6 +173,24 @@ export const EVIDENCE: Record<string, EvidenceRef> = {
     citation: "Turicchi J, O'Driscoll R, Finlayson G, et al. Weekly, seasonal and holiday body weight fluctuation patterns among individuals engaged in a European multi-centre behavioural weight loss maintenance intervention. PLoS One. 2020;15(4):e0232152.",
     usedFor: "Day-to-day weight changes are mostly noise; use trend weight and multi-week windows.",
   },
+  plews2013: {
+    id: "plews2013",
+    short: "Monitoring training with heart rate variability (Plews 2013)",
+    citation: "Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M. Training adaptation and heart rate variability in elite endurance athletes: opening the door to effective monitoring. Sports Med. 2013;43(9):773-781.",
+    usedFor: "Judge HRV against your own rolling baseline, averaged over several days and on a log scale, not from a single reading.",
+  },
+  javaloyes2019: {
+    id: "javaloyes2019",
+    short: "HRV-guided training in cyclists (Javaloyes 2019)",
+    citation: "Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M. Training prescription guided by heart-rate variability in cycling. Int J Sports Physiol Perform. 2019;14(1):23-32.",
+    usedFor: "Easing off when HRV falls below the personal normal range, rather than following a fixed plan, gave similar or better fitness gains.",
+  },
+  buchheit2014: {
+    id: "buchheit2014",
+    short: "Heart rate measures for monitoring training status (Buchheit 2014)",
+    citation: "Buchheit M. Monitoring training status with HR measures: do all roads lead to Rome? Front Physiol. 2014;5:73.",
+    usedFor: "Resting heart rate and HRV change with fatigue but are noisy day to day; read them as trends against your own baseline, alongside how you feel.",
+  },
   lally2010: {
     id: "lally2010",
     short: "How habits form in real life (Lally 2010)",

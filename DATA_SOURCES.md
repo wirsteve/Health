@@ -22,10 +22,10 @@ Each day's value is stored once per kind and source in `health_metrics` (unique 
 | Body fat % | `body_fat_percentage` | `HKQuantityTypeIdentifierBodyFatPercentage` | `body_fat_pct` | Progress (scale estimate) |
 | Steps | `step_count` | `HKQuantityTypeIdentifierStepCount` | `steps` | Progress |
 | Active energy | `active_energy` | `HKQuantityTypeIdentifierActiveEnergyBurned` | `active_kcal` | Progress (watch estimate), never added to food targets |
-| Resting heart rate | `resting_heart_rate` | `HKQuantityTypeIdentifierRestingHeartRate` | `resting_hr` | Check-in pre-fill against a 30-day baseline, Progress |
-| Heart rate variability | `heart_rate_variability` | `HKQuantityTypeIdentifierHeartRateVariabilitySDNN` | `hrv_sdnn` | Progress |
+| Resting heart rate | `resting_heart_rate` | `HKQuantityTypeIdentifierRestingHeartRate` | `resting_hr` | Check-in pre-fill and body signals on Today, against a 30-day baseline; Progress |
+| Heart rate variability | `heart_rate_variability` | `HKQuantityTypeIdentifierHeartRateVariabilitySDNN` | `hrv_sdnn` | Body signals on Today against a 30-day baseline (D-054), Progress |
 | VO2 max | `vo2_max` | `HKQuantityTypeIdentifierVO2Max` | `vo2max` | Progress (watch estimate) |
-| Sleep | `sleep_analysis` (asleep, not in bed or awake) | `HKCategoryTypeIdentifierSleepAnalysis` | `sleep_hours`, dated to the wake-up day | Check-in pre-fill, Progress |
+| Sleep | `sleep_analysis` (asleep, not in bed or awake) | `HKCategoryTypeIdentifierSleepAnalysis` | `sleep_hours`, dated to the wake-up day | Check-in pre-fill, body signals on Today, Progress |
 | Food energy and macros | `dietary_energy`, `protein`, `carbohydrates`, `total_fat`, `fiber` | `HKQuantityTypeIdentifierDietary*` | `diet_*` | Nutrition page "from your food app"; not used for recalibration (D-049) |
 | Workouts | `data.workouts` (v1, v2) | `<Workout>` | `workouts` (source `apple_health`) | Ticks off planned sessions; Peloton rides are skipped while the Peloton connection is on, and a Peloton sync upgrades them in place |
 

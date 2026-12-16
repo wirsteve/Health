@@ -9,6 +9,8 @@ import { getPlanForDate, latestCheckin, recentWorkouts } from "@/server/services
 import { daySummary } from "@/server/services/nutrition";
 import { getSafetyStatus, getProfile, today } from "@/server/services/profile";
 import { dayLabel, hourIn } from "@/lib/format";
+import { BodySignalsCard } from "@/components/body-signals";
+import { todaysBodySignals } from "@/server/services/health-days";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const date = await today();
   const profile = await getProfile();
   const morning = ((await getBriefing(date, "morning")) ?? (await morningBriefing(date))) as Morning;
-  const [planned, safety, checkin, day, recent] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3)]);
+  const [planned, safety, checkin, day, recent, body] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals()]);
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
   const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
@@ -49,6 +51,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </section>
         )}
         {safety.hold && <SafetyHold reason={safety.holdReason} />}
+        {!safety.hold && <BodySignalsCard s={body} />}
         {!checkin && !safety.hold && <MorningCheckin />}
         {unrated && <RateWorkout workout={{ id: unrated.id, title: unrated.title ?? unrated.discipline, minutes: Math.round(unrated.durationSec / 60) }} />}
 

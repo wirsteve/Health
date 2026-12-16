@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Today: "Your body today" compares heart rate variability, resting heart rate and last night's sleep with your own last 30 days, says when they're off, and suggests an easier day when several are. It's labelled an estimate, needs 14 days of readings first, and leaves the decision to your morning check-in (D-054).
 - Apple Health: lean mass, waist, walking heart rate, cardio recovery, breathing rate, blood oxygen, wrist temperature, blood pressure, resting energy, exercise minutes, stand hours, walking distance, deep and REM sleep, sodium, saturated fat, sugar and water are now read from Health Auto Export and from the history import, and shown on Progress with what kind of number each is. In Health Auto Export you can now simply select all metrics (D-053).
 - Living documents for continuous development: CLAUDE.md (the standing product mandate, with no personal details), PRODUCT_VISION.md, BACKLOG.md, DATA_SOURCES.md, HEALTH_ALGORITHMS.md and DESIGN_SYSTEM.md. ROADMAP.md's project phases now point at the backlog.
 - Apple Health workouts: a Health Auto Export automation with Data type Workouts sends your rides, walks and classes, and each one ticks off the matching planned session. Cardio fitness (VO2 max) and body fat from your scale show on Progress, labelled as estimates. Peloton rides that come through Apple Health count while the Peloton connection is off; a later Peloton sync upgrades them in place instead of counting them twice (D-051).
