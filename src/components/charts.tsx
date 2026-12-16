@@ -45,7 +45,7 @@ function niceTicks(min: number, max: number, count = 4) {
   return out;
 }
 
-const fmtTick = (v: number) => (Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}K` : v.toLocaleString(undefined, { maximumFractionDigits: 1 }));
+const fmtTick = (v: number) => (Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}K` : v.toLocaleString("en-US", { maximumFractionDigits: 1 }));
 
 interface Tip {
   x: number;

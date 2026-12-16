@@ -22,7 +22,8 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: `playwright-report/${BROWSER}` }]] : "list",
   outputDir: `test-results/${BROWSER}`,
-  use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: BROWSER, trace: "off" },
+  // The phone is in a different zone from the server default, so the app's time zone sync is exercised.
+  use: { baseURL: `http://localhost:${PORT}`, ...devices["iPhone 13"], browserName: BROWSER, trace: "off", timezoneId: "America/Chicago" },
   globalSetup: "./tests/e2e/global-setup.ts",
   webServer: {
     command: `node .next/standalone/server.js`,

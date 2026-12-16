@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices, ClaudeConnector } from "@/components/settings-sections";
+import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices, ClaudeConnector, TimezoneSetting } from "@/components/settings-sections";
 import { getProfile, getSafetyStatus, getPrivateHealth } from "@/server/services/profile";
 import { listIntegrationsPublic } from "@/server/services/integrations";
 import { pelotonStatus } from "@/server/services/peloton";
@@ -93,6 +93,9 @@ export default async function SettingsPage() {
               </li>
             ))}
           </ul>
+          <div className="mt-3">
+            <TimezoneSetting current={profile.timezone} />
+          </div>
         </Section>
 
         <Section id="health" title="Health and safety">
@@ -113,7 +116,7 @@ export default async function SettingsPage() {
             )}
             {safety.hold && <p className="font-semibold text-alert">Workouts are paused{safety.holdReason === "screening" ? " until medical clearance is confirmed" : " after a reported symptom"}.</p>}
             {safety.screening && safety.screening.clearanceRecommended && <ClearanceToggle obtained={safety.clearanceObtained} />}
-            <p className="hint text-[13px]">Private health details are encrypted on the server{ph?.screeningCompletedAt ? `, screening completed ${new Date(ph.screeningCompletedAt).toLocaleDateString()}` : ""}. They are only shared with the AI if you allow it below.</p>
+            <p className="hint text-[13px]">Private health details are encrypted on the server{ph?.screeningCompletedAt ? `, screening completed ${new Date(ph.screeningCompletedAt).toLocaleDateString("en-US", { timeZone: profile.timezone })}` : ""}. They are only shared with the AI if you allow it below.</p>
             <div className="border-t border-line pt-3">
               <ClinicianTargets current={ct} />
             </div>
@@ -125,7 +128,7 @@ export default async function SettingsPage() {
         </Section>
 
         <Section id="peloton" title="Peloton">
-          <PelotonSettings connected={peloton.connected} mode={peloton.mode} username={meta.username ?? null} lastSyncAt={peloton.lastSyncAt ? new Date(peloton.lastSyncAt).toISOString() : null} catalogCount={stats.total ?? stats.count ?? 0} />
+          <PelotonSettings connected={peloton.connected} mode={peloton.mode} username={meta.username ?? null} lastSyncAt={peloton.lastSyncAt ? new Date(peloton.lastSyncAt).toISOString() : null} catalogCount={stats.total ?? stats.count ?? 0} timeZone={profile.timezone} />
         </Section>
 
         <Section id="apple" title="Apple Health">

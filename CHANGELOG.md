@@ -46,6 +46,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The app's time zone now follows your phone. Nothing ever set it, so every account ran on the server default (New York) and days, reminders and Apple Health totals rolled over at the wrong hour. The first visit from a phone sets it, and Settings → You shows it with a one-tap "Use this phone's time zone" (D-052).
+- Settings no longer hits a rendering mismatch when the phone and the server are in different time zones: the Peloton "Last sync" time is formatted in your time zone, not the browser's default.
 - Settings → Apple Health → Bring in your history now reads `export.zip` on the phone and sends only the daily numbers and workouts from the last year. Uploading the file itself failed on the hosted app, because the file is far over the hosting upload limit.
 - Apple Health sync from a Shortcut now adds up a list of samples (one per line, or a JSON array) for steps, sleep, active energy and food, so the Shortcut works without a Calculate Statistics step. Weight and resting heart rate still use the first (latest) value.
 - Apple Health sync: the Shortcut can send its key as a `key` field in the JSON body instead of a header, because a header with no name made the iPhone fail with "The network connection was lost". A wrong or missing key now says so in plain words.

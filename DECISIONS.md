@@ -370,3 +370,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 
 **Why.** The owner wants everything to come from Apple Health instead of entering it twice, and Peloton already writes every ride and class to Apple Health, so a Peloton password is no longer needed to keep the plan honest. Peloton's own record has more detail (output, cadence, the class), so it wins when both exist. The coach may not diagnose or act on medications (AGENTS.md), so clinical records would put the most sensitive data on a hosted database without changing anything the app does; as far as we can tell from its documentation, Health Auto Export doesn't send clinical records anyway. VO2 max and body fat are shown as estimates and don't change targets.
 
+### D-052: The phone sets the time zone
+
+**Decision.** The profile's time zone starts as the server's `APP_TIMEZONE`. On the first visit to any app page, the browser compares its own zone with the profile's; if the profile still has the server default and the phone is elsewhere, it saves the phone's zone. A zone chosen in Settings (anything other than the default) is never overwritten, so travelling doesn't move your days. Settings → You shows the zone and offers the phone's when they differ. Time zone names are checked against the runtime's list before saving. Dates shown by client components are formatted with the profile's zone, never the browser default, so server and phone render the same text.
+
+**Why.** Nothing set the zone, so a hosted account ran on New York time wherever the owner lived, and every "today" (plan, steps, food, briefings) rolled over at the wrong hour. Asking the owner to type a zone is a chore he shouldn't need; the phone knows. Putting the owner's zone in the repository or a server variable would record where he lives in a public place, which the phone-side approach avoids.
+

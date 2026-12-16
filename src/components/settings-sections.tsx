@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { deviceTimeZone } from "@/lib/timezone";
 
 function useSave() {
   const router = useRouter();
@@ -182,7 +183,7 @@ export function PermissionToggles({ integrations }: { integrations: Integration[
   );
 }
 
-export function PelotonSettings({ connected, mode, username, lastSyncAt, catalogCount }: { connected: boolean; mode: string; username: string | null; lastSyncAt: string | null; catalogCount: number }) {
+export function PelotonSettings({ connected, mode, username, lastSyncAt, catalogCount, timeZone }: { connected: boolean; mode: string; username: string | null; lastSyncAt: string | null; catalogCount: number; timeZone: string }) {
   const { msg, busy, save, setMsg } = useSave();
   const [form, setForm] = useState({ username: "", password: "" });
   const [token, setToken] = useState("");
@@ -202,7 +203,7 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
       {connected ? (
         <>
           <p>
-            Connected{username ? ` as ${username}` : ""}. {lastSyncAt ? `Last sync ${new Date(lastSyncAt).toLocaleString()}.` : ""} {catalogCount} classes in the local library.
+            Connected{username ? ` as ${username}` : ""}. {lastSyncAt ? `Last sync ${new Date(lastSyncAt).toLocaleString("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" })}.` : ""} {catalogCount} classes in the local library.
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn-quiet" disabled={busy} onClick={() => act({ action: "sync" }, "Workouts synced.")}>
@@ -767,6 +768,28 @@ export function ClaudeConnector({ url, enabled, apps }: { url: string; enabled: 
       {enabled && (
         <button className="btn-quiet" disabled={busy} onClick={() => save(() => api("/api/integrations/claude", { body: { action: "off" } }), "Turned off. Claude can no longer read anything.")}>
           Turn off and disconnect everything
+        </button>
+      )}
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+const noSubscribe = () => () => undefined;
+
+/** The zone days and reminders follow, with a one-tap fix when this phone is somewhere else. */
+export function TimezoneSetting({ current }: { current: string }) {
+  const { msg, busy, save } = useSave();
+  const device = useSyncExternalStore(noSubscribe, deviceTimeZone, () => null);
+  const set = (timezone: string) => save(() => api("/api/profile", { method: "PATCH", body: { timezone } }), `Time zone set to ${timezone.replace(/_/g, " ")}.`);
+  return (
+    <div className="space-y-2 text-[15px]">
+      <p>
+        Time zone: <b>{current.replace(/_/g, " ")}</b>. Your day, reminders and Apple Health totals follow it.
+      </p>
+      {device && device !== current && (
+        <button type="button" className="btn-quiet" disabled={busy} onClick={() => set(device)}>
+          Use this phone&apos;s time zone ({device.replace(/_/g, " ")})
         </button>
       )}
       <Msg m={msg} />

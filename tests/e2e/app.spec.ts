@@ -211,6 +211,9 @@ test("progress and settings render; test notification; export excludes secrets",
   await expect(page.getByRole("heading", { name: /getting in better shape/i })).toBeVisible();
   await go("/settings");
   await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible();
+  // The browser runs in Chicago (playwright.config.ts); the first visit moved the profile off the server default.
+  await expect(page.getByText("Time zone: America/Chicago.")).toBeVisible();
+  expect((await (await page.request.get("/api/profile")).json()).timezone).toBe("America/Chicago");
   await page.getByRole("button", { name: "Send a test notification" }).click();
   await expect(page.getByText(/test notification sent/i)).toBeVisible();
   const inbox = await (await page.request.get("/api/notifications")).json();

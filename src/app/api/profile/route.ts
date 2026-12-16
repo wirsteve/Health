@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { route, body } from "@/server/api";
 import { getProfile, updateProfile } from "@/server/services/profile";
+import { isValidTimeZone } from "@/lib/timezone";
 
 export const GET = route(async () => getProfile());
 
@@ -13,7 +14,7 @@ const Patch = z
     goalWeightKg: z.number().min(40).max(250).nullable(),
     goalWeightConfirmed: z.boolean(),
     units: z.enum(["imperial", "metric"]),
-    timezone: z.string().min(3).max(60),
+    timezone: z.string().min(3).max(60).refine(isValidTimeZone, "Unknown time zone"),
     occupationActivity: z.enum(["sedentary", "light", "moderate", "active"]),
     equipment: z.array(z.string().max(40)).max(20),
     schedule: z.object({ availableDays: z.array(z.number().int().min(0).max(6)).max(7), typicalMinutes: z.number().int().min(10).max(120), busyDayMinutes: z.number().int().min(5).max(60), preferredTime: z.enum(["morning", "midday", "evening"]), restDay: z.number().int().min(0).max(6) }),
