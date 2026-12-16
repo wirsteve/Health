@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Settings → Data check: for each kind of data, how many of the last 14 days arrived, whether it's stale or missing and how to fix it, and days where two sources disagree with the one the app uses. Today shows a one-line nudge when Apple Health has been silent for a day and a half (D-055).
 - Today: "Your body today" compares heart rate variability, resting heart rate and last night's sleep with your own last 30 days, says when they're off, and suggests an easier day when several are. It's labelled an estimate, needs 14 days of readings first, and leaves the decision to your morning check-in (D-054).
 - Apple Health: lean mass, waist, walking heart rate, cardio recovery, breathing rate, blood oxygen, wrist temperature, blood pressure, resting energy, exercise minutes, stand hours, walking distance, deep and REM sleep, sodium, saturated fat, sugar and water are now read from Health Auto Export and from the history import, and shown on Progress with what kind of number each is. In Health Auto Export you can now simply select all metrics (D-053).
 - Living documents for continuous development: CLAUDE.md (the standing product mandate, with no personal details), PRODUCT_VISION.md, BACKLOG.md, DATA_SOURCES.md, HEALTH_ALGORITHMS.md and DESIGN_SYSTEM.md. ROADMAP.md's project phases now point at the backlog.

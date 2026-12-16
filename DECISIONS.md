@@ -388,3 +388,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 
 **Why.** The coach collected HRV, resting heart rate and sleep but used only resting heart rate, against a fixed 7 bpm rule. Personal baselines are how HRV-guided training works in the research (Plews 2013, Javaloyes 2019), and they suit a beginner whose numbers will drift as fitness improves. Apple Watch HRV is sampled irregularly and is noisy, so a single reading must not move the plan; keeping the person's own judgement in the loop avoids false alarms costing trust, and a wearable never overrides how he actually feels.
 
+### D-055: A data check instead of a data-quality score
+
+**Decision.** Settings → Data check lists each kind of data the coach relies on with a plain status: OK, patchy (too few of the last 14 days), stale (stopped arriving) or missing, each with the specific fix. Thresholds are per stream: steps and active calories need 12 of 14 days, sleep, resting heart rate, HRV and the food log 10, weight 4 with up to a week between weigh-ins, workouts only something in the last 10 days. Days where two sources disagree beyond a tolerance (1 kg of weight, 20% of steps or sleep, 5 bpm) are listed with the reading the app uses: the first weigh-in, otherwise the more complete total. Today shows one line when Health Auto Export has been silent for 36 hours.
+
+**Why.** A single "data quality score" would be an invented composite. Named statuses with the reason and the fix tell the owner what to do, and make it visible when a trend rests on thin data. Health Auto Export only sends while the phone is unlocked, so silent gaps are the most likely failure and deserve a nudge where he looks every day.
+

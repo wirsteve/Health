@@ -60,4 +60,4 @@ Identifiers without a prefix are `HKQuantityTypeIdentifier…`. Alternative Heal
 - Health Auto Export sends only while the phone is unlocked, so a day's totals can lag until the phone is used.
 - Food totals arrive as of the last sync; a late dinner may be missing until the next send (D-049).
 - An Apple Watch estimates VO2 max only now and then, so Progress shows the latest value within 30 days.
-- There is no automatic check yet for stale or conflicting sources. A data-quality view is planned.
+- Settings → Data check shows, for weight, steps, sleep, resting heart rate, HRV, active calories, the food log and workouts, how many of the last 14 days have data, whether a stream has gone stale or missing (with how to fix it), and days where two sources disagree and which one is used. Today shows a one-line nudge when Health Auto Export has been silent for 36 hours (D-055).

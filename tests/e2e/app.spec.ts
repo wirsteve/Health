@@ -263,6 +263,10 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(page.getByRole("region", { name: "Your body today" })).toHaveCount(0);
   await go("/settings");
   await expect(status).toContainText(/Connected\. Last data received just now: .*steps.*/);
+  // Data check: delivery is fresh, and one day of steps is far short of two weeks.
+  const check = page.getByRole("region", { name: "Data check" });
+  await expect(check.getByRole("status", { name: "Apple Health delivery" })).toHaveText("Apple Health is sending.");
+  await expect(check.getByRole("list", { name: "Data over the last 14 days" }).getByRole("listitem").filter({ hasText: "Steps" })).toContainText("Patchy");
 
   // History: the browser reads Apple's export and sends only the daily numbers.
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);

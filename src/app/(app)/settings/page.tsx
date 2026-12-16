@@ -12,6 +12,8 @@ import { fmtWeight, timeAgo } from "@/lib/format";
 import { listSessions } from "@/server/services/sessions";
 import { currentSessionId } from "@/server/current-session";
 import { healthLinkStatus } from "@/server/services/health-link";
+import { dataQuality } from "@/server/services/data-quality";
+import { DataCheck } from "@/components/data-check";
 import { headers } from "next/headers";
 import { MCP_PATH, publicOrigin } from "@/server/oauth";
 import { connectorEnabled, listConnectedApps } from "@/server/services/connector";
@@ -68,7 +70,7 @@ const EDIT_LINKS = [
 ];
 
 export default async function SettingsPage() {
-  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink, claude] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView(), claudeView()]);
+  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink, claude, quality] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView(), claudeView(), dataQuality()]);
   const ct = (profile.clinicianTargets ?? {}) as { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; note?: string };
   const meta = peloton.meta as { username?: string };
   const stats = catalog as { total?: number; count?: number };
@@ -133,6 +135,10 @@ export default async function SettingsPage() {
 
         <Section id="apple" title="Apple Health">
           <AppleHealthImport link={healthLink} />
+        </Section>
+
+        <Section id="data" title="Data check">
+          <DataCheck q={quality} imperial={profile.units === "imperial"} />
         </Section>
 
         <Section id="claude" title="Claude app">

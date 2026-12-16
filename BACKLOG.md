@@ -4,8 +4,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
-1. **Data quality view.** For each source: last received, days missing in the last 14, stale sources, and conflicts (for example, two scales disagreeing). Put it in Settings → Connections, with a one-line warning on Today when something important is stale.
-2. **Lab results from Apple Health clinical records.** Read the FHIR `clinical-records/` folder from `export.zip` on the phone, opt in, and store it privately and encrypted. Show a long-term view with units, reference ranges, dates and sources. Keep it out of training and nutrition decisions.
+1. **Lab results from Apple Health clinical records.** Read the FHIR `clinical-records/` folder from `export.zip` on the phone, opt in, and store it privately and encrypted. Show a long-term view with units, reference ranges, dates and sources. Keep it out of training and nutrition decisions.
 
 ## Next
 
@@ -32,6 +31,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Done recently
 
+- Settings → Data check and a Today nudge when Apple Health goes quiet (D-055).
 - "Your body today" on Today: HRV, resting heart rate and sleep against a personal 30-day baseline (D-054).
 - Every useful Apple Health metric read and shown on Progress (D-053).
 - Time zone follows the phone; dates on the client use the profile's zone (D-052).

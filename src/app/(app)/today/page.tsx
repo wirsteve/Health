@@ -11,6 +11,8 @@ import { getSafetyStatus, getProfile, today } from "@/server/services/profile";
 import { dayLabel, hourIn } from "@/lib/format";
 import { BodySignalsCard } from "@/components/body-signals";
 import { todaysBodySignals } from "@/server/services/health-days";
+import { healthLinkStatus } from "@/server/services/health-link";
+import { syncFreshness } from "@/core/analytics/data-quality";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,11 @@ interface Morning {
   coachNote?: string | null;
 }
 
+/** The request time (server-side). */
+function nowMs() {
+  return Date.now();
+}
+
 /** True when `at` is no more than `hours` in the past (server-side, per request). */
 function isWithinHours(at: Date, hours: number) {
   return Date.now() - at.getTime() < hours * 3600 * 1000;
@@ -33,11 +40,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const date = await today();
   const profile = await getProfile();
   const morning = ((await getBriefing(date, "morning")) ?? (await morningBriefing(date))) as Morning;
-  const [planned, safety, checkin, day, recent, body] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals()]);
+  const [planned, safety, checkin, day, recent, body, link] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals(), healthLinkStatus()]);
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
   const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
   const t = day.targets;
+  const sync = syncFreshness(link.configured, link.lastReceivedAt, nowMs());
 
   return (
     <>
@@ -51,6 +59,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </section>
         )}
         {safety.hold && <SafetyHold reason={safety.holdReason} />}
+        {(sync.status === "late" || sync.status === "never") && (
+          <p role="status" className="rounded-md bg-caution-wash p-3 text-[14px]">
+            {sync.message}{" "}
+            <Link href="/settings#s-data" className="font-medium text-spruce underline">
+              Data check
+            </Link>
+          </p>
+        )}
         {!safety.hold && <BodySignalsCard s={body} />}
         {!checkin && !safety.hold && <MorningCheckin />}
         {unrated && <RateWorkout workout={{ id: unrated.id, title: unrated.title ?? unrated.discipline, minutes: Math.round(unrated.durationSec / 60) }} />}
