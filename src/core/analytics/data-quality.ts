@@ -135,3 +135,36 @@ export function syncFreshness(configured: boolean, lastReceivedIso: string | nul
   }
   return { status: "ok", hoursAgo, message: "Apple Health is sending." };
 }
+
+/** Less Apple Health history than this, and the coach asks for the past year once. */
+export const HISTORY_WANTED_DAYS = 30;
+/** How far back the one-time fill reaches. */
+export const HISTORY_FILL_DAYS = 365;
+
+export interface HistoryStatus {
+  /** off: sync not set up; thin: ask for the past year; ok: history is in (or was sent and there's no more). */
+  status: "off" | "thin" | "ok";
+  /** Distinct days with Apple Health readings. */
+  daysWith: number;
+  earliest: ISODate | null;
+  /** The Start and End dates to enter in Health Auto Export's Manual Upload. */
+  fillFrom: ISODate;
+  fillTo: ISODate;
+}
+
+/**
+ * Whether the coach still needs the owner's past year of Apple Health. History is "in" once the
+ * earliest reading is at least 30 days old, or once a send has covered older dates (someone with a
+ * new watch has no more to send, and shouldn't be asked again).
+ */
+export function historyStatus(configured: boolean, dates: ISODate[], today: ISODate, backfilled: boolean): HistoryStatus {
+  const days = [...new Set(dates)].sort();
+  const earliest = days[0] ?? null;
+  const base = { daysWith: days.length, earliest, fillFrom: addDays(today, -HISTORY_FILL_DAYS), fillTo: today };
+  if (!configured) return { status: "off", ...base };
+  const deep = earliest != null && earliest <= addDays(today, -HISTORY_WANTED_DAYS);
+  return { status: deep || backfilled ? "ok" : "thin", ...base };
+}
+
+/** Does a send reach back past the last week? Then it was a history fill, not the daily sync. */
+export const isHistorySend = (dates: ISODate[], today: ISODate) => dates.some((d) => d < addDays(today, -7));

@@ -269,12 +269,19 @@ test("Apple Health: Settings makes a sync key and a Shortcut's numbers arrive wi
   await expect(check.getByRole("status", { name: "Apple Health delivery" })).toHaveText("Apple Health is sending.");
   await expect(check.getByRole("list", { name: "Data over the last 14 days" }).getByRole("listitem").filter({ hasText: "Steps" })).toContainText("Patchy");
 
+  // With only a day of data, Settings asks for the past year through Health Auto Export, with the dates to enter.
+  const fill = page.getByRole("region", { name: "Send your past year, once" });
+  await expect(fill).toContainText("Manual Upload");
+  await expect(fill).toContainText(String(new Date().getFullYear() - 1));
+
   // History: the browser reads Apple's export and sends only the daily numbers.
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   const rec = (type: string, unit: string, value: string, d: string) => `<Record type="${type}" sourceName="Scale" unit="${unit}" startDate="${d} 07:00:00 +0000" endDate="${d} 07:00:00 +0000" value="${value}"/>`;
   const exportXml = `<?xml version="1.0" encoding="UTF-8"?><HealthData locale="en_US">${rec("HKQuantityTypeIdentifierBodyMass", "lb", "218", day(10))}${rec("HKQuantityTypeIdentifierBodyMass", "lb", "216.5", day(3))}${rec("HKQuantityTypeIdentifierVO2Max", "mL/min·kg", "31.4", day(3))}${rec("HKQuantityTypeIdentifierWalkingHeartRateAverage", "count/min", "104", day(2))}<Workout workoutActivityType="HKWorkoutActivityTypeWalking" duration="30" durationUnit="min" sourceName="Apple Watch" startDate="${day(5)} 17:00:00 +0000" endDate="${day(5)} 17:30:00 +0000"/></HealthData>`;
   await page.getByLabel("Apple Health export").setInputFiles({ name: "export.xml", mimeType: "text/xml", buffer: Buffer.from(exportXml) });
   await expect(page.getByText("Brought in 2 weigh-ins, 2 daily numbers and 1 workouts.")).toBeVisible();
+  await page.reload();
+  await expect(fill).toHaveCount(0);
   await go("/progress");
   await expect(page.getByRole("region", { name: "From Apple Health" })).toContainText("31.4");
   await expect(page.getByRole("region", { name: "From Apple Health" })).toContainText(/Walking heart rate.*104 bpm/);

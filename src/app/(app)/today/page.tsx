@@ -13,6 +13,7 @@ import { BodySignalsCard } from "@/components/body-signals";
 import { todaysBodySignals } from "@/server/services/health-days";
 import { healthLinkStatus } from "@/server/services/health-link";
 import { syncFreshness } from "@/core/analytics/data-quality";
+import { appleHistory } from "@/server/services/data-quality";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const profile = await getProfile();
   const morning = ((await getBriefing(date, "morning")) ?? (await morningBriefing(date))) as Morning;
   const [planned, safety, checkin, day, recent, body, link] = await Promise.all([getPlanForDate(date), getSafetyStatus(), latestCheckin(date, "morning"), daySummary(date, hourIn(profile.timezone)), recentWorkouts(3), todaysBodySignals(), healthLinkStatus()]);
+  const history = await appleHistory(link.configured, date);
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
   const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
@@ -64,6 +66,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {sync.message}{" "}
             <Link href="/settings#s-data" className="font-medium text-spruce underline">
               Data check
+            </Link>
+          </p>
+        )}
+        {history.status === "thin" && sync.status === "ok" && (
+          <p role="status" className="rounded-md bg-wash p-3 text-[14px]">
+            The coach has only {history.daysWith} day{history.daysWith === 1 ? "" : "s"} of Apple Health. Send your past year once from Health Auto Export; it takes about a minute.{" "}
+            <Link href="/settings#s-apple" className="font-medium text-spruce underline">
+              Show me how
             </Link>
           </p>
         )}

@@ -14,6 +14,7 @@ import { currentSessionId } from "@/server/current-session";
 import { healthLinkStatus } from "@/server/services/health-link";
 import { dataQuality } from "@/server/services/data-quality";
 import { DataCheck } from "@/components/data-check";
+import { HistoryFill } from "@/components/history-fill";
 import { headers } from "next/headers";
 import { MCP_PATH, publicOrigin } from "@/server/oauth";
 import { connectorEnabled, listConnectedApps } from "@/server/services/connector";
@@ -134,7 +135,10 @@ export default async function SettingsPage() {
         </Section>
 
         <Section id="apple" title="Apple Health">
-          <AppleHealthImport link={healthLink} />
+          <div className="space-y-4">
+            <HistoryFill h={quality.history} />
+            <AppleHealthImport link={healthLink} />
+          </div>
         </Section>
 
         <Section id="data" title="Data check">

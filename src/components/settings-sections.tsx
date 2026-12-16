@@ -414,9 +414,9 @@ export function AppleHealthImport({ link }: { link: HealthLinkView }) {
       </div>
 
       <div className="space-y-2 border-t border-line pt-3">
-        <h3 className="font-semibold">Bring in your history</h3>
+        <h3 className="font-semibold">Lab results, or history without Health Auto Export</h3>
         <p>
-          One time, to give the coach your past year: on iPhone open the Health app, tap your picture, then Export All Health Data. When it&apos;s ready, save it to Files and choose the export.zip here. Your phone reads the file; only the daily numbers and workouts are sent, never the file.
+          Your daily numbers, workouts and past year come through Health Auto Export on their own. Lab results from Health Records are the exception: Apple only includes them in its full export file. To add them: on iPhone open the Health app, tap your picture, then Export All Health Data, save it to Files and choose the export.zip here. Your phone reads the file; only the numbers are sent, never the file.
         </p>
         <label className="flex items-start gap-2 text-[14px]">
           <input type="checkbox" className="mt-1" checked={withLabs} onChange={(e) => setWithLabs(e.target.checked)} disabled={busy} />
@@ -510,8 +510,13 @@ function AutoExportSteps() {
       <li>
         Data type: Health Metrics. The simplest choice is to select all metrics: the coach keeps only the ones it uses and ignores the rest. To pick by hand, choose Step Count, Weight &amp; Body Mass, Body Fat Percentage, Lean Body Mass, Waist Circumference, Resting Heart Rate, Heart Rate Variability, Walking Heart Rate Average, Cardio Recovery, VO2 Max, Blood Pressure, Blood Oxygen, Respiratory Rate, Sleeping Wrist Temperature, Sleep Analysis, Active Energy, Resting Energy, Exercise Time, Stand Hours and Walking + Running Distance, plus Dietary Energy, Protein, Carbohydrates, Fat, Fiber, Saturated Fat, Sugar, Sodium and Water if you log food in MyFitnessPal or a similar app.
       </li>
-      <li>Format JSON, version 2 if it asks, and group the data by day. Have it send every hour.</li>
+      <li>
+        Format JSON, version 2 if it asks, Summarize Data on and Time Grouping by day. Date Range: <b>Default</b> (yesterday and today, so a missed day fills itself in). Sync Frequency: every 1 hour. Turn on <b>Batch Requests</b>.
+      </li>
       <li>Turn the automation on and tap Run Now once. Reload this page: the status above should say Connected.</li>
+      <li>
+        Then send your past year once: in the automation tap <b>Manual Upload</b>, set Start to a year ago and End to today, and tap <b>Begin Export</b>. The coach shows the exact dates above until it arrives.
+      </li>
       <li>
         For workouts (your Peloton rides and classes reach Apple Health on their own): make a second automation the same way, with the same address and header, but Data type <b>Workouts</b>. Each workout then ticks off the matching planned session.
       </li>

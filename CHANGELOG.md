@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Your past year now comes through Health Auto Export, with no file to export: until it arrives, Settings → Apple Health shows the Manual Upload steps with the exact dates, and Today shows a one-line reminder. It disappears by itself once the history is in. A year of data is stored in one send in seconds (D-057).
 - Lab results from Health Records: tick "Also bring in lab results" before choosing your Apple Health export, and Progress → Lab results lists each test with its latest result, date, the lab's range, where it sits against that range, and earlier results. Stored encrypted, shown only to you, never used for training or food, never sent to the Claude connector, and deletable on the page (D-056).
 - Settings → Data check: for each kind of data, how many of the last 14 days arrived, whether it's stale or missing and how to fix it, and days where two sources disagree with the one the app uses. Today shows a one-line nudge when Apple Health has been silent for a day and a half (D-055).
 - Today: "Your body today" compares heart rate variability, resting heart rate and last night's sleep with your own last 30 days, says when they're off, and suggests an easier day when several are. It's labelled an estimate, needs 14 days of readings first, and leaves the decision to your morning check-in (D-054).

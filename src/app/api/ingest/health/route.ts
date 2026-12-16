@@ -9,6 +9,9 @@ import { today } from "@/server/services/profile";
  * JSON such as {"steps": 8412, "weight": "201.4 lb"}) or the "Health Auto Export"
  * app. Authorization: Bearer <the key made in Settings, or HEALTH_INGEST_TOKEN>.
  */
+/** A year of history from Manual Upload can take a while to store. */
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   if (!(await healthLinkStatus()).configured) return NextResponse.json({ error: "Apple Health sync is not set up. Make a key in Settings first." }, { status: 404 });
   const len = Number(req.headers.get("content-length") ?? 0);

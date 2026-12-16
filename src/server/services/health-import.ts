@@ -1,23 +1,32 @@
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import type { HealthImportResult } from "@/integrations/types";
 import { importAppleHealthExport } from "@/integrations/apple-health";
 import { normalizeIngest } from "@/integrations/apple-health-ingest";
 import { matchWorkouts } from "./training";
+import { isHistorySend } from "@/core/analytics/data-quality";
+import { markHistorySent } from "./data-quality";
+import { today as profileToday } from "./profile";
 import { audit } from "./audit";
 import { getIntegration, upsertIntegration } from "./integrations";
 
 /** Store parsed Apple Health data. Workouts already imported from Peloton are not duplicated. */
 export async function storeHealthImport(r: HealthImportResult, source = "apple_health") {
   const db = getDb();
-  let weights = 0;
-  for (const w of r.weights) {
-    const existing = await db.query.weightEntries.findFirst({ where: (t, { and, eq }) => and(eq(t.date, w.date), eq(t.source, source)) });
-    if (existing) continue;
-    await db.insert(schema.weightEntries).values({ date: w.date, weightKg: w.weightKg, source });
-    weights++;
-  }
-  for (const m of r.metrics) {
-    await db.insert(schema.healthMetrics).values({ date: m.date, kind: m.kind, value: m.value, source }).onConflictDoUpdate({ target: [schema.healthMetrics.date, schema.healthMetrics.kind, schema.healthMetrics.source], set: { value: m.value } });
+  // Bulk writes: a year of history from Health Auto Export's Manual Upload is ~10,000 rows, too many for one query each.
+  const have = new Set((await db.select({ d: schema.weightEntries.date }).from(schema.weightEntries).where(eq(schema.weightEntries.source, source))).map((r) => r.d));
+  const newWeights = new Map<string, number>();
+  for (const w of r.weights) if (!have.has(w.date) && !newWeights.has(w.date)) newWeights.set(w.date, w.weightKg);
+  const weightRows = [...newWeights].map(([date, weightKg]) => ({ date, weightKg, source }));
+  for (let i = 0; i < weightRows.length; i += 1000) await db.insert(schema.weightEntries).values(weightRows.slice(i, i + 1000));
+  const weights = weightRows.length;
+  // One row per day and kind (the last value sent wins), so a batch never updates the same row twice.
+  const metricRows = [...new Map(r.metrics.map((m) => [`${m.date}|${m.kind}`, { date: m.date, kind: m.kind, value: m.value, source }])).values()];
+  for (let i = 0; i < metricRows.length; i += 1000) {
+    await db
+      .insert(schema.healthMetrics)
+      .values(metricRows.slice(i, i + 1000))
+      .onConflictDoUpdate({ target: [schema.healthMetrics.date, schema.healthMetrics.kind, schema.healthMetrics.source], set: { value: sql`excluded.value` } });
   }
   let workouts = 0;
   const known = await db.select({ s: schema.workouts.startedAt }).from(schema.workouts);
@@ -36,6 +45,8 @@ export async function storeHealthImport(r: HealthImportResult, source = "apple_h
     if (res.length) known.push({ s: w.startedAt });
   }
   await matchWorkouts();
+  // A send reaching back past the last week is a history fill (Manual Upload or the export file): stop asking for one.
+  if (isHistorySend([...r.weights.map((w) => w.date), ...r.metrics.map((m) => m.date)], await profileToday())) await markHistorySent();
   await audit("health.import", { source, weights, metrics: r.metrics.length, workouts });
   return { weights, metrics: r.metrics.length, workouts, stats: r.stats };
 }

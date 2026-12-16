@@ -146,6 +146,8 @@ The JSON format of the "Health Auto Export" app (a paid third-party app) is also
 
 The key can also go in the JSON body as a `key` field instead of the `Authorization` header (it is removed before the numbers are read); the Shortcut steps use that, because the Shortcuts header editor proved easy to fill in wrongly. When a field holds a list of samples (Shortcuts writes one per line), steps, sleep, active energy and food are added up and weight and resting heart rate use the first value, so the Shortcut needs no Calculate Statistics step.
 
+**History through the app (D-057).** The automation's Manual Upload (Start and End dates, then Begin Export) sends past days to the same address. Settings shows the dates to enter while the coach has under 30 days of history; a send reaching back more than a week marks the history as in. Batch Requests splits it into several requests, each stored on its own. Health data is written in bulk, so a year in one request stores in seconds. Recommended automation settings: Date Range Default (yesterday and today), Sync Frequency 1 hour, Summarize Data with Time Grouping by day, Batch Requests on. Health Auto Export only reads Health while the phone is unlocked (an Apple limit), and it doesn't send clinical records.
+
 Settings → Apple Health offers that app first, because it needs no building: a REST API automation with the address, an `Authorization: Bearer <key>` header, the metrics ticked, JSON grouped by day, sent daily. The app's own menu names can differ slightly between versions. Status: tested with recorded payloads in its format; not yet run from the app on a phone.
 
 A malformed body returns an error naming the problem, and nothing is stored.

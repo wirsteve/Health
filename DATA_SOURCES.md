@@ -50,6 +50,10 @@ Each day's value is stored once per kind and source in `health_metrics` (unique 
 
 Identifiers without a prefix are `HKQuantityTypeIdentifier…`. Alternative Health Auto Export spellings are listed in `src/integrations/apple-health-metrics.ts`.
 
+## History
+
+The past year arrives through Health Auto Export's Manual Upload on the existing automation, prompted in Settings and on Today until it's in (D-057). Apple's export.zip is still accepted, and is the only route for lab results.
+
 ## Lab results (opt-in)
 
 From the `clinical-records/*.json` FHIR files in Apple's `export.zip`, when Health Records is set up and the owner ticks "Also bring in lab results" in the history import (D-056). Read on the phone; only laboratory Observations are kept: test name, LOINC code, date, result (number, or text such as "Negative" or "<0.5"), unit, the lab's range and flag, and the reporting lab. Stored encrypted in `lab_results`. Shown on Progress → Lab results as reported (labelled with the lab's own range). Used by no rule, target, plan, briefing or connector tool.

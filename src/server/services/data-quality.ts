@@ -1,7 +1,7 @@
-import { and, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays } from "@/core/dates";
-import { findConflicts, QUALITY_WINDOW_DAYS, STREAMS, streamQuality, syncFreshness, type Conflict, type StreamKey, type StreamQuality, type SyncFreshness, type SourceReading } from "@/core/analytics/data-quality";
+import { findConflicts, historyStatus, HISTORY_FILL_DAYS, QUALITY_WINDOW_DAYS, type HistoryStatus, STREAMS, streamQuality, syncFreshness, type Conflict, type StreamKey, type StreamQuality, type SyncFreshness, type SourceReading } from "@/core/analytics/data-quality";
 import { getProfile, today } from "./profile";
 import { healthLinkStatus } from "./health-link";
 
@@ -26,6 +26,7 @@ const METRIC_STREAM: Record<string, StreamKey> = {
 
 export interface DataQuality {
   sync: SyncFreshness;
+  history: HistoryStatus;
   streams: StreamQuality[];
   conflicts: Conflict[];
 }
@@ -65,7 +66,29 @@ export async function dataQuality(): Promise<DataQuality> {
 
   return {
     sync: syncFreshness(link.configured, link.lastReceivedAt, Date.now()),
+    history: await appleHistory(link.configured, t),
     streams: STREAMS.map((r) => streamQuality(r, dates[r.key], t)),
     conflicts: findConflicts(readings),
   };
+}
+
+const BACKFILL_KEY = "health_history_sent_at";
+const APPLE_SOURCES = ["ingest", "apple_health"];
+
+/** Remember that a history fill arrived, so the coach stops asking even if there was little to send. */
+export async function markHistorySent(): Promise<void> {
+  const value = new Date().toISOString();
+  await getDb().insert(schema.appSettings).values({ key: BACKFILL_KEY, value }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value, updatedAt: new Date() } });
+}
+
+/** How much Apple Health history the coach has, and whether to ask for the past year. */
+export async function appleHistory(configured: boolean, t: string): Promise<HistoryStatus> {
+  const db = getDb();
+  const from = addDays(t, -HISTORY_FILL_DAYS);
+  const [metricDays, weightDays, sent] = await Promise.all([
+    db.selectDistinct({ d: schema.healthMetrics.date }).from(schema.healthMetrics).where(and(gte(schema.healthMetrics.date, from), inArray(schema.healthMetrics.source, APPLE_SOURCES))),
+    db.selectDistinct({ d: schema.weightEntries.date }).from(schema.weightEntries).where(and(gte(schema.weightEntries.date, from), inArray(schema.weightEntries.source, APPLE_SOURCES))),
+    db.select().from(schema.appSettings).where(eq(schema.appSettings.key, BACKFILL_KEY)),
+  ]);
+  return historyStatus(configured, [...metricDays, ...weightDays].map((r) => r.d), t, sent.length > 0);
 }

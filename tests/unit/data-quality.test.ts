@@ -80,3 +80,17 @@ describe("sync freshness", () => {
     expect(late.message).toContain("for 3 days");
   });
 });
+
+describe("history status", () => {
+  it("asks for the past year until the history is in, or a fill was sent", async () => {
+    const { historyStatus, isHistorySend } = await import("@/core/analytics/data-quality");
+    const t = "2026-12-16";
+    expect(historyStatus(false, [], t, false).status).toBe("off");
+    const thin = historyStatus(true, ["2026-12-15", "2026-12-14", "2026-12-15"], t, false);
+    expect(thin).toMatchObject({ status: "thin", daysWith: 2, earliest: "2026-12-14", fillFrom: "2025-12-16", fillTo: t });
+    expect(historyStatus(true, ["2026-11-16", "2026-12-15"], t, false).status).toBe("ok");
+    expect(historyStatus(true, ["2026-12-15"], t, true).status).toBe("ok");
+    expect(isHistorySend(["2026-12-15", "2026-12-08"], t)).toBe(true);
+    expect(isHistorySend(["2026-12-15", "2026-12-09"], t)).toBe(false);
+  });
+});

@@ -43,6 +43,7 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 | Like-for-like ride comparisons | `analytics/progress.ts` | Compares only rides of the same discipline, class type and length. | — |
 | Weekly consistency | `analytics/progress.ts` | Completed ÷ planned minutes per week. | lally2010 |
 | Fitness verdict | `analytics/progress.ts` | Plain-language summary from output trend, consistency, endurance and effort; says "too early" when data is thin. | — |
+| History fill | `analytics/data-quality.ts` (`historyStatus`) | Ask for the past year while the earliest Apple Health reading is under 30 days old and no send has reached back more than 7 days. Fill dates: today − 365 to today. | — (descriptive) |
 | Data check | `analytics/data-quality.ts` | Per stream: days with data of the last 14 (today excluded), stale after 2–10 days depending on the stream, missing when nothing in 14 days. Source conflicts beyond 1 kg, 20 % of steps or sleep, 5 bpm, 25 % of active calories or 20 % of food calories. Sync late after 36 h. | — (descriptive, no score) |
 | Milestones | `analytics/progress.ts` | Firsts and streaks from real workouts only. | — |
 

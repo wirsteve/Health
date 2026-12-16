@@ -27,10 +27,11 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 - **Workouts from Apple Health.** The owner needs to add a second Health Auto Export automation with data type Workouts (steps in Settings → Apple Health).
 - **Peloton connection.** Confirm a real account syncs workouts and class links; record the result in INTEGRATIONS.md.
-- **One-time history import.** The owner runs Settings → Apple Health → Bring in your history with Apple's `export.zip`, ticking "Also bring in lab results" if he wants them.
+- **Past year of history.** The owner taps Manual Upload in Health Auto Export with the dates Settings shows (D-057). Lab results still need Apple's export.zip, if he wants them.
 
 ## Done recently
 
+- Past year through Health Auto Export's Manual Upload, prompted until it arrives; bulk storage (D-057).
 - Lab results from Health Records: opt-in import, encrypted storage, Progress → Lab results (D-056).
 - Settings → Data check and a Today nudge when Apple Health goes quiet (D-055).
 - "Your body today" on Today: HRV, resting heart rate and sleep against a personal 30-day baseline (D-054).

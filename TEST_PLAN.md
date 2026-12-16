@@ -91,6 +91,7 @@ Each test runs on a freshly migrated database.
   - A Shortcut's flat body ("8,412" steps, "201.4 lb", "61 count/min", sleep in seconds) is stored as steps, weight, resting heart rate, 7.5 hours of sleep, calories and protein (shown for that day only), and the status records when and what arrived.
   - Making a new key stops the old one; turning sync off stops the key; `HEALTH_INGEST_TOKEN` still works.
 - **Data check (`data-quality.test.ts`).** With nothing stored every stream is missing and sync is off; stored steps, sleep and two weigh-ins give OK, stale, patchy and missing streams and two conflicts, with the more complete steps total used.
+- **History fill (`history-fill.test.ts`).** Two days of Health Auto Export data leave the history thin; a year of nine metrics in one send stores in under 15 s, covers 360+ days and turns the prompt off; sending it again adds no rows; a short send that reaches back past a week also turns it off.
 - **Lab results (`labs.test.ts`).** Stored payloads and duplicate keys contain no plaintext; a repeat import adds nothing; results list newest first; the data export includes them; delete removes them all; after key rotation they read under the new key and duplicates are still caught.
 - **Body signals (`body-signals.test.ts`).** No data gives no card; 20 days of stored readings form the baseline; with two sources on one day the larger value is used; a high resting heart rate and short sleep today give "low".
 - **Workouts from Apple Health (`health-workouts.test.ts`).**
