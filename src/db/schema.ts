@@ -179,6 +179,9 @@ export const checkins = pgTable(
     symptoms: jsonb("symptoms").$type<string[]>().notNull().default([]),
     notes: text("notes"),
     workoutId: integer("workout_id"),
+    /** Morning check-ins: the readiness the check-in applied (green/yellow/red/hold) and its message, so later screens show the same call. */
+    readiness: text("readiness").$type<"green" | "yellow" | "red" | "hold">(),
+    readinessNote: text("readiness_note"),
     createdAt: createdAt(),
   },
   (t) => [index("checkins_date_idx").on(t.date)],

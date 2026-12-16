@@ -1,7 +1,7 @@
 import { and, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db/client";
-import { addDays, weekStart as mondayOf } from "@/core/dates";
+import { addDays, todayIn, weekStart as mondayOf } from "@/core/dates";
 import { getLevel } from "@/core/training/levels";
 import type { McpTool } from "@/server/mcp";
 import { progressOverview } from "./analytics";
@@ -151,11 +151,12 @@ const getWorkouts: McpTool = {
     await need("readTraining");
     const { days } = args as { days: number };
     const rows = await recentWorkouts(days);
+    const tz = (await getProfile()).timezone;
     return {
       days,
       count: rows.length,
       workouts: rows.slice(0, 100).map((w) => ({
-        date: w.startedAt.toISOString().slice(0, 10),
+        date: todayIn(tz, w.startedAt),
         title: w.title,
         discipline: w.discipline,
         minutes: Math.round(w.durationSec / 60),

@@ -20,6 +20,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- A poor morning check-in on a rest day now says rest and recover, without a step goal (D-061).
+- The check-in's effect on the day is saved with it, so the plan doesn't change later in the day; a second check-in no longer eases the same workout twice; an eased workout shows the easier effort range and talk test (D-061).
+- A short warm-up ride before a longer one no longer counts as the planned ride; the longer ride does (D-061).
+- Week totals, days off and workout dates use your time zone; the weekly review covers the last full week when it runs on a day other than Sunday (D-061).
+- Calorie targets change by at most 150 kcal per week, however many times they're recalculated, and the protein, carb and fat numbers match the limited calories (D-061).
+- Maintenance from your intake and weigh-ins is no longer biased low during a steady loss (D-061).
+- Progress counts a moved workout once and leaves the unfinished week out of the weekly average (D-061).
+- A day Apple Health corrects downward is now corrected here too, when the send covers whole days (D-061).
 - Health numbers from several sources are now combined the same way everywhere: resting heart rate and HRV no longer take the higher of two readings, a partial re-send can't shrink a day's steps, a nearly empty day (under 100 steps, 0 food calories) counts as no data rather than zero, and nights are dated by the morning you wake. The data check warns if Health Auto Export is set to send days in pieces (D-058).
 
 ### Added

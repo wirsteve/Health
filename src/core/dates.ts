@@ -38,6 +38,10 @@ export function weekStart(d: ISODate): ISODate {
   const wd = weekday(d);
   return addDays(d, wd === 0 ? -6 : 1 - wd);
 }
+/** Monday of the week a weekly review on `d` covers: the current week on Sunday, otherwise the last full week. */
+export function reviewWeekStart(d: ISODate): ISODate {
+  return weekday(d) === 0 ? weekStart(d) : addDays(weekStart(d), -7);
+}
 export function dateRange(start: ISODate, days: number): ISODate[] {
   return Array.from({ length: days }, (_, i) => addDays(start, i));
 }

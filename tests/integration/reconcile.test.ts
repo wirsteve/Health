@@ -34,6 +34,18 @@ describe("reconciled health data", () => {
     expect(day.steps).toBe(9000);
     expect(day.restingHeartRate).toBe(57);
 
+    // A dated range sends yesterday whole, so a corrected (lower) total replaces it; today still only rises.
+    const today2 = (steps: number) => ({ data: { metrics: [{ name: "step_count", units: "count", data: [{ date: `${t} 00:00:00 -0600`, qty: steps }] }] } });
+    await ingestJson(hae(8800, 57), t, "Previous 7 Days");
+    await ingestJson(today2(3000), t, "Default");
+    await ingestJson(today2(1200), t, "Default");
+    let days = await healthDays(3);
+    expect(days.find((d) => d.date === y)!.steps).toBe(8800);
+    expect(days.find((d) => d.date === t)!.steps).toBe(3000);
+    await ingestJson(hae(500, 57), t, "Since Last Sync");
+    days = await healthDays(3);
+    expect(days.find((d) => d.date === y)!.steps).toBe(8800);
+
     // An older path wrote a higher resting heart rate and a doubled step count for the same day.
     await getDb().insert(schema.healthMetrics).values([
       { date: y, kind: "resting_hr", value: 72, source: "ingest" },

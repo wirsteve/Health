@@ -1,4 +1,4 @@
-import { and, gte, lte } from "drizzle-orm";
+import { and, desc, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays, daysBetween, weekday } from "@/core/dates";
 import { dailyPlan, type DailyPlan, type DailyPlanInput, type PlanSession } from "@/core/coach/daily-plan";
@@ -58,9 +58,13 @@ export async function dailyPlanInput(date?: string): Promise<DailyPlanInput> {
       .where(and(gte(schema.foodLogs.date, addDays(t, -6)), lte(schema.foodLogs.date, t))),
   ]);
 
-  // Readiness is recomputed from this morning's check-in, the same way recordCheckin did.
+  // The readiness this morning's check-in applied, as stored. Check-ins saved before it was stored
+  // (D-061) are recomputed the way recordCheckin did.
   let readiness: DailyPlanInput["checkin"]["readiness"] = null;
-  if (morning) {
+  let note: string | null = morning?.readinessNote ?? null;
+  if (morning?.readiness) {
+    readiness = morning.readiness === "hold" ? null : morning.readiness;
+  } else if (morning) {
     const hr = await restingHrContext(t);
     const r = assessReadiness({
       sleepHours: morning.sleepHours,
@@ -74,10 +78,16 @@ export async function dailyPlanInput(date?: string): Promise<DailyPlanInput> {
       ...hr,
     });
     readiness = r.status === "hold" ? null : r.status;
+    note = r.message || null;
   }
 
   const dated = workouts.map((w) => ({ w, date: localDate(w.startedAt) })).filter((x) => x.date <= t);
-  const last = dated[0]?.date ?? null;
+  // The last workout ever, not only within the 30 days read above, so a long break still gets a restart.
+  const lastEver =
+    dated[0]?.w ??
+    (await getDb().select({ startedAt: schema.workouts.startedAt }).from(schema.workouts).orderBy(desc(schema.workouts.startedAt)).limit(1))[0] ??
+    null;
+  const last = dated[0]?.date ?? (lastEver ? localDate(lastEver.startedAt) : null);
   const yRpe = dated.filter((x) => x.date === yesterday && x.w.rpe != null).map((x) => x.w.rpe!);
   const todayDay = days.find((d) => d.date === t);
   const prior = days.filter((d) => d.date < t && d.date >= addDays(t, -7));
@@ -101,7 +111,7 @@ export async function dailyPlanInput(date?: string): Promise<DailyPlanInput> {
     date: t,
     safety: { hold: safety.hold, reason: safety.holdReason, lightOnly: safety.constraints.maxIntensity === "light" },
     sessions: planned.map(toSession),
-    checkin: { done: !!morning, readiness, sleepHours: morning?.sleepHours ?? null, soreness: morning?.soreness ?? null },
+    checkin: { done: !!morning, readiness, sleepHours: morning?.sleepHours ?? null, soreness: morning?.soreness ?? null, note },
     body,
     recent: {
       daysSinceLastWorkout: last ? daysBetween(last, t) : null,

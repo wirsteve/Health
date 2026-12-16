@@ -1,6 +1,6 @@
 import type { ISODate } from "../types";
 import { addDays } from "../dates";
-import { computeTrend, type WeightPoint } from "./trend";
+import type { WeightPoint } from "./trend";
 import { clamp, round, roundTo } from "../units";
 
 export const KCAL_PER_KG = 7700;
@@ -26,7 +26,9 @@ export interface AdaptiveResult {
 }
 
 /**
- * Back-calculate expenditure: TDEE ≈ average intake − (Δtrend weight × 7700 kcal/kg) / days.
+ * Back-calculate expenditure: TDEE ≈ average intake − (weight slope in kg/day × 7700 kcal/kg). The slope is a
+ * least-squares line through the window's weigh-ins: an exponentially smoothed trend lags a steady loss, which
+ * biased the estimate low.
  * Requires ≥14 days, ≥10 complete logging days and ≥6 weigh-ins in the window.
  * The first 2 weeks of a new exercise program are noisy (water/glycogen shifts), so the
  * window is limited to the most recent 28 days.
@@ -53,19 +55,23 @@ export function estimateMaintenance(intake: IntakeDay[], weights: WeightPoint[],
   if (weighInsInWindow < 6) reasons.push(`Need at least 6 weigh-ins in the last ${windowDays} days (have ${weighInsInWindow}).`);
   if (reasons.length) return base;
 
-  const trend = computeTrend(w);
-  const firstLogged = inWindow.map((d) => d.date).sort()[0]!;
-  const startPoint = trend.filter((t) => t.date <= firstLogged).pop() ?? trend[0]!;
-  const endPoint = trend[trend.length - 1]!;
-  const spanDays = Math.max(1, Math.round((Date.parse(endPoint.date) - Date.parse(startPoint.date)) / 86_400_000));
+  // The rate of change is the least-squares slope through the window's weigh-ins. The smoothed
+  // trend line (shown on Progress) lags a steady loss by about (1 − α)/α ≈ 9 days at its end but
+  // not where it was seeded, so its change over a short window understates the loss and pulled the
+  // estimate ~10% of the deficit too low (D-061). A straight-line fit has no such lag.
+  const pts = w.filter((p) => p.date > start).map((p) => ({ x: Date.parse(p.date) / 86_400_000, y: p.weightKg }));
+  const spanDays = Math.round(Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x)));
   if (spanDays < 14) {
     reasons.push("Weight data covers less than 14 days.");
     return base;
   }
+  const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+  const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+  const slope = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / pts.reduce((a, p) => a + (p.x - mx) ** 2, 0); // kg per day
 
   const avgIntake = inWindow.reduce((a, d) => a + d.kcal, 0) / inWindow.length;
-  const delta = endPoint.trendKg - startPoint.trendKg;
-  const observed = avgIntake - (delta * KCAL_PER_KG) / spanDays;
+  const delta = slope * spanDays;
+  const observed = avgIntake - slope * KCAL_PER_KG;
 
   // Confidence grows with logging coverage, weigh-in density and window length.
   const coverage = inWindow.length / windowDays;
@@ -79,7 +85,7 @@ export function estimateMaintenance(intake: IntakeDay[], weights: WeightPoint[],
     avgIntake: Math.round(avgIntake),
     trendChangeKg: round(delta, 2),
     reasons: [
-      `Average logged intake ${Math.round(avgIntake)} kcal over ${inWindow.length} days; trend weight changed ${round(delta * 2.2046, 1)} lb over ${spanDays} days.`,
+      `Average logged intake ${Math.round(avgIntake)} kcal over ${inWindow.length} days; weight changed about ${round(delta * 2.2046, 1)} lb over ${spanDays} days (a straight line through your weigh-ins).`,
     ],
   };
 }

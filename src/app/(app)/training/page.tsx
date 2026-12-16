@@ -5,7 +5,7 @@ import { RateWorkout } from "@/components/checkin";
 import { getWeek, getProgramState, recentWorkouts } from "@/server/services/training";
 import { pelotonStatus } from "@/server/services/peloton";
 import { getPermissions } from "@/server/services/integrations";
-import { getSafetyStatus, today } from "@/server/services/profile";
+import { getProfile, getSafetyStatus, today } from "@/server/services/profile";
 import { listDecisions } from "@/server/services/decisions";
 import { getLevel, MAX_LEVEL } from "@/core/training/levels";
 import { addDays, weekStart as mondayOf } from "@/core/dates";
@@ -22,6 +22,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const ws = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? mondayOf(sp.week) : mondayOf(t);
   const [week, st, recent, peloton, safety, decisions] = await Promise.all([getWeek(ws), getProgramState(), recentWorkouts(28), pelotonStatus(), getSafetyStatus(), listDecisions(8)]);
   const stackPerm = await getPermissions("peloton");
+  const timeZone = (await getProfile()).timezone;
   const level = getLevel(st.level);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const byDay = new Map(days.map((d) => [d, week.sessions.filter((s) => s.date === d && s.status !== "moved")]));
@@ -136,7 +137,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
                     <span className="block font-medium">{w.title ?? DISCIPLINE_LABEL[w.discipline] ?? w.discipline}</span>
                     <span className="text-[13px] text-slate">
                       {w.instructor ? `${w.instructor}, ` : ""}
-                      {w.startedAt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+                      {w.startedAt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone })}
                       {w.source === "fixture" && " (demo data)"}
                     </span>
                   </span>

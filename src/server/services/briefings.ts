@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { addDays, weekdayName, weekStart as mondayOf, localTimeIn } from "@/core/dates";
+import { addDays, reviewWeekStart, weekdayName, weekStart as mondayOf, localTimeIn } from "@/core/dates";
 import { GLOSSARY } from "@/core/training/glossary";
 import { getLevel } from "@/core/training/levels";
 import { comparisonKey, familyLabel } from "@/core/analytics/progress";
@@ -244,8 +244,10 @@ export async function eveningReview(date?: string) {
 /** Sunday review: progression decision, target recalibration, next week's plan, meals and groceries. */
 export async function weeklyBriefing(date?: string) {
   const d = date ?? (await todayDate());
-  const thisWeek = mondayOf(d);
-  const nextWeek = addDays(thisWeek, 7);
+  // The review covers the most recent full Monday–Sunday week: this week on a Sunday, last week on
+  // any other review day (Settings allows any). The week planned is always the next one to start.
+  const thisWeek = reviewWeekStart(d);
+  const nextWeek = addDays(mondayOf(d), 7);
   const stats = await weekStats(thisWeek);
   const review = await weeklyReview(thisWeek);
   const nutrition = await recalibrateTargets(d).catch((e: Error) => ({ changed: false, error: e.message }));

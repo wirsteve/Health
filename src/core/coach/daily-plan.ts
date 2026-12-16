@@ -30,7 +30,14 @@ export interface DailyPlanInput {
   date: ISODate;
   safety: { hold: boolean; reason: string | null; lightOnly: boolean };
   sessions: PlanSession[];
-  checkin: { done: boolean; readiness: "green" | "yellow" | "red" | null; sleepHours: number | null; soreness: number | null };
+  checkin: {
+    done: boolean;
+    readiness: "green" | "yellow" | "red" | null;
+    sleepHours: number | null;
+    soreness: number | null;
+    /** What the check-in said when it changed the day (for example "Rest today…" when feeling sick). */
+    note?: string | null;
+  };
   body: BodySignals;
   recent: {
     daysSinceLastWorkout: number | null;
@@ -194,6 +201,12 @@ export function dailyPlan(i: DailyPlanInput): DailyPlan {
     why.push(i.safety.reason ?? "A safety check paused exercise.");
     why.push("Exercise resumes once you confirm you've been checked. If you have chest pain, trouble breathing or fainting, call 911.");
     evidence.add("acsmGuidelines11");
+  } else if (!main && i.checkin.readiness === "red") {
+    // The check-in turned today's session into rest (feeling sick, or very poor recovery).
+    mode = "recover";
+    headline = "Rest and recover today";
+    why.push(i.checkin.note ?? "Your check-in says rest today.");
+    evidence.add("acsmGuidelines11");
   } else if (!main && done.length) {
     mode = "done";
     const d = done[0]!;
@@ -248,8 +261,10 @@ export function dailyPlan(i: DailyPlanInput): DailyPlan {
   const recovery =
     mode === "paused"
       ? "Rest. Gentle everyday movement is fine unless your clinician said otherwise."
-      : mode === "recover"
-        ? "If even that feels like too much, a 10-minute walk is plenty today."
+      : mode === "recover" && !main
+        ? "If you feel up to it later, a few minutes of gentle stretching is fine. If you're sick, rest is better."
+        : mode === "recover"
+          ? "If even that feels like too much, a 10-minute walk is plenty today."
         : "Not feeling it? Swap for 10 minutes of stretching or an easy walk; a recovery day is still progress.";
 
   // What changed since yesterday.
@@ -271,7 +286,10 @@ export function dailyPlan(i: DailyPlanInput): DailyPlan {
   if (i.weight.daysSinceWeighIn == null || i.weight.daysSinceWeighIn > 7) miss("No weigh-in this week, so the weight trend is on hold.", "/nutrition#weight");
 
   const nutrition = nutritionPriority(i);
-  const lifestyle = lifestyleStep(i, goal);
+  const lifestyle =
+    mode === "recover" && !main
+      ? { text: "Take it easy and go to bed a little earlier tonight.", why: "Rest is today's plan; sleep is when your body recovers.", evidence: cite("sleep2015") }
+      : lifestyleStep(i, goal);
   for (const e of lifestyle.evidence) evidence.add(e);
 
   // A short list of things that can actually be ticked off, each by doing it.
@@ -279,11 +297,12 @@ export function dailyPlan(i: DailyPlanInput): DailyPlan {
   if (mode !== "paused") checklist.push({ key: "checkin", label: "Morning check-in (30 seconds)", done: i.checkin.done, href: i.checkin.done ? null : "#checkin" });
   if (main && mode !== "paused") checklist.push({ key: "workout", label: `${main.title}`, done: false, href: null });
   else if (done.length) checklist.push({ key: "workout", label: done[0]!.title, done: true, href: null });
-  if (goal != null) checklist.push({ key: "steps", label: `${fmt(goal)} steps (your average + 1,000)`, done: (i.movement.stepsToday ?? 0) >= goal, href: null });
+  const restingToday = mode === "recover" && !main;
+  if (goal != null && !restingToday) checklist.push({ key: "steps", label: `${fmt(goal)} steps (your average + 1,000)`, done: (i.movement.stepsToday ?? 0) >= goal, href: null });
   if (!i.weight.weighedToday && (i.weight.daysSinceWeighIn == null || i.weight.daysSinceWeighIn >= 2)) checklist.push({ key: "weigh", label: "Weigh in (after the bathroom, before eating)", done: false, href: "/nutrition#weight" });
   else if (i.weight.weighedToday) checklist.push({ key: "weigh", label: "Weigh in", done: true, href: null });
   if (i.food.hasTargets) checklist.push({ key: "food", label: "Log at least two meals", done: i.food.logsToday >= 2, href: "/nutrition" });
-  if (goal != null) evidence.add("paluch2022");
+  if (goal != null && !restingToday) evidence.add("paluch2022");
 
   return {
     date: i.date,

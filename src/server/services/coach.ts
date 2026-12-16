@@ -8,7 +8,7 @@ import { getRoutine, routinesFor } from "@/core/training/routines";
 import { getLevel } from "@/core/training/levels";
 import { returnFromBreak } from "@/core/training/progression";
 import { COMMON_FOODS } from "@/core/food/common-foods";
-import { daysBetween } from "@/core/dates";
+import { daysBetween, todayIn } from "@/core/dates";
 import { getLlm } from "@/integrations/llm";
 import { getProfile, getPrivateHealth, getSafetyStatus, today as todayDate } from "./profile";
 import { getPlanForDate, getProgramState, rescheduleWeek, setSymptomHold, recentWorkouts } from "./training";
@@ -146,7 +146,7 @@ async function factsFor(intent: IntentResult, message: string): Promise<Facts> {
     case "missed_workouts": {
       const result = await rescheduleWeek(t);
       const last = (await recentWorkouts(120))[0];
-      const daysOff = last ? daysBetween(last.startedAt.toISOString().slice(0, 10), t) : null;
+      const daysOff = last ? daysBetween(todayIn((await getProfile()).timezone, last.startedAt), t) : null;
       const st = await getProgramState();
       const back = daysOff != null ? returnFromBreak(st.level, daysOff) : null;
       return {

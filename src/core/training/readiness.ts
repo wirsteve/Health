@@ -136,7 +136,7 @@ export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSe
       intensity: "recovery",
       rpeTarget: "1–2 out of 10",
       classSearch: { discipline: "stretching", durationMin: 10, classTypes: ["Full Body", "Beginner"], excludedClassTypes: [], maxDifficulty: 10 },
-      detail: { ...session.detail, routineKind: "mobility", howHard: "Very easy", main: ["Gentle stretching only. Nothing should hurt."], swaps: undefined, addOns: undefined, weightGuide: undefined },
+      detail: { ...session.detail, routineKind: "mobility", howHard: "Very easy", talkTest: "Breathe slowly and deeply.", main: ["Gentle stretching only. Nothing should hurt."], swaps: undefined, addOns: undefined, weightGuide: undefined },
       adjusted: true,
       adjustmentNote: r.message,
     };
@@ -145,12 +145,15 @@ export function applyReadiness(session: PlannedSession, r: Readiness): PlannedSe
   const intensity = cap && INTENSITY_ORDER.indexOf(session.intensity) > INTENSITY_ORDER.indexOf(cap) ? cap : session.intensity;
   const minutes = Math.max(10, roundTo(session.targetMinutes * r.durationFactor, 5));
   const guide = INTENSITY_GUIDE[intensity];
+  const softer = intensity !== session.intensity;
   return {
     ...session,
     intensity,
     targetMinutes: minutes,
     title: session.title,
-    rpeTarget: session.kind === "ride" ? guide.rpe : session.rpeTarget,
+    // When the effort drops, the effort numbers and the talk test drop with it (any kind of session).
+    rpeTarget: session.kind === "ride" || softer ? guide.rpe : session.rpeTarget,
+    detail: softer ? { ...session.detail, talkTest: guide.talk } : session.detail,
     classSearch: session.classSearch
       ? { ...session.classSearch, durationMin: minutes, classTypes: session.kind === "ride" ? ["Low Impact", "Recovery"] : session.classSearch.classTypes, maxDifficulty: Math.min(session.classSearch.maxDifficulty, 6.5) }
       : undefined,

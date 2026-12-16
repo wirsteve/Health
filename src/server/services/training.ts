@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { metricSeries } from "./health-days";
 import { getDb, schema } from "@/db/client";
-import { addDays, daysBetween, weekStart as mondayOf } from "@/core/dates";
+import { addDays, daysBetween, todayIn, weekStart as mondayOf } from "@/core/dates";
 import { generateWeekPlan, type PlannedSession, type SessionDetail, type ClassSearch } from "@/core/training/program";
 import { ALL_EXTRAS } from "@/core/training/variety";
 import type { HomeEquipment } from "@/core/training/equipment";
@@ -213,6 +213,7 @@ export async function recordCheckin(input: CheckinInput): Promise<CheckinResult>
   const text = input.notes ? assessText(input.notes) : null;
   const safety = [codes, text].find((a) => a?.holdExercise) ?? null;
   if (safety) {
+    if (input.kind === "morning") await db.update(schema.checkins).set({ readiness: "hold", readinessNote: safety.message }).where(eq(schema.checkins.id, row!.id));
     await setSymptomHold(date, safety.message, safety.matched);
     return { readiness: null, adjustments: ["Workouts paused"], safetyMessage: safety.message };
   }
@@ -221,9 +222,14 @@ export async function recordCheckin(input: CheckinInput): Promise<CheckinResult>
 
   const hr = await restingHrContext(date);
   const readiness = assessReadiness({ ...input, restingHr: input.restingHr ?? hr.restingHr, restingHrBaseline: input.restingHrBaseline ?? hr.restingHrBaseline });
+  // Stored so Today shows the call this check-in made, even after new heart rate data arrives.
+  await db.update(schema.checkins).set({ readiness: readiness.status, readinessNote: readiness.message || null }).where(eq(schema.checkins.id, row!.id));
   const adjustments: string[] = [];
   const sessions = (await getPlanForDate(date)).filter((s) => s.status === "planned" && s.kind !== "rest");
   for (const s of sessions) {
+    // A second check-in the same morning doesn't shorten an already-shortened session again;
+    // only a red check-in (swap to recovery or rest) still applies.
+    if ((s.detail as { adjustmentNote?: string } | null)?.adjustmentNote && readiness.status === "yellow") continue;
     const adj = applyReadiness(rowToSession(s), readiness);
     if (!adj.adjusted) continue;
     await db
@@ -322,10 +328,14 @@ const KIND_BY_DISCIPLINE: Record<string, string[]> = {
 export async function matchWorkouts(): Promise<number> {
   const db = getDb();
   const profile = await getProfile();
-  const unmatched = await db.select().from(schema.workouts).where(isNull(schema.workouts.plannedWorkoutId)).orderBy(asc(schema.workouts.startedAt));
+  const rows = await db.select().from(schema.workouts).where(isNull(schema.workouts.plannedWorkoutId)).orderBy(asc(schema.workouts.startedAt));
+  // Within a day, the longest workout claims the planned session first, so a 5-minute warm-up
+  // stacked before a 30-minute ride doesn't "complete" the ride.
+  const dayOf = (w: (typeof rows)[number]) => w.startedAt.toLocaleDateString("en-CA", { timeZone: profile.timezone });
+  const unmatched = [...rows].sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || b.durationSec - a.durationSec);
   let n = 0;
   for (const w of unmatched) {
-    const date = w.startedAt.toLocaleDateString("en-CA", { timeZone: profile.timezone });
+    const date = dayOf(w);
     const kinds = KIND_BY_DISCIPLINE[w.discipline] ?? [];
     const candidates = await db.select().from(schema.plannedWorkouts).where(and(eq(schema.plannedWorkouts.date, date), eq(schema.plannedWorkouts.status, "planned")));
     const match = candidates.find((c) => kinds.includes(c.kind));
@@ -433,8 +443,17 @@ export async function weekStats(ws: string): Promise<WeekStats> {
   const we = addDays(ws, 6);
   const st = await getProgramState();
   const planned = await db.select().from(schema.plannedWorkouts).where(and(gte(schema.plannedWorkouts.date, ws), lte(schema.plannedWorkouts.date, we), ne(schema.plannedWorkouts.kind, "rest"), ne(schema.plannedWorkouts.status, "moved")));
-  const completedIds = planned.filter((p) => p.completedWorkoutId).map((p) => p.completedWorkoutId!);
-  const done = completedIds.length ? await db.select().from(schema.workouts).where(inArray(schema.workouts.id, completedIds)) : [];
+  // Every workout done that week counts toward minutes (a warm-up, an extra walk), by local date.
+  const tz = (await getProfile()).timezone;
+  const done = (
+    await db
+      .select()
+      .from(schema.workouts)
+      .where(and(gte(schema.workouts.startedAt, new Date(`${addDays(ws, -1)}T00:00:00Z`)), lte(schema.workouts.startedAt, new Date(`${addDays(we, 2)}T00:00:00Z`))))
+  ).filter((w) => {
+    const d = w.startedAt.toLocaleDateString("en-CA", { timeZone: tz });
+    return d >= ws && d <= we;
+  });
   const checks = await db.select().from(schema.checkins).where(and(gte(schema.checkins.date, ws), lte(schema.checkins.date, we)));
   const rpes = [...done.map((w) => w.rpe), ...checks.filter((c) => c.kind === "post_workout").map((c) => c.rpe)].filter((x): x is number => x != null);
   const sore = checks.map((c) => c.soreness).filter((x): x is number => x != null);
@@ -473,7 +492,7 @@ export async function weeklyReview(ws: string) {
 
   // Coming back after a break?
   const lastWorkout = (await db.select().from(schema.workouts).orderBy(desc(schema.workouts.startedAt)).limit(1))[0];
-  const daysOff = lastWorkout ? daysBetween(lastWorkout.startedAt.toISOString().slice(0, 10), t) : null;
+  const daysOff = lastWorkout ? daysBetween(todayIn((await getProfile()).timezone, lastWorkout.startedAt), t) : null;
 
   const recent = [];
   for (let i = 3; i >= 0; i--) recent.push(await weekStats(addDays(ws, -7 * i)));

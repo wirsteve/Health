@@ -176,7 +176,8 @@ export async function suggestFromPantry(limit = 8) {
   const pantry = await listPantry();
   const recipes = (await listRecipes()).filter((r) => r.allowed);
   const keys = pantryKeys(pantry);
-  const expiring = pantry.filter((p) => p.expiresOn && p.expiresOn <= addDays(new Date().toISOString().slice(0, 10), 3)).map((p) => p.name.toLowerCase());
+  const soon = addDays(await todayDate(), 3);
+  const expiring = pantry.filter((p) => p.expiresOn && p.expiresOn <= soon).map((p) => p.name.toLowerCase());
   const ranked = rankByPantry(recipes, keys).slice(0, limit * 2);
   return ranked
     .map((r) => ({ slug: r.recipe.slug, title: r.recipe.title, coverage: Math.round(r.coverage * 100), missing: r.missing.map((k) => getIngredient(k)?.name ?? k), usesExpiring: expiring.filter((e) => r.recipe.ingredients.some((i) => i.ingredientKey.includes(e.replace(/\s+/g, "_")))) }))

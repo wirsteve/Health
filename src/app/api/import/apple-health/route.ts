@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { route, HttpError } from "@/server/api";
 import { importExportFile, storeHealthImport } from "@/server/services/health-import";
+import { today } from "@/server/services/profile";
 import { HEALTH_METRIC_KINDS } from "@/integrations/types";
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -37,7 +38,8 @@ const Parsed = z.object({
 export const POST = route(async (req: NextRequest) => {
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
     const p = Parsed.parse(await req.json());
-    return storeHealthImport({ ...p, workouts: p.workouts.map((w) => ({ ...w, startedAt: new Date(w.startedAt) })) });
+    // The export file holds whole days, so a corrected past day replaces what's stored.
+    return storeHealthImport({ ...p, workouts: p.workouts.map((w) => ({ ...w, startedAt: new Date(w.startedAt) })) }, "apple_health", await today());
   }
   const form = await req.formData();
   const file = form.get("file");

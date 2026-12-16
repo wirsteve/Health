@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { setTestEnv, resetDb } from "./helpers";
 
 setTestEnv();
@@ -66,5 +67,34 @@ describe("daily plan from stored data", () => {
     expect(p.checklist.find((c) => c.key === "checkin")?.done).toBe(true);
     if (p.sessionId) expect(["recover", "easier"]).toContain(p.mode);
     expect(p.missing.map((m) => m.text).join(" ")).not.toContain("No check-in yet");
+    // The readiness the check-in applied is stored with it, so the plan reads the same answer later.
+    const [row] = await db.select().from(schema.checkins).where(eq(schema.checkins.date, t));
+    expect(row?.readiness).toBe("red");
+    expect(row?.readinessNote).toBeTruthy();
+    expect((await dailyPlanInput()).checkin).toMatchObject({ readiness: "red", note: row?.readinessNote });
+  });
+
+  it("a short warm-up before a ride doesn't complete the ride; the ride does", async () => {
+    const { getDb, schema } = await import("@/db/client");
+    const { today, getProfile } = await import("@/server/services/profile");
+    const { matchWorkouts } = await import("@/server/services/training");
+    const db = getDb();
+    const t = await today();
+    const tz = (await getProfile()).timezone;
+    await db.delete(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.date, t));
+    const [planned] = await db.insert(schema.plannedWorkouts).values({ date: t, kind: "ride", title: "Easy ride", targetMinutes: 30, intensity: "easy", rpeTarget: "3–4" }).returning();
+    // 7:00 and 7:06 local time.
+    const at = (hm: string) => {
+      const local = new Date(`${t}T${hm}:00`);
+      const offset = new Date(local.toLocaleString("en-US", { timeZone: tz })).getTime() - local.getTime();
+      return new Date(local.getTime() - offset);
+    };
+    const [, ride] = await db.insert(schema.workouts).values([
+      { source: "peloton", startedAt: at("07:00"), durationSec: 300, discipline: "cycling", title: "5 min warm up ride" },
+      { source: "peloton", startedAt: at("07:06"), durationSec: 1800, discipline: "cycling", title: "30 min low impact ride" },
+    ]).returning();
+    await matchWorkouts();
+    const [after] = await db.select().from(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.id, planned!.id));
+    expect(after).toMatchObject({ status: "completed", completedWorkoutId: ride!.id });
   });
 });

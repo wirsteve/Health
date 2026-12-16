@@ -71,7 +71,12 @@ export function activityFactor(occupation: TargetInputs["occupationActivity"], p
   return round(base + exerciseAdd, 3);
 }
 
-export function computeTargets(input: TargetInputs): NutritionTargets {
+/**
+ * `opts.calories` sets the calorie target (for example after the weekly change limit); it is still
+ * held at the floor, and every number derived from calories (range, macros, fiber, limits, deficit)
+ * follows it.
+ */
+export function computeTargets(input: TargetInputs, opts: { calories?: number } = {}): NutritionTargets {
   const rationale: string[] = [];
   const bmr = mifflinStJeor(input.sex, input.weightKg, input.heightCm, input.ageYears);
   const af = activityFactor(input.occupationActivity, input.plannedExerciseMinPerWeek);
@@ -118,7 +123,7 @@ export function computeTargets(input: TargetInputs): NutritionTargets {
   }
 
   const floor = Math.max(CALORIE_FLOOR[input.sex], input.clinician?.caloriesMin ?? 0);
-  let calories = maintenance - deficit;
+  let calories = opts.calories ?? maintenance - deficit;
   if (calories < floor) {
     calories = floor;
     rationale.push(`Calories never go below ${floor} kcal/day without clinician direction, even if that means slower progress.`);

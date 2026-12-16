@@ -110,6 +110,12 @@ export async function currentTargets(date?: string): Promise<TargetsRow | null> 
   }
 }
 
+/** The stored target in effect on a date (without creating one). */
+async function targetAt(date: string): Promise<TargetsRow | null> {
+  const rows = await getDb().select().from(schema.nutritionTargets).where(lte(schema.nutritionTargets.effectiveFrom, date)).orderBy(desc(schema.nutritionTargets.effectiveFrom), desc(schema.nutritionTargets.id)).limit(1);
+  return rows[0] ?? null;
+}
+
 export async function setInitialTargets(date?: string): Promise<TargetsRow> {
   const d = date ?? (await todayDate());
   const t = computeTargets(await targetInputs());
@@ -131,9 +137,13 @@ export async function recalibrateTargets(date?: string) {
   const inputs = await targetInputs();
   inputs.adaptiveMaintenance = adaptive.observedMaintenance ? { kcal: adaptive.observedMaintenance, confidence: adaptive.confidence } : null;
   const proposed = computeTargets(inputs);
-  const limited = limitTargetChange(prev?.calories ?? null, proposed.calories);
-  const finalTargets = { ...proposed, calories: limited.calories };
-  const rationale = [...proposed.rationale, ...adaptive.reasons];
+  // The limit is against the target in effect a week ago, so recalculating several times in one
+  // week (a profile save, a re-run review) can't add up to more than one week's change.
+  const weekAgo = await targetAt(addDays(d, -7));
+  const limited = limitTargetChange(weekAgo?.calories ?? prev?.calories ?? null, proposed.calories);
+  // Rebuilt from the limited calories so the range, macros and deficit match it, and the floor still holds.
+  const finalTargets = limited.limited ? computeTargets(inputs, { calories: limited.calories }) : proposed;
+  const rationale = [...finalTargets.rationale, ...adaptive.reasons];
   if (limited.limited) rationale.push(`The change is limited to 150 kcal this week (proposed ${proposed.calories}); adjustments happen gradually.`);
   const changed = !prev || Math.abs(prev.calories - finalTargets.calories) >= 25 || prev.proteinG !== finalTargets.proteinG || prev.sodiumMaxMg !== finalTargets.sodiumMaxMg;
   if (!changed) return { changed: false, targets: prev!, adaptive };

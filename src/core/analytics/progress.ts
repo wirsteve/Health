@@ -120,7 +120,8 @@ export function weeklyConsistency(planned: PlannedRecord[], workouts: WorkoutRec
   for (let i = weeks - 1; i >= 0; i--) {
     const ws = addDays(thisWeek, -7 * i);
     const we = addDays(ws, 6);
-    const p = planned.filter((x) => x.date >= ws && x.date <= we && x.kind !== "rest");
+    // A moved session is planned again on its new day; counting both would double it.
+    const p = planned.filter((x) => x.date >= ws && x.date <= we && x.kind !== "rest" && x.status !== "moved");
     const w = workouts.filter((x) => x.date >= ws && x.date <= we);
     const completedMinutes = Math.round(w.reduce((a, x) => a + x.durationSec, 0) / 60);
     const plannedMinutes = p.reduce((a, x) => a + x.targetMinutes, 0);
@@ -221,7 +222,9 @@ export function fitnessVerdict(trends: ComparableTrend[], weekly: WeeklyConsiste
   else if (trends.length) out.push("Comparable rides don't show a clear change yet — normal in the first weeks. Fitness gains usually show up after 4–8 weeks of consistent riding.");
   else out.push("Not enough comparable rides yet (need 4+ of the same type and length). Repeating similar classes makes progress easier to see.");
   if (endurance.longestRideMin > 0) out.push(`Longest ride so far: ${endurance.longestRideMin} minutes${endurance.ridesOver30 ? `, with ${endurance.ridesOver30} ${endurance.ridesOver30 === 1 ? "ride" : "rides"} of 30+ minutes` : ""}.`);
-  const recent = weekly.slice(-4);
+  // Finished weeks only: the current week would pull the average down until Sunday.
+  const finished = weekly.length > 1 ? weekly.slice(0, -1) : weekly;
+  const recent = finished.slice(-4);
   const avgMin = recent.length ? Math.round(recent.reduce((a, w) => a + w.aerobicMinutes, 0) / recent.length) : 0;
   out.push(`Recent average: ${avgMin} aerobic minutes per week (guideline: 150).`);
   if (rpeEarly !== null && rpeRecent !== null && rpeRecent < rpeEarly - 0.5) out.push(`Workouts now feel easier (average effort ${rpeEarly.toFixed(1)} → ${rpeRecent.toFixed(1)} out of 10) — another sign of improving fitness.`);

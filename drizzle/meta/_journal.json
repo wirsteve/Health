@@ -57,6 +57,13 @@
       "when": 1797384559187,
       "tag": "0007_lab_results",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797430379476,
+      "tag": "0008_checkin_readiness",
+      "breakpoints": true
     }
   ]
 }
