@@ -300,6 +300,25 @@ export const moveFeedback = pgTable(
   (t) => [uniqueIndex("move_feedback_unique").on(t.plannedWorkoutId, t.exerciseKey), index("move_feedback_date_idx").on(t.date)],
 );
 
+/** Sets logged in a guided workout (D-065): what was actually done, set by set. */
+export const setLogs = pgTable(
+  "set_logs",
+  {
+    id: serial("id").primaryKey(),
+    plannedWorkoutId: integer("planned_workout_id")
+      .notNull()
+      .references(() => plannedWorkouts.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    exerciseKey: text("exercise_key").notNull(),
+    setIndex: integer("set_index").notNull(),
+    reps: integer("reps"),
+    seconds: integer("seconds"),
+    easier: boolean("easier").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("set_logs_unique").on(t.plannedWorkoutId, t.exerciseKey, t.setIndex), index("set_logs_exercise_idx").on(t.exerciseKey, t.date)],
+);
+
 export const workouts = pgTable(
   "workouts",
   {

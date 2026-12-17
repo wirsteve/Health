@@ -71,6 +71,13 @@
       "when": 1797485806603,
       "tag": "0009_obstacles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797486964603,
+      "tag": "0010_set_logs",
+      "breakpoints": true
     }
   ]
 }

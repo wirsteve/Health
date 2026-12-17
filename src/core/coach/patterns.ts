@@ -12,7 +12,7 @@ import { OBSTACLES, type ObstacleKey } from "../training/obstacles";
 export interface PatternInput {
   today: ISODate;
   /** Workouts in the last 8 weeks, in local time. */
-  workouts: Array<{ date: ISODate; time: string; minutes: number; discipline: string; source: string; instructor: string | null; rpe: number | null }>;
+  workouts: Array<{ date: ISODate; /** Local start time, or null when only the day is known (an old manual log). */ time: string | null; minutes: number; discipline: string; source: string; instructor: string | null; rpe: number | null }>;
   /** Planned non-rest sessions before today in the last 8 weeks (moved ones left out). */
   planned: Array<{ date: ISODate; targetMinutes: number; done: boolean; doneMinutes: number | null }>;
   obstacles: Array<{ date: ISODate; reason: string }>;
@@ -65,7 +65,7 @@ const WINDOW_TEXT: Record<string, string> = {
 };
 
 function usualTime(i: PatternInput): Pattern | null {
-  const w = i.workouts.filter((x) => x.minutes >= 5);
+  const w = i.workouts.filter((x): x is typeof x & { time: string } => x.minutes >= 5 && x.time != null);
   if (w.length < PATTERN_MIN.workoutsForTime) return null;
   const by = new Map<string, string[]>();
   for (const x of w) by.set(cueWindow(x.time), [...(by.get(cueWindow(x.time)) ?? []), x.time]);

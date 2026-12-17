@@ -21,7 +21,7 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 ## Later
 
-- Strength set logging with load progression.
+- Dumbbell load progression, if lighter-than-30 lb dumbbells are added to the equipment (reps, time and harder versions cover progression for now; D-065).
 - Peloton strength and yoga classes as alternatives to built-in routines.
 - Off-site backup step.
 - Medications from clinical records: list them, tracked only (no advice), opt-in like labs.
@@ -35,6 +35,7 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 ## Done recently
 
+- Guided workout: one set at a time, rest timer, logged reps feeding the next session (D-065).
 - Coaching memory: what the coach has noticed, with counts, on Training and in the daily plan (D-064).
 - Getting back on track: what got in the way, busy week, workout reminder (D-063).
 - The coach checks in on its own after workouts, in the evening and on Sundays (D-062).

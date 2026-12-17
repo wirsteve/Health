@@ -184,6 +184,40 @@ test("a strength workout asks how each move felt, once the day has come", async 
   expect(r.status()).toBe(400);
 });
 
+test("a guided workout runs set by set, with rest between, and saves everything at the end", async () => {
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgres://coach:coach@localhost:5432/coach_e2e" });
+  await db.connect();
+  const tz = (await db.query<{ timezone: string }>("select timezone from profile limit 1")).rows[0]?.timezone ?? "America/New_York";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  const detail = JSON.stringify({ routineKind: "strength", routineLevel: 1, routineVariant: "B", main: [], warmup: [], cooldown: [], shortOptions: [] });
+  const seeded = await db.query<{ id: number }>("insert into planned_workouts (date, slot, kind, title, target_minutes, intensity, rpe_target, detail) values ($1, 8, 'strength', 'Bodyweight strength B', 12, 'moderate', '5–6', $2) returning id", [today, detail]);
+  await db.end();
+
+  await go(`/training/session/${seeded.rows[0]!.id}`);
+  const g = page.getByRole("region", { name: "Guided workout" });
+  await g.getByRole("button", { name: "Start guided workout" }).click();
+  await expect(g.getByRole("progressbar", { name: "Workout progress" })).toBeVisible();
+  let rested = false;
+  for (let n = 0; n < 60; n++) {
+    if (await g.getByRole("button", { name: "Skip rest" }).isVisible()) {
+      rested = true;
+      await expect(g.getByText(/^Next: /)).toBeVisible();
+      await g.getByRole("button", { name: "Skip rest" }).click();
+      continue;
+    }
+    if (await g.getByRole("button", { name: "Save workout" }).isVisible()) break;
+    if (await g.getByRole("button", { name: "One more rep" }).isVisible()) await g.getByRole("button", { name: "One more rep" }).click();
+    await g.getByRole("button", { name: /^(Set done|Finish)$/ }).click();
+  }
+  expect(rested).toBe(true);
+  await expect(g.getByRole("heading", { name: "Nice work" })).toBeVisible();
+  // One rep over the plan on every set reads as about right, already chosen.
+  await expect(g.getByRole("group", { name: /^How did .+ feel\?$/ }).first().getByRole("button", { name: "About right" })).toHaveAttribute("aria-pressed", "true");
+  await g.getByRole("button", { name: /^5,/ }).click();
+  await g.getByRole("button", { name: "Save workout" }).click();
+  await expect(g.getByRole("status")).toContainText(/Saved: \d+ minutes?, \d+ sets/);
+});
+
 test("a missed workout asks what got in the way, and the answer offers a next step", async () => {
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgres://coach:coach@localhost:5432/coach_e2e" });
   await db.connect();

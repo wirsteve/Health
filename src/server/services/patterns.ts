@@ -37,7 +37,8 @@ export async function patternsInput(date?: string) {
   const workouts = ws
     .map((w) => ({ ...local(w.startedAt), w }))
     .filter((x) => x.day >= from && x.day <= t)
-    .map(({ day, time, w }) => ({ date: day, time, minutes: Math.round(w.durationSec / 60), discipline: w.discipline, source: w.source, instructor: w.instructor, rpe: w.rpe }));
+    // Manual logs from before D-065 were stored at noon UTC with no real time.
+    .map(({ day, time, w }) => ({ date: day, time: w.source === "manual" && w.startedAt.toISOString().endsWith("T12:00:00.000Z") ? null : time, minutes: Math.round(w.durationSec / 60), discipline: w.discipline, source: w.source, instructor: w.instructor, rpe: w.rpe }));
   const minutesById = new Map(ws.map((w) => [w.id, Math.round(w.durationSec / 60)]));
   const minutesByDay = new Map<string, number>();
   for (const w of workouts) minutesByDay.set(w.date, (minutesByDay.get(w.date) ?? 0) + w.minutes);

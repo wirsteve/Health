@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Workouts logged by hand for today now keep the time you logged them, instead of a placeholder time.
 - Peloton rides that arrive through Apple Health are no longer dropped while the Peloton sign-in needs renewing; they're only left to the Peloton sync while that sync works.
 - A poor morning check-in on a rest day now says rest and recover, without a step goal (D-061).
 - The check-in's effect on the day is saved with it, so the plan doesn't change later in the day; a second check-in no longer eases the same workout twice; an eased workout shows the easier effort range and talk test (D-061).
@@ -32,6 +33,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Health numbers from several sources are now combined the same way everywhere: resting heart rate and HRV no longer take the higher of two readings, a partial re-send can't shrink a day's steps, a nearly empty day (under 100 steps, 0 food calories) counts as no data rather than zero, and nights are dated by the morning you wake. The data check warns if Health Auto Export is set to send days in pieces (D-058).
 
 ### Added
+
+- Do it with me: strength and stretching sessions can be followed one set at a time, with what to do, one thing to think about, what you did last time, the easier version a tap away and a rest timer that runs by itself. Log reps as you go; at the end they pre-fill how each move felt (you can change it), and one save records the workout and sets up the next session (D-065).
 
 - The coach now learns from your own records: Training → What I've noticed shows when you usually work out, days that slip, sessions that run shorter than planned, what usually gets in the way, workouts that feel too hard, moves that keep feeling too hard and a favourite instructor. Each says how many workouts it's based on, may suggest a change you can make, and can be marked "Not right". A slipping weekday or hard-feeling workouts add a reason to that day's plan (D-064).
 

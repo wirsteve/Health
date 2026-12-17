@@ -6,7 +6,7 @@ import { listLabs } from "./labs";
 /** Full export of everything the app stores about the user (credentials excluded). */
 export async function exportAll() {
   const db = getDb();
-  const [profile, weights, checkins, metrics, program, planned, moveFeedback, workouts, targets, foods, foodLogs, favorites, water, recipes, mealPlans, pantry, grocery, coach, memories, decisions, briefings, notifications, integrations] = await Promise.all([
+  const [profile, weights, checkins, metrics, program, planned, moveFeedback, setLogs, obstacles, workouts, targets, foods, foodLogs, favorites, water, recipes, mealPlans, pantry, grocery, coach, memories, decisions, briefings, notifications, integrations] = await Promise.all([
     db.select().from(schema.profile),
     db.select().from(schema.weightEntries),
     db.select().from(schema.checkins),
@@ -14,6 +14,8 @@ export async function exportAll() {
     db.select().from(schema.programState),
     db.select().from(schema.plannedWorkouts),
     db.select().from(schema.moveFeedback),
+    db.select().from(schema.setLogs),
+    db.select().from(schema.obstacles),
     db.select().from(schema.workouts),
     db.select().from(schema.nutritionTargets),
     db.select().from(schema.foods),
@@ -47,6 +49,8 @@ export async function exportAll() {
     program: program[0] ?? null,
     plannedWorkouts: planned,
     moveFeedback,
+    setLogs,
+    obstacles,
     workouts,
     nutritionTargets: targets,
     foods,
@@ -94,6 +98,8 @@ export async function deleteData(scope: DeleteScope) {
     }
     if (scope === "training" || scope === "everything") {
       await del(schema.moveFeedback);
+      await del(schema.setLogs);
+      await del(schema.obstacles);
       await del(schema.plannedWorkouts);
       await del(schema.workouts);
       await del(schema.programState);

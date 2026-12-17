@@ -351,13 +351,18 @@ export async function matchWorkouts(): Promise<number> {
 
 export async function logManualWorkout(input: { date?: string; plannedWorkoutId?: number | null; discipline: string; minutes: number; title?: string; rpe?: number | null; notes?: string | null; totalOutputKj?: number | null; avgHr?: number | null; distanceKm?: number | null }) {
   const db = getDb();
-  const date = input.date ?? (await todayDate());
+  const t = await todayDate();
+  const date = input.date ?? t;
+  // Logged today: it just finished, so it started about `minutes` ago. An earlier day keeps only the date.
+  // (Kept on today's date, so a workout logged just after midnight still counts for today.)
+  const began = new Date(Date.now() - Math.round(input.minutes * 60_000));
+  const startedAt = date !== t ? new Date(`${date}T12:00:00Z`) : todayIn((await getProfile()).timezone, began) === t ? began : new Date();
   const [w] = await db
     .insert(schema.workouts)
     .values({
       source: "manual",
       externalId: null,
-      startedAt: new Date(`${date}T12:00:00Z`),
+      startedAt,
       durationSec: Math.round(input.minutes * 60),
       discipline: input.discipline,
       title: input.title ?? null,

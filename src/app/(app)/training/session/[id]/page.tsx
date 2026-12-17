@@ -13,6 +13,9 @@ import { feelsFor, learnedMoves, routinesForPlanned } from "@/server/services/tr
 import { MoveDemo } from "@/components/move-demo";
 import { MoveFeel } from "@/components/move-feel";
 import type { Feel } from "@/core/training/move-feel";
+import { GuidedWorkout } from "@/components/guided-workout";
+import { guidedSteps } from "@/core/training/guided";
+import { lastTimeFor } from "@/server/services/guided";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +111,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const safety = await getSafetyStatus();
   const [r, learned, answers, now] = await Promise.all([routinesForPlanned(row), learnedMoves(row.date), feelsFor(row.id), today()]);
   const feel: FeelProps | undefined = r.main?.kind === "strength" && row.date <= now && !safety.hold ? { plannedId: row.id, answers, notes: r.feelNotes } : undefined;
+  // The guided workout (D-065): today's (or a missed earlier) session that isn't done yet.
+  const steps = !safety.hold && row.date <= now && row.status === "planned" && r.main ? guidedSteps(r) : [];
+  const lastTime = steps.length ? await lastTimeFor([...new Set(steps.map((x) => x.exerciseKey))], row.date) : {};
 
   return (
     <div className="space-y-5 pt-4">
@@ -121,6 +127,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       ) : (
         <WorkoutHero s={s} primary guided />
       )}
+      {steps.length > 0 && <GuidedWorkout plannedId={row.id} steps={steps} lastTime={lastTime} />}
       {r.warmup && <Routine r={r.warmup} label="Warm-up" learned={learned} />}
       {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} learned={learned} feel={feel} />}
       {r.cooldown && <Routine r={r.cooldown} label="Cool-down" learned={learned} />}
