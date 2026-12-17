@@ -4,13 +4,13 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
-Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on Today (D-059) and a security and correctness audit (D-060, D-061) are done.
+Phase: intelligent personal coaching. Data integrity (D-058), the daily plan (D-059), the audit (D-060, D-061) and the personal-trainer set (D-062 to D-066) are done: the coach checks in on its own, asks what got in the way after a miss, learns patterns from his records, guides a workout set by set and reads the week on Sunday.
 
-1. **Proactive coaching**: done for after-workout, evening and weekly (D-062); the Sunday review opens with the coach's verdict, streak and one focus (D-066). Still to do: a monthly review.
-2. **Getting back on track**: done (D-063): one-tap reasons for a missed workout, busy week, workout reminder at a chosen time.
-3. **Coaching memory**: first version done (D-064): counted patterns on Training, one reason in the daily plan, dismissable. Still to do: food favourites and habits that stuck, outcomes of past recommendations, preferring a favourite instructor in class picks.
-   Original scope: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
-4. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
+1. **Watch the trainer features on real data.** Workouts from Apple Health were still missing at the last check (see Blocked). Once rides arrive, check the after-workout note, the missed-workout card and "What I've noticed" on his real history, and tune thresholds if a pattern reads wrong.
+2. **Proactive coaching**: a monthly review (trend weight, minutes per week, streak, the patterns that changed).
+3. **Coaching memory, next**: food favourites and habits that stuck, outcomes of past suggestions, preferring a favourite instructor in class picks.
+4. **Guided workout, next**: a guided version of the Peloton ride days (warm-up, the class link, cool-down, rating), and a spoken cue option.
+5. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
 
 ## Next
 
