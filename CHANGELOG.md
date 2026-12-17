@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Peloton rides that arrive through Apple Health are no longer dropped while the Peloton sign-in needs renewing; they're only left to the Peloton sync while that sync works.
 - A poor morning check-in on a rest day now says rest and recover, without a step goal (D-061).
 - The check-in's effect on the day is saved with it, so the plan doesn't change later in the day; a second check-in no longer eases the same workout twice; an eased workout shows the easier effort range and talk test (D-061).
 - A short warm-up ride before a longer one no longer counts as the planned ride; the longer ride does (D-061).

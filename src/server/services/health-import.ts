@@ -49,7 +49,9 @@ export async function storeHealthImport(r: HealthImportResult, source = "apple_h
   const near = (d: Date) => known.some((p) => Math.abs(p.s.getTime() - d.getTime()) < 10 * 60 * 1000);
   // With the Peloton connection on, its sync brings these rides with richer data (output, class); without it,
   // Apple Health is the only way they arrive. A later Peloton sync upgrades these rows in place (upsertWorkouts).
-  const pelotonOn = (await getIntegration("peloton"))?.enabled ?? false;
+  // Only while that sync actually works: a lapsed Peloton sign-in must not also drop the Apple Health copy.
+  const peloton = await getIntegration("peloton");
+  const pelotonOn = (peloton?.enabled ?? false) && peloton?.status === "connected";
   for (const w of r.workouts) {
     if ((pelotonOn && /peloton/i.test(w.sourceName ?? "")) || near(w.startedAt)) continue; // avoid double counting
     const res = await db

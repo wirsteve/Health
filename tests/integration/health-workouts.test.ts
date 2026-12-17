@@ -81,4 +81,12 @@ describe("workouts from Apple Health (hosted)", () => {
     const walks = (await getDb().select().from(schema.workouts)).filter((w) => w.discipline === "walking");
     expect(walks).toHaveLength(1);
   });
+
+  it("keeps Peloton rides from Apple Health when the Peloton sign-in has lapsed", async () => {
+    const { ingestJson } = await import("@/server/services/health-import");
+    const { upsertIntegration } = await import("@/server/services/integrations");
+    await upsertIntegration("peloton", { enabled: true, status: "reauth_required" });
+    const r = await ingestJson({ data: { workouts: [{ id: "w-4", name: "Indoor Cycling", start: "2026-12-03 12:00:00 +0000", duration: 1200, source: { name: "Peloton" } }] } }, "2026-12-15");
+    expect(r.workouts).toBe(1);
+  });
 });
