@@ -78,7 +78,7 @@ message ──► symptoms.assessText()           deterministic red-flag check
               reply (+ action buttons the user confirms)
 ```
 
-Briefings (morning, post-workout, evening, Sunday review) follow the same pattern. The worker's `tick` job decides which are due in the user's timezone and respects quiet hours and notification permissions.
+Briefings (morning, post-workout, evening, Sunday review) follow the same pattern. `dueBriefings` decides which are due in the user's timezone (`core/coach/check-ins.ts`) and claims each in `app_settings` so it is sent once; `notify` respects quiet hours and notification permissions. On Vercel, where one scheduled run a day is allowed, `jobs.ts heartbeat` runs after every Apple Health send and every Today load (D-062); the worker's `tick` does the same where a worker runs.
 
 ## Training engine
 

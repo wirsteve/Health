@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays, reviewWeekStart, weekdayName, weekStart as mondayOf, localTimeIn } from "@/core/dates";
 import { GLOSSARY } from "@/core/training/glossary";
@@ -19,7 +19,9 @@ import { getClassById } from "./classes";
 import { getPermissions } from "./integrations";
 import { notify } from "./notify";
 import { listDecisions } from "./decisions";
-import { todaysPlan } from "./daily-plan";
+import { dailyPlanInput, todaysPlan } from "./daily-plan";
+import { dailyPlan } from "@/core/coach/daily-plan";
+import { dueCheckIns, eveningWrap, postWorkoutNote, type Tomorrow } from "@/core/coach/check-ins";
 
 export type BriefingKind = "morning" | "evening" | "weekly" | "post_workout";
 
@@ -200,7 +202,15 @@ export async function postWorkoutBriefing(workoutId: number) {
     } else lines.push(`Output ${Math.round(w.totalOutputKj)} kJ. This is your first ${familyLabel(key)} — it becomes your baseline.`);
     if (w.avgHr && prevHr && w.avgOutputW) lines.push(`Average heart rate ${Math.round(w.avgHr)} bpm (recent similar rides: ${Math.round(prevHr)}).`);
   }
-  lines.push("Output isn't the goal at this stage — finishing at the right effort is. Compare only similar classes.");
+  if (w.discipline === "cycling" && w.totalOutputKj != null) lines.push("Output isn't the goal at this stage; finishing at the right effort is. Compare only similar classes.");
+  const planned = w.plannedWorkoutId ? (await db.select().from(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.id, w.plannedWorkoutId)))[0] : undefined;
+  const message = postWorkoutNote({
+    workout: { title: w.title ?? w.discipline, minutes: Math.round(w.durationSec / 60), source: w.source },
+    planned: planned ? { title: planned.title, minutes: planned.targetMinutes } : null,
+    comparison: lines,
+    tomorrow: await tomorrowOf(d),
+    rated: w.rpe != null,
+  });
   const content = {
     workoutId: w.id,
     date: d,
@@ -210,32 +220,58 @@ export async function postWorkoutBriefing(workoutId: number) {
     discipline: w.discipline,
     metrics: { totalOutputKj: w.totalOutputKj, avgOutputW: w.avgOutputW, avgCadence: w.avgCadence, avgResistance: w.avgResistance, avgHr: w.avgHr, distanceKm: w.distanceKm, caloriesEst: w.caloriesEst },
     comparison: { label: familyLabel(key), count: comparable.length, lines },
+    lines: message.lines,
     askRpe: w.rpe == null,
     note: "Calories shown by Peloton are estimates and are not added back to your food targets.",
   };
   await save(d, "post_workout", content);
-  if (w.rpe == null) await notify({ kind: "post_workout", title: "Nice work! 2 quick questions", body: `How hard was "${w.title ?? "your workout"}" (1–10), and any soreness?`, url: `/training?rate=${w.id}` });
+  await notify({ kind: "post_workout", title: message.title, body: message.body, url: w.rpe == null ? `/training?rate=${w.id}` : "/today" });
   return content;
+}
+
+/** The main session planned for the day after `d` (null on a rest day). */
+async function tomorrowOf(d: string): Promise<Tomorrow> {
+  const rows = await getPlanForDate(addDays(d, 1));
+  const main = rows.find((r) => r.kind !== "rest" && r.status === "planned");
+  return main ? { title: main.title, minutes: main.targetMinutes } : { title: null, minutes: null };
+}
+
+/**
+ * Write the post-workout note for workouts that just arrived. A history fill or a first Peloton sync
+ * brings months of workouts at once; only ones from the last 12 hours get a note and a notification.
+ */
+export async function noteNewWorkouts(ids: number[], now = new Date()) {
+  if (!ids.length) return 0;
+  const rows = await getDb().select({ id: schema.workouts.id, startedAt: schema.workouts.startedAt, durationSec: schema.workouts.durationSec }).from(schema.workouts).where(inArray(schema.workouts.id, ids));
+  const recent = rows.filter((r) => now.getTime() - (r.startedAt.getTime() + r.durationSec * 1000) < 12 * 3600 * 1000).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  for (const r of recent) await postWorkoutBriefing(r.id);
+  return recent.length;
 }
 
 export async function eveningReview(date?: string) {
   const d = date ?? (await todayDate());
-  const planned = await getPlanForDate(d);
-  const sessions = await Promise.all(planned.map(sessionView));
+  const profile = await getProfile();
+  const input = await dailyPlanInput(d);
+  const plan = dailyPlan(input);
   const day = await daySummary(d, 21);
+  const { hour, minute } = localTimeIn(profile.timezone);
+  const message = eveningWrap({
+    date: d,
+    plan,
+    tomorrow: await tomorrowOf(d),
+    sleep: { avg7: input.sleep.avg7, nights7: input.sleep.nights7 },
+    doneToday: input.recent.doneToday,
+    now: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+  });
   const tomorrow = await Promise.all((await getPlanForDate(addDays(d, 1))).map(sessionView));
-  const done = sessions.filter((s) => s.status === "completed");
-  const missed = sessions.filter((s) => s.status === "planned" && s.kind !== "rest");
-  const lines: string[] = [];
-  if (done.length) lines.push(`Done today: ${done.map((s) => s.title).join(", ")}. 👏`);
-  if (missed.length) lines.push(`Not done: ${missed.map((s) => s.title).join(", ")}. No problem — the plan will adjust; there's no need to make it up.`);
-  if (!done.length && !missed.length) lines.push("Rest day. Recovery is training too.");
   const content: Record<string, unknown> = {
     date: d,
-    lines,
-    nutrition: { totals: day.totals, targets: day.targets ? { calories: day.targets.calories, proteinG: day.targets.proteinG, fiberG: day.targets.fiberG, sodiumMaxMg: day.targets.sodiumMaxMg } : null, mealsLogged: day.mealsLogged, advice: day.advice.slice(0, 3), estimatedShare: day.totals.estimatedShare },
-    tomorrow: tomorrow.map((t) => ({ title: t.title, kind: t.kind, minutes: t.minutes })),
-    prompts: ["Log anything you haven't yet (a rough description is fine).", "Aim for lights-out at a consistent time — sleep drives energy and appetite."],
+    lines: message.lines,
+    message: { title: message.title, body: message.body },
+    checklist: plan.checklist.map((c) => ({ label: c.label, done: c.done })),
+    evidence: message.evidence,
+    nutrition: { totals: day.totals, targets: day.targets ? { calories: day.targets.calories, proteinG: day.targets.proteinG, fiberG: day.targets.fiberG, sodiumMaxMg: day.targets.sodiumMaxMg } : null, mealsLogged: day.mealsLogged, advice: day.mealsLogged.length ? day.advice.slice(0, 3) : [], estimatedShare: day.totals.estimatedShare },
+    tomorrow: tomorrow.filter((t) => t.kind !== "rest").map((t) => ({ title: t.title, kind: t.kind, minutes: t.minutes })),
   };
   content.coachNote = await coachNote("evening", content);
   return save(d, "evening", content);
@@ -283,32 +319,47 @@ export async function weeklyBriefing(date?: string) {
   return content;
 }
 
-/** Called by the worker every few minutes: fires briefings at the user's configured local times. */
+/** Mark a scheduled check-in as started; false if another request already did (so nothing is sent twice). */
+async function claim(key: string) {
+  const rows = await getDb().insert(schema.appSettings).values({ key: `ran:${key}`, value: new Date().toISOString() }).onConflictDoNothing().returning({ key: schema.appSettings.key });
+  return rows.length > 0;
+}
+async function release(key: string) {
+  await getDb().delete(schema.appSettings).where(eq(schema.appSettings.key, `ran:${key}`));
+}
+
+/**
+ * Send the check-ins that are due (core/coach/check-ins.ts dueCheckIns). Called whenever something wakes
+ * the coach: an Apple Health send, opening the app, the daily scheduled run or the worker (D-062).
+ * A check-in already made (for example by opening Today) is not sent again.
+ */
 export async function dueBriefings(now = new Date()) {
   const profile = await getProfile();
   if (!profile.onboardingCompletedAt) return [];
-  const tz = profile.timezone;
-  const { hour, minute, weekday } = localTimeIn(tz, now);
+  const { hour, minute, weekday } = localTimeIn(profile.timezone, now);
   const hhmm = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
   const d = await todayDate();
-  const prefs = profile.notificationPrefs;
   const fired: string[] = [];
-  if (hhmm >= prefs.morningTime && !(await getBriefing(d, "morning"))) {
-    await morningBriefing(d);
-    // The push says what Today says: the daily plan's headline and its first reason (D-059).
-    const plan = await todaysPlan(d);
-    await notify({ kind: "morning", title: plan.headline, body: (plan.why[0] ?? "Open Today for the plan.").slice(0, 160), url: "/today" });
-    fired.push("morning");
-  }
-  if (hhmm >= prefs.eveningTime && !(await getBriefing(d, "evening"))) {
-    await eveningReview(d);
-    const logs = await logsForDate(d);
-    await notify({ kind: "evening", title: "Evening check-in", body: logs.length ? "Quick look at today and tomorrow's plan." : "Nothing logged today — a rough description of your meals is enough.", url: "/today?briefing=evening" });
-    fired.push("evening");
-  }
-  if (weekday === prefs.weeklyDay && hhmm >= prefs.weeklyTime && !(await getBriefing(d, "weekly"))) {
-    await weeklyBriefing(d);
-    fired.push("weekly");
+  for (const due of dueCheckIns(profile.notificationPrefs, d, hhmm, weekday, addDays)) {
+    if (await getBriefing(due.date, due.kind)) continue;
+    const key = `${due.kind}:${due.date}`;
+    if (!(await claim(key))) continue;
+    try {
+      if (due.kind === "morning") {
+        await morningBriefing(due.date);
+        // The push says what Today says: the daily plan's headline and its first reason (D-059).
+        const plan = await todaysPlan(due.date);
+        await notify({ kind: "morning", title: plan.headline, body: (plan.why[0] ?? "Open Today for the plan.").slice(0, 160), url: "/today" });
+      } else if (due.kind === "evening") {
+        const c = await eveningReview(due.date);
+        const m = c.message as { title: string; body: string };
+        await notify({ kind: "evening", title: m.title, body: m.body, url: "/today?briefing=evening" });
+      } else await weeklyBriefing(due.date);
+      fired.push(due.kind);
+    } catch (e) {
+      await release(key);
+      throw e;
+    }
   }
   return fired;
 }

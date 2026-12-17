@@ -1,9 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { ingestJson } from "@/server/services/health-import";
 import { healthKeyMatches, healthLinkStatus } from "@/server/services/health-link";
 import { getPermissions } from "@/server/services/integrations";
 import { today } from "@/server/services/profile";
 import { isDatabaseError, safeErrorMessage } from "@/server/errors";
+import { noteNewWorkouts } from "@/server/services/briefings";
+import { heartbeat } from "@/server/services/jobs";
 
 /**
  * Token-authenticated endpoint for Apple Health data: an iPhone Shortcut (flat
@@ -37,7 +39,16 @@ export async function POST(req: NextRequest) {
   if (!(await healthKeyMatches(got))) return NextResponse.json({ error: "unauthorized: the key is missing or wrong. Copy it again from Settings, Apple Health." }, { status: 401 });
   if (!(await getPermissions("apple_health")).ingest) return NextResponse.json({ error: "Ingest disabled in Settings" }, { status: 403 });
   try {
-    const result = await ingestJson(payload, await today(), req.headers.get("automation-period"));
+    const { newWorkoutIds, ...result } = await ingestJson(payload, await today(), req.headers.get("automation-period"));
+    // Health Auto Export sends every hour, so each send is also the coach's chance to check in (D-062).
+    after(async () => {
+      try {
+        await noteNewWorkouts(newWorkoutIds);
+        await heartbeat();
+      } catch (e) {
+        console.error("[ingest] check-ins failed:", safeErrorMessage(e));
+      }
+    });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     if (isDatabaseError(e)) {

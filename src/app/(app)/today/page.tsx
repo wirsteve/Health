@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { WorkoutHero, type SessionVM } from "@/components/workout-hero";
 import { MorningCheckin, RateWorkout, SafetyHold } from "@/components/checkin";
 import { Meter } from "@/components/meter";
-import { BriefingPanel, GenerateBriefing } from "@/components/briefing-panel";
+import { BriefingPanel, GenerateBriefing, WorkoutNote } from "@/components/briefing-panel";
+import { heartbeat } from "@/server/services/jobs";
+import { safeErrorMessage } from "@/server/errors";
+import { localTimeIn } from "@/core/dates";
 import { getBriefing, latestBriefing, morningBriefing, sessionView } from "@/server/services/briefings";
 import { getPlanForDate, latestCheckin, recentWorkouts } from "@/server/services/training";
 import { daySummary } from "@/server/services/nutrition";
@@ -39,6 +43,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const sessions = (await Promise.all(planned.map(sessionView))) as unknown as SessionVM[];
   const unrated = recent.find((w) => w.rpe == null && isWithinHours(w.startedAt, 36));
   const extra = which === "weekly" || which === "evening" ? await latestBriefing(which) : null;
+  // After the evening time, today's wrap-up leads the page; a workout note shows the day it happened (D-062).
+  const { hour, minute } = localTimeIn(profile.timezone);
+  const evening = !which && `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` >= profile.notificationPrefs.eveningTime ? await getBriefing(date, "evening") : null;
+  const workoutNote = await getBriefing(date, "post_workout");
+  // Opening the app is one of the moments the coach can catch up on check-ins that are due.
+  after(() => heartbeat().then(() => undefined, (e) => console.error("[today] check-ins failed:", safeErrorMessage(e))));
   const t = day.targets;
 
   return (
@@ -52,6 +62,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <GenerateBriefing kind={which} />
           </section>
         )}
+        {evening && <BriefingPanel kind="evening" date={date} content={evening} />}
         {safety.hold && <SafetyHold reason={safety.holdReason} />}
         {!safety.hold && <TodayPlanCard plan={plan} />}
         {!checkin && !safety.hold && (
@@ -60,6 +71,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         {unrated && <RateWorkout workout={{ id: unrated.id, title: unrated.title ?? unrated.discipline, minutes: Math.round(unrated.durationSec / 60) }} />}
+        {workoutNote && <WorkoutNote content={workoutNote} />}
         <PlanChecklist plan={plan} />
 
         {!safety.hold && sessions.some((s) => s.kind !== "rest") && (

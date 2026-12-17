@@ -45,6 +45,7 @@ export async function storeHealthImport(r: HealthImportResult, source = "apple_h
       });
   }
   let workouts = 0;
+  const newWorkoutIds: number[] = [];
   const known = await db.select({ s: schema.workouts.startedAt }).from(schema.workouts);
   const near = (d: Date) => known.some((p) => Math.abs(p.s.getTime() - d.getTime()) < 10 * 60 * 1000);
   // With the Peloton connection on, its sync brings these rides with richer data (output, class); without it,
@@ -60,13 +61,14 @@ export async function storeHealthImport(r: HealthImportResult, source = "apple_h
       .onConflictDoNothing()
       .returning({ id: schema.workouts.id });
     workouts += res.length;
+    newWorkoutIds.push(...res.map((x) => x.id));
     if (res.length) known.push({ s: w.startedAt });
   }
   await matchWorkouts();
   // A send reaching back past the last week is a history fill (Manual Upload or the export file): stop asking for one.
   if (isHistorySend([...r.weights.map((w) => w.date), ...r.metrics.map((m) => m.date)], await profileToday())) await markHistorySent();
   await audit("health.import", { source, weights, metrics: r.metrics.length, workouts });
-  return { weights, metrics: r.metrics.length, workouts, stats: r.stats };
+  return { weights, metrics: r.metrics.length, workouts, newWorkoutIds, stats: r.stats };
 }
 
 export async function importExportFile(buf: Buffer, isZip: boolean) {

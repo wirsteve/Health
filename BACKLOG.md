@@ -6,7 +6,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on Today (D-059) and a security and correctness audit (D-060, D-061) are done.
 
-1. **Proactive coaching**: post-workout note (from the workout that arrives through Apple Health), evening wrap-up from the plan's checklist, weekly and monthly reviews built on the daily plan; Vercel's free cron allows one daily job, so generate on open and on ingest; quiet hours, de-duplication, settings.
+1. **Proactive coaching**: done for after-workout, evening and weekly (D-062). Still to do: a monthly review; the Sunday review rebuilt on the daily plan's language.
 2. **Coaching memory**: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
 3. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
 

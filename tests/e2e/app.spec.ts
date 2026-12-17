@@ -149,10 +149,11 @@ test("Today shows a planned workout, check-in adapts it, demo classes are labell
 });
 
 test("a strength workout asks how each move felt, once the day has come", async () => {
-  // Seed a strength session for today (the server's time zone), so the answer path runs whatever the weekday.
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  // Seed a strength session for today in the profile's time zone, so the answer path runs whatever the weekday and hour.
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgres://coach:coach@localhost:5432/coach_e2e" });
   await db.connect();
+  const tz = (await db.query<{ timezone: string }>("select timezone from profile limit 1")).rows[0]?.timezone ?? "America/New_York";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const detail = JSON.stringify({ routineKind: "strength", routineLevel: 1, routineVariant: "A", main: [], warmup: [], cooldown: [], shortOptions: [] });
   const seeded = await db.query<{ id: number }>(
     "insert into planned_workouts (date, slot, kind, title, target_minutes, intensity, rpe_target, detail) values ($1, 5, 'strength', 'Bodyweight strength A', 12, 'moderate', '5–6', $2) returning id",

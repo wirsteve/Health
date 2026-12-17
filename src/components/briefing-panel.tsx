@@ -93,7 +93,7 @@ function Evening({ c }: { c: Content }) {
           {a}
         </p>
       ))}
-      {arr<{ title: string; minutes: number }>(c.tomorrow).length > 0 && (
+      {arr<{ title: string; minutes: number }>(c.tomorrow).length > 0 && !arr<string>(c.lines).some((l) => l.startsWith("Tomorrow")) && (
         <p>
           Tomorrow:{" "}
           {arr<{ title: string; minutes: number }>(c.tomorrow)
@@ -121,5 +121,21 @@ export function GenerateBriefing({ kind }: { kind: "weekly" | "evening" }) {
     >
       {busy ? "Preparing…" : kind === "weekly" ? "Run the weekly review now" : "Run the evening review now"}
     </button>
+  );
+}
+
+/** The coach's note after a workout (D-062), shown on Today the day it happened. */
+export function WorkoutNote({ content }: { content: Content }) {
+  const lines = arr<string>(content.lines);
+  if (!lines.length) return null;
+  return (
+    <section className="rounded-lg bg-paper p-4" aria-label="After your workout">
+      <h2 className="text-[1.3rem]">After your workout</h2>
+      <div className="mt-2 space-y-2 text-[15px]">
+        {lines.map((l) => (
+          <p key={l}>{l}</p>
+        ))}
+      </div>
+    </section>
   );
 }

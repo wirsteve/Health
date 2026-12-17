@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { route, body } from "@/server/api";
 import { connectWithPassword, connectWithToken, disconnect, syncWorkouts, refreshCatalog, pushStack, importCsv, pelotonStatus } from "@/server/services/peloton";
-import { postWorkoutBriefing } from "@/server/services/briefings";
+import { noteNewWorkouts } from "@/server/services/briefings";
 import { rateLimit } from "@/server/rate-limit";
 import { HttpError } from "@/server/api";
 
@@ -30,7 +30,7 @@ export const POST = route(async (req) => {
       return { ok: true };
     case "sync": {
       const r = await syncWorkouts();
-      if (r.ok) for (const id of r.newWorkoutIds) await postWorkoutBriefing(id);
+      if (r.ok) await noteNewWorkouts(r.newWorkoutIds);
       return r;
     }
     case "catalog":
