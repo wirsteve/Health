@@ -21,7 +21,7 @@ import { notify } from "./notify";
 import { listDecisions } from "./decisions";
 import { dailyPlanInput, todaysPlan } from "./daily-plan";
 import { dailyPlan } from "@/core/coach/daily-plan";
-import { dueCheckIns, eveningWrap, postWorkoutNote, type Tomorrow } from "@/core/coach/check-ins";
+import { dueCheckIns, eveningWrap, postWorkoutNote, reminderDue, type Tomorrow } from "@/core/coach/check-ins";
 
 export type BriefingKind = "morning" | "evening" | "weekly" | "post_workout";
 
@@ -359,6 +359,16 @@ export async function dueBriefings(now = new Date()) {
     } catch (e) {
       await release(key);
       throw e;
+    }
+  }
+  // The workout reminder at the time he picked (D-063), only while today's workout is still to do.
+  const cue = profile.schedule.workoutCue;
+  if (cue && reminderDue(cue.time, hhmm)) {
+    const plan = await todaysPlan(d);
+    const workout = plan.checklist.find((c) => c.key === "workout");
+    if ((plan.mode === "train" || plan.mode === "easier") && workout && !workout.done && (await claim(`reminder:${d}`))) {
+      await notify({ kind: "reminder", title: `Time for ${workout.label.toLowerCase()}`, body: (plan.shorter ?? plan.headline).slice(0, 160), url: "/today" });
+      fired.push("reminder");
     }
   }
   return fired;

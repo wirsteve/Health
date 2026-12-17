@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { WeekActions, LogWorkout, PelotonSync } from "@/components/training-actions";
 import { RateWorkout } from "@/components/checkin";
+import { BusyWeekButton, CuePicker } from "@/components/back-on-track";
 import { getWeek, getProgramState, recentWorkouts } from "@/server/services/training";
 import { pelotonStatus } from "@/server/services/peloton";
 import { getPermissions } from "@/server/services/integrations";
@@ -22,7 +23,9 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const ws = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? mondayOf(sp.week) : mondayOf(t);
   const [week, st, recent, peloton, safety, decisions] = await Promise.all([getWeek(ws), getProgramState(), recentWorkouts(28), pelotonStatus(), getSafetyStatus(), listDecisions(8)]);
   const stackPerm = await getPermissions("peloton");
-  const timeZone = (await getProfile()).timezone;
+  const profile = await getProfile();
+  const timeZone = profile.timezone;
+  const busyWeek = profile.schedule.busyWeekOf === mondayOf(t);
   const level = getLevel(st.level);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const byDay = new Map(days.map((d) => [d, week.sessions.filter((s) => s.date === d && s.status !== "moved")]));
@@ -105,6 +108,28 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
         </ol>
 
         {ws === mondayOf(t) && <WeekActions />}
+
+        {ws === mondayOf(t) && !safety.hold && (
+          <section aria-labelledby="fit-title">
+            <h2 id="fit-title" className="section-title">
+              Fitting it in
+            </h2>
+            <div className="space-y-4 rounded-lg bg-paper p-4 text-[15px]">
+              <div className="space-y-2">
+                <p className="text-slate">
+                  {busyWeek
+                    ? `This is a busy week: every session is cut to ${profile.schedule.busyDayMinutes} minutes or less. Next week goes back to normal by itself.`
+                    : `A rough week? Cut every remaining session to ${profile.schedule.busyDayMinutes} minutes. Short sessions keep the habit going, and nothing piles up.`}
+                </p>
+                <BusyWeekButton on={busyWeek} minutes={profile.schedule.busyDayMinutes} quiet />
+              </div>
+              <div className="space-y-2">
+                <p className="text-slate">When does your workout usually fit? The coach sends one reminder then, only on days it&apos;s still to do.</p>
+                <CuePicker current={profile.schedule.workoutCue ?? null} />
+              </div>
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="level-title">
           <h2 id="level-title" className="section-title">

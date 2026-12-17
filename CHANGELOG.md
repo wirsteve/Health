@@ -33,6 +33,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Getting back on track: when a planned workout didn't happen, Today asks what got in the way with one tap and answers with a next step that fits, such as a busy week (every session cut to your busy-day length, ending by itself next Monday) or a reminder at the time your workout usually fits. Training → Fitting it in has both (D-063).
+
 - The coach now checks in on its own: a note after each workout (which planned session it completed, how it compares, what's next), an evening wrap-up (what got done, nothing to make up, one sleep nudge, tomorrow's plan) and the Sunday review. They arrive as notifications and on Today. Before this, the scheduled check-ins never actually ran on the hosted app (D-062).
 
 - Your past year now comes through Health Auto Export, with no file to export: until it arrives, Settings → Apple Health shows the Manual Upload steps with the exact dates, and Today shows a one-line reminder. It disappears by itself once the history is in. A year of data is stored in one send in seconds (D-057).

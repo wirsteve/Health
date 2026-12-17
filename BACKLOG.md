@@ -7,8 +7,9 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on Today (D-059) and a security and correctness audit (D-060, D-061) are done.
 
 1. **Proactive coaching**: done for after-workout, evening and weekly (D-062). Still to do: a monthly review; the Sunday review rebuilt on the daily plan's language.
-2. **Coaching memory**: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
-3. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
+2. **Getting back on track**: done (D-063): one-tap reasons for a missed workout, busy week, workout reminder at a chosen time.
+3. **Coaching memory**: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
+4. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
 
 ## Next
 
@@ -33,6 +34,8 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 ## Done recently
 
+- Getting back on track: what got in the way, busy week, workout reminder (D-063).
+- The coach checks in on its own after workouts, in the evening and on Sundays (D-062).
 - Daily plan: one deterministic plan on Today with reasons, options, changes, checklist, food and habit priorities and what's missing; the morning push says the same (D-059).
 - Data integrity: one reconciliation for every number, totals that can't shrink, not-recorded vs zero, wake-date sleep, Since Last Sync warning, data needs per rule (D-058).
 - Past year through Health Auto Export's Manual Upload, prompted until it arrives; bulk storage (D-057).

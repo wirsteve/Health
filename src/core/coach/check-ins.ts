@@ -129,3 +129,10 @@ export function dueCheckIns(s: Schedule, date: ISODate, now: string, weekday: nu
   else if (back === 1) out.push({ kind: "weekly", date: addDays(date, -back) });
   return out;
 }
+
+/** The workout reminder is due from the cue time for two hours (a wake-up can come up to an hour late). */
+export function reminderDue(cueTime: string, now: string): boolean {
+  const [h, m] = cueTime.split(":").map(Number) as [number, number];
+  const end = `${String(Math.min(23, h + 2)).padStart(2, "0")}:${String(h + 2 > 23 ? 59 : m).padStart(2, "0")}`;
+  return now >= cueTime && now < end;
+}

@@ -90,6 +90,10 @@ export interface SchedulePrefs {
   busyDayMinutes: number;
   preferredTime: "morning" | "midday" | "evening";
   restDay: number;
+  /** Monday of a week set to "busy": every session is cut to busyDayMinutes (D-063). */
+  busyWeekOf?: string | null;
+  /** When the workout usually happens (core/training/adherence.ts WORKOUT_CUES) and the reminder time. */
+  workoutCue?: { key: string; time: string } | null;
 }
 export interface DietaryPrefs {
   likes: string[];
@@ -185,6 +189,19 @@ export const checkins = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("checkins_date_idx").on(t.date)],
+);
+
+/** Why a planned workout didn't happen, one tap each (D-063). Feeds the coach's memory of obstacles. */
+export const obstacles = pgTable(
+  "obstacles",
+  {
+    id: serial("id").primaryKey(),
+    date: date("date").notNull(),
+    plannedWorkoutId: integer("planned_workout_id"),
+    reason: text("reason").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("obstacles_planned_idx").on(t.plannedWorkoutId), index("obstacles_date_idx").on(t.date)],
 );
 
 export const healthMetrics = pgTable(

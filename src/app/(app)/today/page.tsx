@@ -16,6 +16,8 @@ import { dayLabel, hourIn } from "@/lib/format";
 import { BodySignalsCard } from "@/components/body-signals";
 import { todaysBodySignals } from "@/server/services/health-days";
 import { todaysPlan } from "@/server/services/daily-plan";
+import { MissedCheck } from "@/components/back-on-track";
+import { pendingMiss } from "@/server/services/back-on-track";
 import { TodayPlanCard, PlanChecklist, PlanHabits, PlanUnknowns } from "@/components/today-plan";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +49,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const { hour, minute } = localTimeIn(profile.timezone);
   const evening = !which && `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` >= profile.notificationPrefs.eveningTime ? await getBriefing(date, "evening") : null;
   const workoutNote = await getBriefing(date, "post_workout");
+  const miss = safety.hold ? null : await pendingMiss(date);
   // Opening the app is one of the moments the coach can catch up on check-ins that are due.
   after(() => heartbeat().then(() => undefined, (e) => console.error("[today] check-ins failed:", safeErrorMessage(e))));
   const t = day.targets;
@@ -72,6 +75,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         )}
         {unrated && <RateWorkout workout={{ id: unrated.id, title: unrated.title ?? unrated.discipline, minutes: Math.round(unrated.durationSec / 60) }} />}
         {workoutNote && <WorkoutNote content={workoutNote} />}
+        {miss && <MissedCheck miss={miss} today={date} />}
         <PlanChecklist plan={plan} />
 
         {!safety.hold && sessions.some((s) => s.kind !== "rest") && (

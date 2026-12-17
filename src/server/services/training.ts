@@ -88,6 +88,8 @@ export async function regenerateWeek(ws: string, reason: string): Promise<Planne
       busyDayMinutes: profile.schedule.busyDayMinutes,
     },
     constraints: safety.constraints,
+    // A week set to busy (D-063): every session is fitted to the busy-day length (core/training/time-budget.ts).
+    timeBudget: profile.schedule.busyWeekOf === ws ? { weekdayMinutes: profile.schedule.busyDayMinutes, weekendMinutes: profile.schedule.busyDayMinutes } : undefined,
     deload,
     safetyHold: safety.hold,
     dislikedWorkouts: profile.trainingPrefs.dislikedWorkouts,

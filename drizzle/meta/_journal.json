@@ -64,6 +64,13 @@
       "when": 1797430379476,
       "tag": "0008_checkin_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797485806603,
+      "tag": "0009_obstacles",
+      "breakpoints": true
     }
   ]
 }

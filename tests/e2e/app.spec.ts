@@ -184,6 +184,35 @@ test("a strength workout asks how each move felt, once the day has come", async 
   expect(r.status()).toBe(400);
 });
 
+test("a missed workout asks what got in the way, and the answer offers a next step", async () => {
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgres://coach:coach@localhost:5432/coach_e2e" });
+  await db.connect();
+  const tz = (await db.query<{ timezone: string }>("select timezone from profile limit 1")).rows[0]?.timezone ?? "America/New_York";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  // Yesterday: a planned ride and no workout recorded that day.
+  await db.query("delete from workouts where (started_at at time zone $1)::date = $2::date - 1", [tz, today]);
+  await db.query("update planned_workouts set status = 'skipped' where date >= $1::date - 2 and date < $1::date", [today]);
+  await db.query("insert into planned_workouts (date, slot, kind, title, target_minutes, intensity, rpe_target) values ($1::date - 1, 6, 'ride', 'Easy ride', 20, 'easy', '3–4')", [today]);
+  await db.end();
+
+  await go("/today");
+  const card = page.getByRole("region", { name: /^Yesterday's easy ride didn't happen$/ });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Forgot" }).click();
+  await expect(card.getByRole("status")).toContainText(/coach reminds you/);
+  await card.getByRole("button", { name: "Right after work" }).click();
+  await expect(card.getByRole("button", { name: "Right after work" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText(/Reminder set for 17:30/)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await go("/today");
+  await expect(page.getByRole("region", { name: /didn't happen/ })).toHaveCount(0);
+  await go("/training");
+  const fit = page.getByRole("region", { name: "Fitting it in" });
+  await expect(fit.getByRole("button", { name: "Right after work" })).toHaveAttribute("aria-pressed", "true");
+  await fit.getByRole("button", { name: /Make this a busy week/ }).click();
+  await expect(fit.getByRole("status").filter({ hasText: /at most \d+ minutes/ })).toBeVisible();
+});
+
 test("logging food by description shows estimates and saves", async () => {
   await go("/nutrition");
   await page.getByLabel("Describe what you ate").fill("2 eggs and a slice of whole wheat toast");

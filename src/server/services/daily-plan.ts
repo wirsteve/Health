@@ -1,6 +1,6 @@
 import { and, desc, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { addDays, daysBetween, weekday } from "@/core/dates";
+import { addDays, daysBetween, weekday, weekStart } from "@/core/dates";
 import { dailyPlan, type DailyPlan, type DailyPlanInput, type PlanSession } from "@/core/coach/daily-plan";
 import { assessReadiness } from "@/core/training/readiness";
 import { syncFreshness } from "@/core/analytics/data-quality";
@@ -98,6 +98,7 @@ export async function dailyPlanInput(date?: string): Promise<DailyPlanInput> {
   const yLogs = yesterdayFood.logs.length;
 
   const changes: string[] = [];
+  if (profile.schedule.busyWeekOf === weekStart(t)) changes.push(`This week is set to busy: sessions are at most ${profile.schedule.busyDayMinutes} minutes.`);
   for (const d of decisions.filter((x) => x.date === t || x.date === yesterday).slice(0, 2)) changes.push(`${d.title}.`);
   for (const x of dated.filter((x) => x.date === yesterday).slice(0, 2)) {
     const via = x.w.source === "apple_health" ? " (from Apple Health)" : "";
