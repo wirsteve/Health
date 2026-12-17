@@ -24,7 +24,7 @@ export function HistoryFill({ h }: { h: HistoryStatus }) {
           Turn on <b>Batch Requests</b> (it splits a big send into small pieces) and save.
         </li>
         <li>
-          Scroll to the bottom of the automation, to <b>Export Existing Data</b>, and tap <b>Manual Upload</b> (it appears once the automation is saved). Set <b>Start</b> to <b>{longDate(h.fillFrom)}</b> and <b>End</b> to <b>{longDate(h.fillTo)}</b>, then tap <b>Begin Export</b>. Keep the phone unlocked with the app open until it finishes.
+          In the automation (not its Edit screen), tap <b>Manual Upload</b>. Set <b>Start</b> to <b>{longDate(h.fillFrom)}</b> and <b>End</b> to <b>{longDate(h.fillTo)}</b>, then tap <b>Begin Export</b>. Keep the phone unlocked with the app open until it finishes.
         </li>
         <li>If you made a Workouts automation, do the same Manual Upload there.</li>
       </ol>
