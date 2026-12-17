@@ -515,7 +515,7 @@ function AutoExportSteps() {
       </li>
       <li>Turn the automation on and tap Run Now once. Reload this page: the status above should say Connected.</li>
       <li>
-        Then send your past year once: in the automation tap <b>Manual Upload</b>, set Start to a year ago and End to today, and tap <b>Begin Export</b>. The coach shows the exact dates above until it arrives.
+        Then send your past year once: open the saved automation, scroll to <b>Export Existing Data</b> at the bottom and tap <b>Manual Upload</b>, set Start to a year ago and End to today, and tap <b>Begin Export</b>. The coach shows the exact dates above until it arrives.
       </li>
       <li>
         For workouts (your Peloton rides and classes reach Apple Health on their own): make a second automation the same way, with the same address and header, but Data type <b>Workouts</b>. Each workout then ticks off the matching planned session.
