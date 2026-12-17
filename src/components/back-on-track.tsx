@@ -54,7 +54,7 @@ export function MissedCheck({ miss, today }: { miss: { plannedId: number; date: 
         <div className="mt-2 space-y-3 text-[15px]">
           <p role="status">{reply.text}</p>
           {reply.action === "busy_week" && <BusyWeekButton on={false} />}
-          {reply.action === "pick_cue" && <CuePicker current={null} />}
+          {reply.action === "pick_cue" && <CuePicker current={null} refresh={false} />}
         </div>
       )}
     </section>
@@ -93,7 +93,8 @@ export function BusyWeekButton({ on, minutes, quiet }: { on: boolean; minutes?: 
 }
 
 /** When the workout usually happens; the coach sends a reminder then if today's workout is still to do. */
-export function CuePicker({ current }: { current: { key: string; time: string } | null }) {
+/** `refresh: false` inside the missed-workout card, which a refresh would remove before its answer is read. */
+export function CuePicker({ current, refresh = true }: { current: { key: string; time: string } | null; refresh?: boolean }) {
   const router = useRouter();
   const [key, setKey] = useState(current?.key ?? null);
   const [time, setTime] = useState(current?.time ?? null);
@@ -104,7 +105,7 @@ export function CuePicker({ current }: { current: { key: string; time: string } 
       setKey(r.cue?.key ?? null);
       setTime(r.cue?.time ?? null);
       setMsg(r.cue ? `Reminder set for ${r.cue.time}, on days with a workout still to do.` : "Reminder turned off.");
-      router.refresh();
+      if (refresh) router.refresh();
     } catch (e) {
       setMsg((e as Error).message);
     }
