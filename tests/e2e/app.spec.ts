@@ -213,6 +213,24 @@ test("a missed workout asks what got in the way, and the answer offers a next st
   await expect(fit.getByRole("status").filter({ hasText: /at most \d+ minutes/ })).toBeVisible();
 });
 
+test("what the coach noticed can be marked not right, and brought back from Settings", async () => {
+  // The demo Peloton history from onboarding is enough for at least one pattern.
+  await go("/training");
+  const noticed = page.getByRole("region", { name: "What I've noticed" });
+  const first = noticed.getByRole("listitem").first();
+  const title = (await first.locator("p").first().textContent())!;
+  expect(title.length).toBeGreaterThan(5);
+  await first.getByRole("button", { name: `That's not right: ${title}` }).click();
+  await expect(noticed.getByRole("status")).toContainText(/90 days/);
+  await expect(noticed.getByText(title, { exact: true })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  await go("/settings");
+  await page.getByRole("button", { name: "Show forgotten patterns again" }).click();
+  await expect(page.getByText(/Forgotten patterns can show again/)).toBeVisible();
+  await go("/training");
+  await expect(page.getByRole("region", { name: "What I've noticed" }).getByText(title, { exact: true })).toBeVisible();
+});
+
 test("logging food by description shows estimates and saves", async () => {
   await go("/nutrition");
   await page.getByLabel("Describe what you ate").fill("2 eggs and a slice of whole wheat toast");

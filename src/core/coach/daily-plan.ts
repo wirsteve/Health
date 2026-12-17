@@ -65,6 +65,8 @@ export interface DailyPlanInput {
   workday: boolean;
   /** Facts the services already know changed since yesterday (plan changes, workouts that arrived). */
   changes: string[];
+  /** Reasons from what the coach has noticed in his records that apply today (core/coach/patterns.ts, D-064). */
+  patternNotes?: string[];
 }
 
 export type DayMode = "paused" | "train" | "easier" | "recover" | "rest" | "done";
@@ -256,6 +258,7 @@ export function dailyPlan(i: DailyPlanInput): DailyPlan {
     if (main.shortest && main.shortest.minutes < (minutes ?? main.minutes)) shorter = `Short on time? ${main.shortest.title}${new RegExp(`\\b${main.shortest.minutes}[- ]min`).test(main.shortest.title) ? "" : `, ${main.shortest.minutes} min`}, still counts.`;
     if (!main.shortest && (minutes ?? 0) > 10 && mode !== "recover") shorter = "Short on time? 10 minutes at the same easy effort still counts.";
     if (mode === "train" && i.body.status === "usual") why.push("Your heart rate variability, resting heart rate and sleep are in your usual range.");
+    if (mode === "train" || mode === "easier") why.push(...(i.patternNotes ?? []).slice(0, 1));
   }
 
   const recovery =

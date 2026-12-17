@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/page-header";
 import { WeekActions, LogWorkout, PelotonSync } from "@/components/training-actions";
 import { RateWorkout } from "@/components/checkin";
 import { BusyWeekButton, CuePicker } from "@/components/back-on-track";
+import { Noticed } from "@/components/noticed";
+import { currentPatterns } from "@/server/services/patterns";
 import { getWeek, getProgramState, recentWorkouts } from "@/server/services/training";
 import { pelotonStatus } from "@/server/services/peloton";
 import { getPermissions } from "@/server/services/integrations";
@@ -23,6 +25,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const ws = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? mondayOf(sp.week) : mondayOf(t);
   const [week, st, recent, peloton, safety, decisions] = await Promise.all([getWeek(ws), getProgramState(), recentWorkouts(28), pelotonStatus(), getSafetyStatus(), listDecisions(8)]);
   const stackPerm = await getPermissions("peloton");
+  const patterns = ws === mondayOf(t) ? await currentPatterns(t) : [];
   const profile = await getProfile();
   const timeZone = profile.timezone;
   const busyWeek = profile.schedule.busyWeekOf === mondayOf(t);
@@ -130,6 +133,8 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
             </div>
           </section>
         )}
+
+        {ws === mondayOf(t) && <Noticed patterns={patterns} />}
 
         <section aria-labelledby="level-title">
           <h2 id="level-title" className="section-title">

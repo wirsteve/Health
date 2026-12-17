@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RestorePatterns } from "@/components/noticed";
 import { PageHeader } from "@/components/page-header";
 import { NotificationSettings, PermissionToggles, PelotonSettings, AppleHealthImport, ClearanceToggle, ClinicianTargets, MemoryList, PrivacyControls, LogoutButton, SignedInDevices, ClaudeConnector, TimezoneSetting } from "@/components/settings-sections";
 import { getProfile, getSafetyStatus, getPrivateHealth } from "@/server/services/profile";
@@ -158,6 +159,16 @@ export default async function SettingsPage() {
 
         <Section id="memory" title="What the coach remembers">
           <MemoryList memories={memories.map((m) => ({ id: m.id, content: m.content, kind: m.kind }))} />
+          <p className="mt-4 text-[15px] text-slate">
+            Patterns the coach notices in your workouts (usual times, days that slip, what gets in the way) are on{" "}
+            <Link href="/training#noticed-title" className="text-spruce">
+              Training
+            </Link>
+            , each with what it&apos;s based on.
+          </p>
+          <div className="mt-2">
+            <RestorePatterns />
+          </div>
         </Section>
 
         <Section id="decisions" title="Why the plan changed">

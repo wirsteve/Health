@@ -1,3 +1,5 @@
+import { patternNotesForToday } from "@/core/coach/patterns";
+import { currentPatterns } from "./patterns";
 import { and, desc, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { addDays, daysBetween, weekday, weekStart } from "@/core/dates";
@@ -138,6 +140,7 @@ export async function dailyPlanInput(date?: string): Promise<DailyPlanInput> {
     data: { sync, historyThin: history.status === "thin" },
     workday: weekday(t) >= 1 && weekday(t) <= 5,
     changes,
+    patternNotes: patternNotesForToday(await currentPatterns(t), t),
   };
 }
 

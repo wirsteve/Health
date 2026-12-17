@@ -8,7 +8,8 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 1. **Proactive coaching**: done for after-workout, evening and weekly (D-062). Still to do: a monthly review; the Sunday review rebuilt on the daily plan's language.
 2. **Getting back on track**: done (D-063): one-tap reasons for a missed workout, busy week, workout reminder at a chosen time.
-3. **Coaching memory**: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
+3. **Coaching memory**: first version done (D-064): counted patterns on Training, one reason in the daily plan, dismissable. Still to do: food favourites and habits that stuck, outcomes of past recommendations, preferring a favourite instructor in class picks.
+   Original scope: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
 4. Daily plan follow-ups: one-tap meal logging from the checklist (repeat yesterday's breakfast), weight trend in "what changed" once there are enough weigh-ins, and an e2e check of the rest and done modes.
 
 ## Next
@@ -34,6 +35,7 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 ## Done recently
 
+- Coaching memory: what the coach has noticed, with counts, on Training and in the daily plan (D-064).
 - Getting back on track: what got in the way, busy week, workout reminder (D-063).
 - The coach checks in on its own after workouts, in the evening and on Sundays (D-062).
 - Daily plan: one deterministic plan on Today with reasons, options, changes, checklist, food and habit priorities and what's missing; the morning push says the same (D-059).

@@ -33,6 +33,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- The coach now learns from your own records: Training → What I've noticed shows when you usually work out, days that slip, sessions that run shorter than planned, what usually gets in the way, workouts that feel too hard, moves that keep feeling too hard and a favourite instructor. Each says how many workouts it's based on, may suggest a change you can make, and can be marked "Not right". A slipping weekday or hard-feeling workouts add a reason to that day's plan (D-064).
+
 - Getting back on track: when a planned workout didn't happen, Today asks what got in the way with one tap and answers with a next step that fits, such as a busy week (every session cut to your busy-day length, ending by itself next Monday) or a reminder at the time your workout usually fits. Training → Fitting it in has both (D-063).
 
 - The coach now checks in on its own: a note after each workout (which planned session it completed, how it compares, what's next), an evening wrap-up (what got done, nothing to make up, one sleep nudge, tomorrow's plan) and the Sunday review. They arrive as notifications and on Today. Before this, the scheduled check-ins never actually ran on the hosted app (D-062).

@@ -1,3 +1,4 @@
+import { currentPatterns } from "./patterns";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { detectIntent, type IntentResult } from "@/core/coach/intents";
@@ -223,6 +224,8 @@ async function contextSummary() {
     healthNotes: ph ? { limitations: ph.data.exerciseLimitations, conditionsSummary: ph.data.medicalHistory.slice(0, 400) } : "not shared",
     memories: memories.slice(0, 20).map((m) => `${m.kind}: ${m.content}`),
     recentDecisions: decisions.map((d) => d.title),
+    // What the coach has noticed (D-064): titles and counts only, under the training-summary permission.
+    noticed: perms.shareTrainingSummaries ? (await currentPatterns(t)).map((p) => `${p.title} (${p.basis}; a pattern, not a cause)`) : "not shared",
   };
 }
 
