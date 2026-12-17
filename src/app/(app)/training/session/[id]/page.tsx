@@ -112,7 +112,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const [r, learned, answers, now] = await Promise.all([routinesForPlanned(row), learnedMoves(row.date), feelsFor(row.id), today()]);
   const feel: FeelProps | undefined = r.main?.kind === "strength" && row.date <= now && !safety.hold ? { plannedId: row.id, answers, notes: r.feelNotes } : undefined;
   // The guided workout (D-065): today's (or a missed earlier) session that isn't done yet.
-  const steps = !safety.hold && row.date <= now && row.status === "planned" && r.main ? guidedSteps(r) : [];
+  // Still rendered once done, so the confirmation survives the refresh after saving (the panel hides itself on a fresh load).
+  const steps = !safety.hold && row.date <= now && (row.status === "planned" || row.status === "completed") && r.main ? guidedSteps(r) : [];
   const lastTime = steps.length ? await lastTimeFor([...new Set(steps.map((x) => x.exerciseKey))], row.date) : {};
 
   return (
@@ -127,7 +128,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       ) : (
         <WorkoutHero s={s} primary guided />
       )}
-      {steps.length > 0 && <GuidedWorkout plannedId={row.id} steps={steps} lastTime={lastTime} />}
+      {steps.length > 0 && <GuidedWorkout plannedId={row.id} steps={steps} lastTime={lastTime} done={row.status !== "planned"} />}
       {r.warmup && <Routine r={r.warmup} label="Warm-up" learned={learned} />}
       {r.main && <Routine r={r.main} label={s.kind === "strength" ? "Workout" : "Routine"} learned={learned} feel={feel} />}
       {r.cooldown && <Routine r={r.cooldown} label="Cool-down" learned={learned} />}

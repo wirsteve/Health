@@ -35,7 +35,7 @@ function useWakeLock(on: boolean) {
  * sets; at the end, logged reps suggest how each move felt and one save logs
  * everything.
  */
-export function GuidedWorkout({ plannedId, steps, lastTime }: { plannedId: number; steps: GuidedStep[]; lastTime: Record<string, string> }) {
+export function GuidedWorkout({ plannedId, steps, lastTime, done = false }: { plannedId: number; steps: GuidedStep[]; lastTime: Record<string, string>; done?: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("intro");
   const [i, setI] = useState(0);
@@ -140,7 +140,8 @@ export function GuidedWorkout({ plannedId, steps, lastTime }: { plannedId: numbe
     }
   }
 
-  if (!steps.length) return null;
+  // A session already done shows nothing, unless it was just saved here.
+  if (!steps.length || (done && phase === "intro")) return null;
 
   const progress = phase === "summary" || phase === "saved" ? steps.length : i;
   return (

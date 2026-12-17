@@ -216,6 +216,12 @@ test("a guided workout runs set by set, with rest between, and saves everything 
   await g.getByRole("button", { name: /^5,/ }).click();
   await g.getByRole("button", { name: "Save workout" }).click();
   await expect(g.getByRole("status")).toContainText(/Saved: \d+ minutes?, \d+ sets/);
+  // The page refreshes to show the session done; the confirmation stays until he leaves.
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Done", { exact: true }).first()).toBeVisible();
+  await expect(g.getByRole("status")).toContainText(/Saved/);
+  await go(page.url());
+  await expect(page.getByRole("region", { name: "Guided workout" })).toHaveCount(0);
 });
 
 test("a missed workout asks what got in the way, and the answer offers a next step", async () => {
