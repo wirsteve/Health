@@ -34,6 +34,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- The Sunday review now opens with the coach's read of the week: how it went without judgement, your streak of weeks with a workout, what got in the way, and one focus for next week (D-066).
+
 - Do it with me: strength and stretching sessions can be followed one set at a time, with what to do, one thing to think about, what you did last time, the easier version a tap away and a rest timer that runs by itself. Log reps as you go; at the end they pre-fill how each move felt (you can change it), and one save records the workout and sets up the next session (D-065).
 
 - The coach now learns from your own records: Training → What I've noticed shows when you usually work out, days that slip, sessions that run shorter than planned, what usually gets in the way, workouts that feel too hard, moves that keep feeling too hard and a favourite instructor. Each says how many workouts it's based on, may suggest a change you can make, and can be marked "Not right". A slipping weekday or hard-feeling workouts add a reason to that day's plan (D-064).

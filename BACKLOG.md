@@ -6,7 +6,7 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on Today (D-059) and a security and correctness audit (D-060, D-061) are done.
 
-1. **Proactive coaching**: done for after-workout, evening and weekly (D-062). Still to do: a monthly review; the Sunday review rebuilt on the daily plan's language.
+1. **Proactive coaching**: done for after-workout, evening and weekly (D-062); the Sunday review opens with the coach's verdict, streak and one focus (D-066). Still to do: a monthly review.
 2. **Getting back on track**: done (D-063): one-tap reasons for a missed workout, busy week, workout reminder at a chosen time.
 3. **Coaching memory**: first version done (D-064): counted patterns on Training, one reason in the daily plan, dismissable. Still to do: food favourites and habits that stuck, outcomes of past recommendations, preferring a favourite instructor in class picks.
    Original scope: structured, editable patterns (preferred times, instructors, missed-session patterns, obstacles, food favourites, move difficulty, habits that stuck, past recommendations and outcomes), labelled observation vs correlation vs evidence, feeding the daily plan's reasons.
@@ -35,6 +35,7 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan on 
 
 ## Done recently
 
+- Sunday review: the coach's read of the week, streak and one focus (D-066).
 - Guided workout: one set at a time, rest timer, logged reps feeding the next session (D-065).
 - Coaching memory: what the coach has noticed, with counts, on Training and in the daily plan (D-064).
 - Getting back on track: what got in the way, busy week, workout reminder (D-063).

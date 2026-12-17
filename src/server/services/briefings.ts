@@ -1,6 +1,8 @@
+import { weeklyVerdict } from "@/core/coach/weekly-verdict";
+import { currentPatterns } from "./patterns";
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { addDays, reviewWeekStart, weekdayName, weekStart as mondayOf, localTimeIn } from "@/core/dates";
+import { addDays, reviewWeekStart, weekdayName, weekStart as mondayOf, localTimeIn, todayIn } from "@/core/dates";
 import { GLOSSARY } from "@/core/training/glossary";
 import { getLevel } from "@/core/training/levels";
 import { comparisonKey, familyLabel } from "@/core/analytics/progress";
@@ -278,6 +280,20 @@ export async function eveningReview(date?: string) {
 }
 
 /** Sunday review: progression decision, target recalibration, next week's plan, meals and groceries. */
+/** The coach's read of the week (D-066): headline, streak, what got in the way, one focus. */
+async function verdictFor(ws: string, stats: { plannedSessions: number; completedSessions: number }, d: string) {
+  const db = getDb();
+  const tz = (await getProfile()).timezone;
+  const since = addDays(ws, -7 * 26);
+  const rows = await db.select({ s: schema.workouts.startedAt }).from(schema.workouts).where(gte(schema.workouts.startedAt, new Date(`${since}T00:00:00Z`)));
+  const weeks = new Set(rows.map((r) => mondayOf(todayIn(tz, r.s))));
+  let streak = 0;
+  for (let w = ws; weeks.has(w); w = addDays(w, -7)) streak++;
+  const workouts = rows.filter((r) => mondayOf(todayIn(tz, r.s)) === ws).length;
+  const obstacles = (await db.select().from(schema.obstacles).where(and(gte(schema.obstacles.date, ws), lte(schema.obstacles.date, addDays(ws, 6))))).map((o) => o.reason);
+  return weeklyVerdict({ planned: stats.plannedSessions, completed: stats.completedSessions, workouts, streakWeeks: streak, obstacles, patterns: await currentPatterns(d) });
+}
+
 export async function weeklyBriefing(date?: string) {
   const d = date ?? (await todayDate());
   // The review covers the most recent full Monday–Sunday week: this week on a Sunday, last week on
@@ -298,6 +314,7 @@ export async function weeklyBriefing(date?: string) {
   const content: Record<string, unknown> = {
     date: d,
     weekStart: thisWeek,
+    verdict: await verdictFor(thisWeek, stats, d),
     summary: {
       sessions: `${stats.completedSessions} of ${stats.plannedSessions} sessions`,
       minutes: `${stats.completedMinutes} of ${stats.plannedMinutes} planned minutes`,

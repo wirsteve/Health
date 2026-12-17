@@ -23,11 +23,24 @@ function Weekly({ c }: { c: Content }) {
   const s = (c.summary ?? {}) as Record<string, unknown>;
   const prog = c.progression as { title?: string; rationale?: string[] } | null;
   const nut = c.nutritionChange as { changed?: boolean; calories?: number; proteinG?: number } | null;
+  const v = c.verdict as { headline?: string; streak?: string | null; inTheWay?: string | null; focus?: string } | undefined;
   return (
     <div className="space-y-3 text-[15px]">
+      {v?.headline && (
+        <div className="space-y-1">
+          <p className="text-[1.1rem] font-semibold leading-snug">{v.headline}</p>
+          {v.streak && <p>{v.streak}</p>}
+          {v.inTheWay && <p className="text-slate">What got in the way: {v.inTheWay}.</p>}
+          {v.focus && (
+            <p className="rounded-md bg-wash px-3 py-2">
+              <span className="font-semibold">Next week&apos;s focus:</span> {v.focus}
+            </p>
+          )}
+        </div>
+      )}
       <ul className="space-y-1">
-        <li>{String(s.sessions ?? "")}</li>
-        <li>{String(s.minutes ?? "")}</li>
+        {!v?.headline && <li>{String(s.sessions ?? "")}</li>}
+        {!/ of 0 planned/.test(String(s.minutes ?? "")) && <li>{String(s.minutes ?? "")}</li>}
         {s.avgRpe != null && <li>Average effort {String(s.avgRpe)}/10</li>}
         <li>Food logged on {String(s.foodDaysLogged ?? 0)} of 7 days</li>
       </ul>

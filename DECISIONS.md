@@ -456,3 +456,9 @@ Recommendations come only from a cached catalog of classes the API actually retu
 A fix with it: workouts logged by hand for today now get a real start time (now minus their length) instead of noon UTC, so the usual-time pattern (D-064) isn't skewed; older manual logs at noon UTC count as "time unknown".
 
 **Why.** The workout page was a reference sheet: everything was there, but a beginner standing in the living room had to scroll, count and time it himself. Logging reps as you go is how a trainer knows whether to add more; reusing the "how did it feel?" rules keeps one progression system rather than two, and leaves the answer with him. Loads stay as they are (his dumbbells are 3 and 30 lb, too far apart for small jumps), so progression comes from reps, time and harder versions.
+
+### D-066: The Sunday review opens with the coach's read of the week
+
+**Decision.** The weekly review now starts with `core/coach/weekly-verdict.ts weeklyVerdict`: a headline that counts sessions without judgement (a full week; "the habit held" at half or more; "it counts" for less; for none, "nothing carries over, and next week starts fresh"; extra unplanned workouts credited), the streak of weeks in a row with at least one workout (from two weeks), what got in the way that week (the D-063 answers, by count), and one focus for next week: start again with one short session after an empty week; a busy week when "no time" came up twice; the slipping weekday from coaching memory (D-064); the first two sessions when under half were done; "same again" after a full week.
+
+**Why.** The review listed numbers and left the conclusion to him. A coach says what the week meant and the one thing to do next, and the streak is recognition that doesn't depend on perfect weeks (Lally 2010: missing a day doesn't break habit formation).

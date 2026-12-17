@@ -234,6 +234,9 @@ describe("briefings, analytics, privacy", () => {
     const w = await briefings.weeklyBriefing();
     expect((w.nextWeek as unknown[]).length).toBeGreaterThan(0);
     expect(w.groceryItems).toBeGreaterThan(0);
+    const v = w.verdict as { headline: string; focus: string };
+    expect(v.headline).toMatch(/sessions|week/);
+    expect(v.focus.length).toBeGreaterThan(10);
   });
 
   it("progress overview works with imported data", async () => {
