@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+- Enforce household allergy exclusions on mixed instructions and pause workout guidance, including cached briefings, during safety holds.
+- Keep calculated replies local. Limit AI requests to permitted summaries and the current question. Reject generated quantities and require opt-in for unmatched food text.
+- Invalidate connector grants on deletion, surface private health export errors, and wait for phone backup confirmation.
+- Keep the food log schema private to its route for Webpack builds.
+
 ### Security
 
 - Database errors no longer write health values to the server logs or send them back in error messages; only the error code is kept.

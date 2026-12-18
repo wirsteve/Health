@@ -613,13 +613,8 @@ import {
     return msg[code ?? ""] ?? "Couldn't add everything to your calendar. Check it before trying again, so nothing is added twice.";
   }
   /** Hand a file to the phone: the share sheet where it can take files, else a download. Must run inside a tap. */
-  function saveFile(name: string, type: string, text: string, share: boolean): string {
+  function saveFile(name: string, type: string, text: string): string {
     const file = new File([text], name, { type });
-    const nav = navigator as Navigator & { canShare?(d: ShareData): boolean };
-    if (share && nav.share && nav.canShare?.({ files: [file] })) {
-      nav.share({ files: [file], title: name }).catch(() => undefined);
-      return "";
-    }
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
@@ -637,7 +632,7 @@ import {
     const now = isoLocal(new Date()).slice(0, 16);
     const events: CalEvent[] = weekEvents(S, weekStart(sel), today()).filter((e) => e.start > now).map((e) => ({ uid: `${e.key}@ride-coach`, start: e.start, minutes: e.minutes, summary: e.title, description: e.description, alarmMinutes: 15 }));
     if (!events.length) { calNote = "Nothing left to add this week."; render(); return; }
-    const url = saveFile(`workouts-${weekStart(sel)}.ics`, "text/calendar", toIcs(events, new Date()), false);
+    const url = saveFile(`workouts-${weekStart(sel)}.ics`, "text/calendar", toIcs(events, new Date()));
     calHtml = `${esc(`${plural(events.length, "workout")} in the calendar file, each with a reminder 15 minutes before. Tap Add All when your calendar asks. If the week changes, add it again.`)}${fileLink(url, "Open the file again")}`;
     calNote = "";
     render();
@@ -647,7 +642,7 @@ import {
     while (!DESK_DAYS.includes(new Date(`${first}T12:00:00`).getDay())) first = addDays(first, 1);
     const ideas = deskBreaksFor(S, first)?.breaks.map((b) => `${b.title}: ${b.moves.map((m) => `${m.label}, ${m.dose}`).join("; ")}`).join("\n") ?? "";
     const events: CalEvent[] = DESK_BREAK_TIMES.map((t) => ({ uid: `desk-break-${t.replace(":", "")}@ride-coach`, start: `${first}T${t}`, minutes: 3, summary: "Desk break: stand up and move, 3 min", description: `Two or three minutes of light movement. Ideas:\n${ideas}`, alarmMinutes: 0, rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", free: true }));
-    const url = saveFile("desk-breaks.ics", "text/calendar", toIcs(events, new Date()), false);
+    const url = saveFile("desk-breaks.ics", "text/calendar", toIcs(events, new Date()));
     breakHtml = `${esc(`Reminders at ${DESK_BREAK_TIMES.join(", ")} on work days. Tap Add All when your calendar asks. They repeat and don't block your calendar.`)}${fileLink(url, "Open the file again")}`;
     breakNote = "";
     update({ ...S, breakReminders: true });
@@ -881,6 +876,33 @@ import {
   const PHASE_PLAIN: Record<number, string> = { 1: "Build the habit", 2: "Build your engine", 3: "Add some structure", 4: "Get properly fit", 5: "Keep it for life" };
 
   let backupHtml = "";
+  let pendingDownload: PocketState | null = null;
+
+  async function downloadBackup() {
+    const snapshot = S;
+    const owner = people.active;
+    const name = `ride-coach-backup-${today()}.json`;
+    const data = backupOf(snapshot, new Date());
+    const type = "application/json";
+    pendingDownload = null;
+    try {
+      const file = new File([data], name, { type });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        if (owner !== people.active || S !== snapshot) return;
+        backupHtml = "Sharing completed. Check that the file is where you wanted it.";
+        update({ ...S, backedUpAt: today() });
+        return;
+      }
+      const url = saveFile(name, type, data);
+      pendingDownload = snapshot;
+      backupHtml = `Check your downloads for the backup.${fileLink(url, "Open it")} <button class="btn ghost" data-act="confirm-backup">I saved the file</button>`;
+    } catch {
+      if (owner !== people.active || S !== snapshot) return;
+      backupHtml = "Backup cancelled or unavailable. Please try again.";
+    }
+    render();
+  }
   function youView(): string {
     if (!S.setup) return setupView();
     const cur = S.weeks[weekStart(today())]?.level ?? S.setup.startLevel;
@@ -1186,9 +1208,12 @@ import {
     } else if (act === "health-text") {
       pasteHealth((document.getElementById("health-text") as HTMLTextAreaElement | null)?.value ?? "");
     } else if (act === "backup") {
-      const url = saveFile(`ride-coach-backup-${today()}.json`, "application/json", backupOf(S, new Date()), true);
-      backupHtml = url ? `${esc("Backup saved to your downloads.")}${fileLink(url, "Open it")}` : esc("Pick where to keep the backup, such as Files or iCloud Drive.");
-      update({ ...S, backedUpAt: today() });
+      void downloadBackup();
+    } else if (act === "confirm-backup") {
+      backupHtml = "";
+      if (pendingDownload === S) update({ ...S, backedUpAt: today() });
+      else { backupHtml = "Your data changed. Download a fresh copy."; render(); }
+      pendingDownload = null;
     } else if (act === "install" && installPrompt) {
       void installPrompt.prompt();
       installPrompt = null;

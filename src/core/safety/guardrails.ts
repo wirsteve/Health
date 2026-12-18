@@ -73,7 +73,7 @@ export const NUT_TERMS = [
   "peanut", "peanuts", "peanut butter", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pecan", "pecans",
   "pistachio", "pistachios", "hazelnut", "hazelnuts", "macadamia", "brazil nut", "brazil nuts", "pine nut", "pine nuts",
   "pesto", "marzipan", "praline", "nougat", "gianduja", "nutella", "almond milk", "almond flour", "cashew milk", "nut butter",
-  "mixed nuts", "trail mix", "satay", "baklava", "frangipane", "amaretti",
+  "nuts", "nut", "groundnuts", "groundnut", "macadamias", "mixed nuts", "trail mix", "satay", "baklava", "frangipane", "amaretti",
 ];
 
 export function applyGuardrails(text: string, ctx: GuardrailContext = {}): GuardrailResult {
@@ -89,16 +89,13 @@ export function applyGuardrails(text: string, ctx: GuardrailContext = {}): Guard
     notes.add(rule.note);
   }
 
-  const excluded = ctx.excludedAllergens ?? [];
-  if (excluded.includes("peanut") || excluded.includes("tree_nut")) {
-    const nutRe = new RegExp(`\\b(${NUT_TERMS.map(escapeRe).join("|")})\\b`, "i");
-    // Allow sentences that are clearly warnings ("avoid", "no", "nut-free", "contains").
-    const isWarning = (s: string) => /\b(avoid|no|not|without|free|allerg|contains|check|warning|skip|instead of|swap)\b/i.test(s);
-    const filtered = filterSentences(out, (s) => !nutRe.test(s) || isWarning(s));
+  // Household policy applies even when an older profile has no exclusions.
+  {
+    const filtered = filterSentences(out, (s) => !mentionsNuts(s) || simpleWarning.test(s.trim()));
     if (filtered.removed > 0) {
       violations.push("household_allergen");
       out = filtered.text;
-      notes.add("I removed a suggestion that contained nuts — your household is nut-free.");
+      notes.add("I removed a possible allergy risk. Check ingredients and cross-contact warnings.");
     }
   }
 
@@ -136,4 +133,19 @@ function filterSentences(text: string, keep: (s: string) => boolean): { text: st
 }
 function removeSentences(text: string, re: RegExp): string {
   return filterSentences(text, (s) => !re.test(s)).text;
+}
+
+const nutPattern = NUT_TERMS.map(escapeRe).join("|");
+const nutMention = new RegExp(`\\b(?:${nutPattern})\\b`, "i");
+// A warning must account for the entire sentence. Mixed instructions fail closed.
+const simpleWarning = new RegExp(`^avoid (?:${nutPattern})(?: because it contains (?:${nutPattern}))?[.!]?$`, "i");
+
+export function mentionsNuts(text: string) {
+  return nutMention.test(text.normalize("NFKC").replace(/[*_~`]/g, ""));
+}
+
+/** Only local rules supply quantities. Reject a generated answer as a whole so
+ * stripping a quantity cannot invert advice or detach it from its unit. */
+export function qualitativeOnly(text: string) {
+  return !/\p{N}|[%¼½¾]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozen|half|halve|quarter|double|triple|twice|once)\b/iu.test(text.normalize("NFKC"));
 }

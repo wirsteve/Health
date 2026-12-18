@@ -135,6 +135,7 @@ const PERMISSION_LABEL: Record<string, string> = {
   search: "Search USDA FoodData Central",
   barcodeLookup: "Look up barcodes in Open Food Facts",
   coachChat: "Use AI for coach chat and briefing notes",
+  textEstimates: "Send unmatched food descriptions to the AI for estimates",
   photoEstimates: "Send meal and label photos to the AI for estimates",
   shareNutritionSummaries: "Share nutrition summaries with the AI",
   shareTrainingSummaries: "Share training summaries with the AI",

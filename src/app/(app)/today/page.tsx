@@ -58,8 +58,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title={dayLabel(date)} sub={morning.greeting ?? (profile.name ? `Hi, ${profile.name}.` : "Hi.")} />
       <div className="space-y-5">
-        {extra && <BriefingPanel kind={which as "weekly" | "evening"} date={extra.date} content={extra.content} />}
-        {(which === "weekly" || which === "evening") && !extra && (
+        {!safety.hold && extra && <BriefingPanel kind={which as "weekly" | "evening"} date={extra.date} content={extra.content} />}
+        {!safety.hold && (which === "weekly" || which === "evening") && !extra && (
           <section className="rounded-lg bg-paper p-4">
             <p className="mb-3 text-[15px]">No {which} review yet. It runs automatically at your scheduled time.</p>
             <GenerateBriefing kind={which} />

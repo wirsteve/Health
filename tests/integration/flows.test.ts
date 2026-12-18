@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { vi, afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setTestEnv, resetDb } from "./helpers";
 
 setTestEnv();
@@ -206,11 +206,18 @@ describe("coach (rules only, no LLM)", () => {
   });
 
   it("routes emergency symptoms to safety without other advice", async () => {
-    const { coach, training } = await svc();
+    const { coach, training, briefings, profile } = await svc();
+    await briefings.morningBriefing();
     const r = await coach.chat("I have chest pain and my left arm feels numb");
     expect(r.source).toBe("safety");
     expect(r.text).toMatch(/911/);
     expect((await training.getProgramState()).safetyHold).toBe(true);
+    expect((await coach.chat("I only have 15 minutes")).source).toBe("safety");
+    const cached = await briefings.getBriefing(await profile.today(), "morning");
+    expect(cached).toMatchObject({ workouts: [], coachNote: null, safety: { hold: true } });
+    expect(await briefings.morningBriefing()).toMatchObject({ workouts: [], coachNote: null });
+    expect(await briefings.eveningReview()).toMatchObject({ safety: { hold: true } });
+    expect(await briefings.weeklyBriefing()).toMatchObject({ safety: { hold: true } });
     await training.clearSymptomHold({ symptomsResolved: true, sawClinicianOrNotNeeded: true });
   });
 
@@ -244,6 +251,48 @@ describe("briefings, analytics, privacy", () => {
     const p = await analytics.progressOverview();
     expect(p.workoutCount).toBeGreaterThan(0);
     expect(p.verdict.length).toBeGreaterThan(0);
+  });
+
+  it("keeps hidden fields and prior messages out of AI requests and rejects fabricated targets", async () => {
+    const { coach, integrations, briefings } = await svc();
+    const { setLlmOverride } = await import("@/integrations/llm");
+    const old = await integrations.getPermissions("llm");
+    const chat = vi.fn<(request: unknown) => Promise<string>>().mockResolvedValue("Target 2800 calories and 180 g protein.");
+    setLlmOverride({ name: "fake", model: "test", chat, json: async () => { throw new Error("unexpected JSON"); } });
+    try {
+      await integrations.upsertIntegration("llm", { permissions: {
+        coachChat: true, shareNutritionSummaries: false, shareTrainingSummaries: false, shareHealthConditions: false,
+      } });
+      expect((await coach.chat("Can I have almonds?")).text).toMatch(/avoid/i);
+      await coach.chat("remember that private-sentinel");
+      await coach.chat("I only have 15 minutes");
+      expect((await briefings.morningBriefing()).coachNote).toBeNull();
+      expect(chat).not.toHaveBeenCalled();
+      const reply = await coach.chat("How can I stay motivated?");
+      expect(reply.source).toBe("rules");
+      expect(reply.text).not.toContain("2800");
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(chat.mock.calls)).not.toContain("private-sentinel");
+      expect(chat.mock.calls[0]![0]).toMatchObject({ system: expect.stringContaining("Context: {}") });
+      await integrations.upsertIntegration("llm", { permissions: { shareTrainingSummaries: true } });
+      expect((await briefings.morningBriefing()).coachNote).toBeNull();
+      expect(chat).toHaveBeenCalledTimes(2);
+      const request = chat.mock.calls[1]![0] as { messages: { content: string }[] };
+      expect(Object.keys(JSON.parse(request.messages[0]!.content))).toEqual(["training"]);
+    } finally {
+      setLlmOverride(undefined);
+      await integrations.upsertIntegration("llm", { permissions: old });
+    }
+  });
+
+  it("reports an unreadable health record instead of exporting a silent omission", async () => {
+    const { privacy, profile } = await svc();
+    const read = vi.spyOn(profile, "getPrivateHealth").mockRejectedValueOnce(new Error("cannot decrypt"));
+    try {
+      await expect(privacy.exportAll()).rejects.toThrow("cannot decrypt");
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("exports without credentials and deletes on request", async () => {

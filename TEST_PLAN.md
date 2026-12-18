@@ -170,3 +170,9 @@ These can't run in CI. Record results in INTEGRATIONS.md when done.
 - **New external adapter.** Add a fixture under `tests/fixtures/<source>/` (fictional data only) and inject `fetch`.
 - **New page or flow.** Extend the end-to-end journey. Prefer role- and label-based selectors.
 - **Bug fix.** Add a test that fails without the fix.
+
+### Coaching and data safety regressions
+
+Run the coach boundary unit tests and the flows and connector integration suites with a disposable database. Check the installed phone app with synthetic data. Cancel a share and verify the backup reminder stays due. Complete a share and verify the reminder clears. With sharing unavailable, verify the reminder persists until the downloaded file is confirmed. Run both the standard Next build and the Webpack build.
+
+Run `pnpm app:build && node scripts/test-phone-backup.mjs` to exercise the phone backup flow in Chromium. Set `CHROMIUM_PATH` to use a system browser.

@@ -223,3 +223,7 @@ The worker uses **pg-boss**, a PostgreSQL-backed job queue, so schedules survive
 | `peloton-catalog` | daily, 04:17 | Refreshes the verified class catalog |
 
 If the worker is down, nothing is lost: the next `tick` catches up on today's due briefings, and pages generate today's briefing on demand.
+
+### AI sharing controls
+
+In Settings, choose whether Coach can send your current open-ended question and generate briefing notes. Training and nutrition switches control the corresponding summaries. Private notes require separate permission and only apply to chat. Messages you type can themselves contain sensitive information. Unmatched food descriptions stay local unless you enable text estimates. Meal and label images have their own permission.

@@ -122,3 +122,19 @@ describe("Claude connector tools", () => {
     expect(progress.weight).toBe("not shared");
   });
 });
+
+it.each(["integrations", "everything"] as const)("deleting %s invalidates old grants even after reconnect", async (scope) => {
+  const c = await import("@/server/services/connector");
+  const { deleteData } = await import("@/server/services/privacy");
+  const { signClientId } = await import("@/server/oauth");
+  const clientId = signClientId({ name: "Claude", redirectUris: [CALLBACK] });
+  const p = pkce();
+  const request = { clientId, clientName: "Claude", redirectUri: CALLBACK, codeChallenge: p.challenge };
+  const code = await c.createAuthorizationCode(request);
+  const grant = await c.exchangeCode({ code, codeVerifier: p.verifier, redirectUri: CALLBACK, clientId });
+  expect(await c.grantActive(grant.grantId)).toBe(true);
+  await deleteData(scope);
+  await c.createAuthorizationCode(request);
+  expect(await c.grantActive(grant.grantId)).toBe(false);
+  await expect(c.rotateRefreshToken({ refreshToken: grant.refreshToken, clientId })).rejects.toThrow();
+});

@@ -10,7 +10,7 @@ export const DEFAULT_PERMISSIONS: Record<IntegrationId, Record<string, boolean>>
   peloton: { readWorkouts: true, readClasses: true, manageStack: false },
   usda: { search: true },
   openfoodfacts: { barcodeLookup: true },
-  llm: { coachChat: true, photoEstimates: true, shareNutritionSummaries: true, shareTrainingSummaries: true, shareHealthConditions: false },
+  llm: { coachChat: true, textEstimates: false, photoEstimates: true, shareNutritionSummaries: true, shareTrainingSummaries: true, shareHealthConditions: false },
   apple_health: { ingest: true },
   webhook: { send: false },
   // Off until the owner presses Allow on the connector consent page; these narrow what Claude may read.

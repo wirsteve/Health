@@ -274,3 +274,7 @@ Outside Docker, run `pnpm rotate-key` with the same two variables. Running it tw
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [AGENTS.md](AGENTS.md) | Ground rules for contributors and coding agents |
 | [docs/research/repo-research.md](docs/research/repo-research.md) | Repository and licensing research |
+
+### Privacy and phone backups
+
+Open-ended AI chat sends the message you type and permitted summaries. Calculated answers stay local. Review the AI permissions in Settings before sharing sensitive details. AI estimates for unmatched food descriptions require separate opt-in. For phone backups, check that your file is saved before confirming a browser download. Cancelling the share sheet leaves the reminder unchanged. A successful share means the destination accepted the file. Verify it is accessible before resetting your phone.

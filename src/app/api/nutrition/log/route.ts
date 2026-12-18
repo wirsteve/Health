@@ -3,7 +3,7 @@ import { route, body } from "@/server/api";
 import { logFoodItems } from "@/server/services/nutrition";
 
 const num = z.number().min(0).max(20000);
-export const Item = z.object({
+const Item = z.object({
   description: z.string().min(1).max(300),
   quantity: z.number().min(0).max(100).optional(),
   unit: z.string().max(40).optional(),

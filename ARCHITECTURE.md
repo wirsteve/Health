@@ -66,11 +66,11 @@ message ──► symptoms.assessText()           deterministic red-flag check
               ▼
            factsFor(intent)                  numbers from core + database, suggested actions
               ▼
-     LLM configured and permitted?
-       no ─► rules answer
-       yes ─► llm.chat(system rules + computed facts + recent turns)
+     Open-ended question with AI enabled?
+       no ─► rules answer with local calculations
+       yes ─► llm.chat(current message + permitted fields from sharedContext)
                  ▼
-              stripUnknownUrls()             only verified class links survive
+              Reject generated quantities and URLs
                  ▼
               applyGuardrails()              block diagnosis, medication advice, extreme
                  │                           diets, supplements, nut ingredients, early HIIT

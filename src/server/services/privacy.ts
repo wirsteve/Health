@@ -33,7 +33,7 @@ export async function exportAll() {
     db.select().from(schema.notifications),
     db.select({ id: schema.integrations.id, enabled: schema.integrations.enabled, permissions: schema.integrations.permissions, status: schema.integrations.status, lastSyncAt: schema.integrations.lastSyncAt }).from(schema.integrations),
   ]);
-  const privateHealth = await getPrivateHealth().catch(() => null);
+  const privateHealth = await getPrivateHealth();
   const labResults = await listLabs();
   await audit("privacy.export", {});
   return {
@@ -112,6 +112,7 @@ export async function deleteData(scope: DeleteScope) {
       await del(schema.notifications);
     }
     if (scope === "integrations" || scope === "everything") {
+      await del(schema.connectorGrants);
       await del(schema.integrations);
       await del(schema.pushSubscriptions);
     }

@@ -298,6 +298,7 @@ export async function readLabelPhoto(image: LlmImage) {
 
 /** Free text the deterministic parser couldn't match → LLM estimate (clearly an estimate). */
 export async function estimateFromText(text: string): Promise<{ items: LogItemInput[]; notes: string } | { error: string }> {
+  if (!(await getPermissions("llm")).textEstimates) return { error: "AI food text estimates are off in Settings." };
   const llm = getLlm();
   if (!llm) return { error: "No AI provider configured — use search or enter the numbers manually." };
   const r = await llm.json<VisionItems>({

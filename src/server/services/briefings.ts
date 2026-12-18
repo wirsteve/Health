@@ -11,7 +11,8 @@ import { routineForSession } from "@/core/training/routines";
 import { trainerWorkout } from "@/core/training/trainer";
 import type { RoutineDef } from "@/core/types";
 import type { ClassSearch, SessionDetail, ShortOption } from "@/core/training/program";
-import { applyGuardrails } from "@/core/safety/guardrails";
+import { sharedContext, type CoachContext } from "./coach-context";
+import { applyGuardrails, qualitativeOnly } from "@/core/safety/guardrails";
 import { getLlm } from "@/integrations/llm";
 import { getProfile, getSafetyStatus, today as todayDate } from "./profile";
 import { routinesForPlanned, getPlanForDate, getProgramState, latestCheckin, weekStats, weeklyReview, regenerateWeek, type PlannedRow } from "./training";
@@ -32,13 +33,23 @@ async function save(date: string, kind: BriefingKind, content: Record<string, un
   return content;
 }
 
+// Never expose a pre-hold recommendation from the cache. Do not persist the
+// temporary replacement, so a later clearance can use the normal schedule.
+function paused(date: string): Record<string, unknown> {
+  const body = "Exercise is paused for safety. Follow the clearance instructions on Today before resuming.";
+  return { date, safety: { hold: true }, objective: body, recovery: [body], workouts: [],
+    lines: [body], message: { title: "Exercise paused", body }, coachNote: null };
+}
+
 export async function getBriefing(date: string, kind: BriefingKind) {
   const rows = await getDb().select().from(schema.briefings).where(and(eq(schema.briefings.date, date), eq(schema.briefings.kind, kind)));
+  if ((await getSafetyStatus()).hold) return kind === "morning" ? paused(date) : null;
   return rows[0]?.content ?? null;
 }
 
 /** Most recent stored briefing of a kind (any date). */
 export async function latestBriefing(kind: BriefingKind) {
+  if ((await getSafetyStatus()).hold) return null;
   const rows = await getDb().select().from(schema.briefings).where(eq(schema.briefings.kind, kind)).orderBy(desc(schema.briefings.date)).limit(1);
   return rows[0] ? { date: rows[0].date, content: rows[0].content as Record<string, unknown> } : null;
 }
@@ -116,18 +127,22 @@ async function chooseObjective(date: string, sessions: Awaited<ReturnType<typeof
   return "Rest day: take a 10-minute walk and get to bed on time. Recovery is part of training.";
 }
 
-async function coachNote(kind: BriefingKind, facts: Record<string, unknown>): Promise<string | null> {
+async function coachNote(kind: BriefingKind, facts: CoachContext): Promise<string | null> {
   const llm = getLlm();
-  if (!llm || !(await getPermissions("llm")).coachChat) return null;
+  if (!llm) return null;
+  const permissions = await getPermissions("llm");
+  if (!permissions.coachChat || (await getSafetyStatus()).hold) return null;
+  const payload = JSON.stringify(sharedContext(permissions, facts));
+  if (payload === "{}") return null;
   try {
     const profile = await getProfile();
     const text = await llm.chat({
       system: `${COACH_RULES}\nWrite a short, warm ${kind.replace("_", "-")} note (2–4 sentences) based ONLY on the facts provided. Do not introduce new workouts, numbers, classes or links.`,
-      messages: [{ role: "user", content: JSON.stringify(facts).slice(0, 12_000) }],
+      messages: [{ role: "user", content: payload }],
       maxTokens: 2000,
     });
     const g = applyGuardrails(text, { excludedAllergens: profile.dietary.householdAllergens, allowHardEfforts: false });
-    return g.blocked ? null : g.text;
+    return g.blocked || g.violations.length || !qualitativeOnly(text) || /https?:/i.test(text) ? null : g.text;
   } catch {
     return null;
   }
@@ -149,6 +164,7 @@ export async function morningBriefing(date?: string) {
   const d = date ?? (await todayDate());
   const profile = await getProfile();
   const safety = await getSafetyStatus();
+  if (safety.hold) return paused(d);
   const planned = await getPlanForDate(d);
   const sessions = await Promise.all(planned.map(sessionView));
   const meals = await todaysMeals(d).catch(() => null);
@@ -156,7 +172,6 @@ export async function morningBriefing(date?: string) {
   const checkin = await latestCheckin(d, "morning");
   const yesterdayPost = await getDb().select().from(schema.checkins).where(and(eq(schema.checkins.date, addDays(d, -1)), eq(schema.checkins.kind, "post_workout"))).orderBy(desc(schema.checkins.createdAt)).limit(1);
   const recovery: string[] = [];
-  if (safety.hold) recovery.push("Workouts are paused for safety. If you have chest pain, trouble breathing or fainting, call 911.");
   if (checkin) recovery.push(`Check-in: ${checkin.sleepHours ?? "?"} h sleep, soreness ${checkin.soreness ?? "?"}/10, energy ${checkin.energy ?? "?"}/5.`);
   else recovery.push("Do your 30-second morning check-in so today's workout can adapt to how you feel.");
   if (yesterdayPost[0]?.soreness && yesterdayPost[0].soreness >= 6) recovery.push("You reported notable soreness yesterday — an easy spin or mobility session helps more than rest alone.");
@@ -174,11 +189,15 @@ export async function morningBriefing(date?: string) {
     objective: await chooseObjective(d, sessions, safety.hold),
     concept,
   };
-  content.coachNote = await coachNote("morning", content);
+  content.coachNote = await coachNote("morning", {
+    training: { workouts: sessions },
+    nutrition: targets ? { calories: targets.calories, proteinG: targets.proteinG } : undefined,
+  });
   return save(d, "morning", content);
 }
 
 export async function postWorkoutBriefing(workoutId: number) {
+  if ((await getSafetyStatus()).hold) return null;
   const db = getDb();
   const [w] = await db.select().from(schema.workouts).where(eq(schema.workouts.id, workoutId));
   if (!w) return null;
@@ -243,7 +262,7 @@ async function tomorrowOf(d: string): Promise<Tomorrow> {
  * brings months of workouts at once; only ones from the last 12 hours get a note and a notification.
  */
 export async function noteNewWorkouts(ids: number[], now = new Date()) {
-  if (!ids.length) return 0;
+  if (!ids.length || (await getSafetyStatus()).hold) return 0;
   const rows = await getDb().select({ id: schema.workouts.id, startedAt: schema.workouts.startedAt, durationSec: schema.workouts.durationSec }).from(schema.workouts).where(inArray(schema.workouts.id, ids));
   const recent = rows.filter((r) => now.getTime() - (r.startedAt.getTime() + r.durationSec * 1000) < 12 * 3600 * 1000).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
   for (const r of recent) await postWorkoutBriefing(r.id);
@@ -252,6 +271,7 @@ export async function noteNewWorkouts(ids: number[], now = new Date()) {
 
 export async function eveningReview(date?: string) {
   const d = date ?? (await todayDate());
+  if ((await getSafetyStatus()).hold) return paused(d);
   const profile = await getProfile();
   const input = await dailyPlanInput(d);
   const plan = dailyPlan(input);
@@ -275,7 +295,10 @@ export async function eveningReview(date?: string) {
     nutrition: { totals: day.totals, targets: day.targets ? { calories: day.targets.calories, proteinG: day.targets.proteinG, fiberG: day.targets.fiberG, sodiumMaxMg: day.targets.sodiumMaxMg } : null, mealsLogged: day.mealsLogged, advice: day.mealsLogged.length ? day.advice.slice(0, 3) : [], estimatedShare: day.totals.estimatedShare },
     tomorrow: tomorrow.filter((t) => t.kind !== "rest").map((t) => ({ title: t.title, kind: t.kind, minutes: t.minutes })),
   };
-  content.coachNote = await coachNote("evening", content);
+  content.coachNote = await coachNote("evening", {
+    training: { workouts: tomorrow },
+    nutrition: { loggedKcal: day.totals.kcal, calories: day.targets?.calories, proteinG: day.targets?.proteinG },
+  });
   return save(d, "evening", content);
 }
 
@@ -296,6 +319,7 @@ async function verdictFor(ws: string, stats: { plannedSessions: number; complete
 
 export async function weeklyBriefing(date?: string) {
   const d = date ?? (await todayDate());
+  if ((await getSafetyStatus()).hold) return paused(d);
   // The review covers the most recent full Monday–Sunday week: this week on a Sunday, last week on
   // any other review day (Settings allows any). The week planned is always the next one to start.
   const thisWeek = reviewWeekStart(d);
@@ -330,7 +354,10 @@ export async function weeklyBriefing(date?: string) {
     groceryItems: grocery.total,
     changes: decisions.map((x) => ({ title: x.title, rationale: x.rationale, domain: x.domain })),
   };
-  content.coachNote = await coachNote("weekly", content);
+  content.coachNote = await coachNote("weekly", {
+    training: { sessions: `${stats.completedSessions}/${stats.plannedSessions}`, minutes: `${stats.completedMinutes}/${stats.plannedMinutes}` },
+    nutrition: { foodDaysLogged: loggedDays },
+  });
   await save(d, "weekly", content);
   await notify({ kind: "weekly", title: "Your Sunday review is ready", body: `${stats.completedSessions}/${stats.plannedSessions} sessions this week. Next week's plan, meals and grocery list are ready.`, url: "/today?briefing=weekly" });
   return content;
@@ -351,6 +378,7 @@ async function release(key: string) {
  * A check-in already made (for example by opening Today) is not sent again.
  */
 export async function dueBriefings(now = new Date()) {
+  if ((await getSafetyStatus()).hold) return [];
   const profile = await getProfile();
   if (!profile.onboardingCompletedAt) return [];
   const { hour, minute, weekday } = localTimeIn(profile.timezone, now);

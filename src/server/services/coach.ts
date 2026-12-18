@@ -1,9 +1,9 @@
-import { currentPatterns } from "./patterns";
+import { sharedContext } from "./coach-context";
 import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { detectIntent, type IntentResult } from "@/core/coach/intents";
 import { assessText } from "@/core/safety/symptoms";
-import { applyGuardrails } from "@/core/safety/guardrails";
+import { applyGuardrails, mentionsNuts, qualitativeOnly } from "@/core/safety/guardrails";
 import { getGlossaryEntry } from "@/core/training/glossary";
 import { getRoutine, routinesFor } from "@/core/training/routines";
 import { getLevel } from "@/core/training/levels";
@@ -18,7 +18,7 @@ import { progressOverview } from "./analytics";
 import { todaysMeals } from "./meals";
 import { getPermissions } from "./integrations";
 import { sessionView, COACH_RULES } from "./briefings";
-import { listDecisions } from "./decisions";
+
 
 export type CoachAction =
   | { type: "swap_short"; plannedId: number; minutes: number; label: string }
@@ -136,7 +136,7 @@ async function factsFor(intent: IntentResult, message: string): Promise<Facts> {
           "- Pick one 'extra' (fries, bread, dessert, or a drink) rather than all of them — or share it.",
           "- Box half if portions are huge; it's tomorrow's lunch.",
           "- Restaurant meals are often high in sodium: drink water and keep the rest of the day lower-salt.",
-          "- Nut allergy: tell the server about the peanut/tree-nut allergy and ask about shared fryers and sauces (pesto, satay, some dressings and desserts).",
+          "- Tell the server about your household allergy and ask about ingredients, shared fryers and sauces.",
           chain.length ? `\nTypical estimates: ${chain.map((c) => `${c.name} ≈ ${c.nutrients.kcal} kcal`).join("; ")}.` : "",
           "Log it afterward by describing it — an estimate is fine.",
         ].filter(Boolean).join("\n"),
@@ -205,35 +205,6 @@ async function factsFor(intent: IntentResult, message: string): Promise<Facts> {
   }
 }
 
-async function contextSummary() {
-  const t = await todayDate();
-  const profile = await getProfile();
-  const st = await getProgramState();
-  const level = getLevel(st.level);
-  const safety = await getSafetyStatus();
-  const day = await daySummary(t);
-  const perms = await getPermissions("llm");
-  const memories = await listMemories();
-  const decisions = await listDecisions(5);
-  const ph = perms.shareHealthConditions ? await getPrivateHealth() : null;
-  return {
-    today: t,
-    profile: { name: profile.name, age: profile.ageYears, experience: profile.experience, equipment: profile.equipment, household: profile.household, schedule: profile.schedule, allergensAvoided: profile.dietary.householdAllergens, dislikes: profile.dietary.dislikes },
-    program: { level: level.level, phase: level.phaseName, focus: level.focus, programWeek: st.programWeek, safetyHold: safety.hold, intensityCap: safety.constraints.maxIntensity, avoidHeartRateTargets: safety.constraints.avoidHeartRateTargets, limitations: safety.constraints.limitations },
-    nutritionToday: perms.shareNutritionSummaries ? { totals: day.totals, targets: day.targets ? { calories: day.targets.calories, proteinG: day.targets.proteinG, fiberG: day.targets.fiberG, sodiumMaxMg: day.targets.sodiumMaxMg } : null } : "not shared",
-    healthNotes: ph ? { limitations: ph.data.exerciseLimitations, conditionsSummary: ph.data.medicalHistory.slice(0, 400) } : "not shared",
-    memories: memories.slice(0, 20).map((m) => `${m.kind}: ${m.content}`),
-    recentDecisions: decisions.map((d) => d.title),
-    // What the coach has noticed (D-064): titles and counts only, under the training-summary permission.
-    noticed: perms.shareTrainingSummaries ? (await currentPatterns(t)).map((p) => `${p.title} (${p.basis}; a pattern, not a cause)`) : "not shared",
-  };
-}
-
-/** Remove any URL the deterministic layer didn't provide (prevents invented class links). */
-function stripUnknownUrls(text: string, allowed: Set<string>) {
-  return text.replace(/https?:\/\/[^\s)\]]+/g, (u) => (allowed.has(u) ? u : "[link removed]"));
-}
-
 export async function chat(message: string): Promise<CoachReply> {
   const db = getDb();
   const msg = message.trim().slice(0, 2000);
@@ -250,7 +221,16 @@ export async function chat(message: string): Promise<CoachReply> {
 
   // 2. Intent → deterministic facts.
   const intent = detectIntent(msg);
-  const facts = await factsFor(intent, msg);
+  const held = (await getSafetyStatus()).hold;
+  if (held && !["remember", "log_food", "can_i_have", "restaurant"].includes(intent.intent)) {
+    const text = "Exercise is paused for safety. Follow the clearance instructions on Today before resuming.";
+    await db.insert(schema.coachMessages).values({ role: "assistant", content: text, meta: { intent: "safety", source: "safety" } });
+    return { text, intent: "safety", source: "safety", actions: [] };
+  }
+  const allergy = mentionsNuts(msg) && !["remember", "log_food"].includes(intent.intent);
+  const facts = allergy
+    ? { answer: "Avoid that food because of the household allergy. Check ingredients and cross-contact warnings.", actions: [] }
+    : await factsFor(intent, msg);
   const profile = await getProfile();
   const st = await getProgramState();
   const guard = { excludedAllergens: profile.dietary.householdAllergens, allowHardEfforts: getLevel(st.level).phase >= 4 };
@@ -259,22 +239,27 @@ export async function chat(message: string): Promise<CoachReply> {
   const llm = getLlm();
   const perms = await getPermissions("llm");
   let reply: CoachReply;
-  if (llm && perms.coachChat && intent.intent !== "remember") {
+  // Render computed answers and their actions together, without model rewriting.
+  if (llm && perms.coachChat && !held && !allergy && intent.intent === "general") {
     try {
-      const history = (await db.select().from(schema.coachMessages).orderBy(desc(schema.coachMessages.createdAt)).limit(13)).reverse().slice(0, -1);
-      const ctx = await contextSummary();
-      const todaySessions = await Promise.all((await getPlanForDate(ctx.today)).map(sessionView));
-      const allowedUrls = new Set(todaySessions.map((s) => s.class?.url).filter((u): u is string => Boolean(u)));
-      const system = `${COACH_RULES}\n\nContext (JSON):\n${JSON.stringify({ ...ctx, todaySessions: todaySessions.map((s) => ({ title: s.title, minutes: s.minutes, intensity: s.intensity, howHard: s.detail.howHard, class: s.class, searchGuide: s.searchGuide })) })}\n\nDeterministic facts for this question (source of truth; intent=${intent.intent}):\n${JSON.stringify({ draftAnswer: facts.answer, ...facts.data })}\n\nIf the draft answer is non-empty, keep its substance and numbers; you may make it more conversational. Keep replies under 180 words. Use simple markdown.`;
+      const day = perms.shareNutritionSummaries ? await daySummary() : null;
+      const ph = perms.shareHealthConditions ? await getPrivateHealth() : null;
+      const ctx = sharedContext(perms, {
+        training: { level: st.level },
+        nutrition: day ? { calories: day.targets?.calories, proteinG: day.targets?.proteinG, loggedKcal: day.totals.kcal } : undefined,
+        health: ph ? { limitations: ph.data.exerciseLimitations, conditions: ph.data.medicalHistory.slice(0, 400) } : undefined,
+      });
       const text = await llm.chat({
-        system,
-        messages: [...history.map((h) => ({ role: h.role, content: h.content })), { role: "user" as const, content: msg }],
+        system: `${COACH_RULES} Give qualitative guidance only. Never specify quantities, targets, classes or links. Context: ${JSON.stringify(ctx)}`,
+        messages: [{ role: "user", content: msg }],
         maxTokens: 4000,
       });
-      const g = applyGuardrails(stripUnknownUrls(text, allowedUrls), guard);
-      reply = g.blocked ? { text: facts.answer || g.text, intent: intent.intent, source: "rules", actions: facts.actions, violations: g.violations } : { text: g.text, intent: intent.intent, source: "llm", actions: facts.actions, violations: g.violations };
-    } catch (e) {
-      reply = { text: facts.answer || fallbackGeneral(), intent: intent.intent, source: "rules", actions: facts.actions, violations: [`llm_error:${(e as Error).message.slice(0, 80)}`] };
+      const g = applyGuardrails(text, guard);
+      reply = !text.trim() || !qualitativeOnly(text) || /https?:/i.test(text) || g.blocked || g.violations.length
+        ? { text: fallbackGeneral(), intent: intent.intent, source: "rules", actions: [] }
+        : { text: g.text, intent: intent.intent, source: "llm", actions: [] };
+    } catch {
+      reply = { text: facts.answer || fallbackGeneral(), intent: intent.intent, source: "rules", actions: facts.actions, violations: ["llm_error"] };
     }
   } else {
     reply = { text: facts.answer || fallbackGeneral(), intent: intent.intent, source: "rules", actions: facts.actions };
