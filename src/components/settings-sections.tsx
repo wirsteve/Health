@@ -184,7 +184,7 @@ export function PermissionToggles({ integrations }: { integrations: Integration[
   );
 }
 
-export function PelotonSettings({ connected, mode, username, lastSyncAt, catalogCount, timeZone }: { connected: boolean; mode: string; username: string | null; lastSyncAt: string | null; catalogCount: number; timeZone: string }) {
+export function PelotonSettings({ connected, mode, username, lastSyncAt, catalogCount, catalogRefreshedAt = null, timeZone }: { connected: boolean; mode: string; username: string | null; lastSyncAt: string | null; catalogCount: number; catalogRefreshedAt?: string | null; timeZone: string }) {
   const { msg, busy, save, setMsg } = useSave();
   const [form, setForm] = useState({ username: "", password: "" });
   const [token, setToken] = useState("");
@@ -204,7 +204,7 @@ export function PelotonSettings({ connected, mode, username, lastSyncAt, catalog
       {connected ? (
         <>
           <p>
-            Connected{username ? ` as ${username}` : ""}. {lastSyncAt ? `Last sync ${new Date(lastSyncAt).toLocaleString("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" })}.` : ""} {catalogCount} classes in the local library.
+            Connected{username ? ` as ${username}` : ""}. {lastSyncAt ? `Last sync ${new Date(lastSyncAt).toLocaleString("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" })}.` : ""} {catalogCount} classes in the local library{catalogRefreshedAt ? `, fully refreshed ${new Date(catalogRefreshedAt).toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric" })}` : ""}. It refreshes by itself every day.
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn-quiet" disabled={busy} onClick={() => act({ action: "sync" }, "Workouts synced.")}>

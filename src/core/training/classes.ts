@@ -20,6 +20,8 @@ export interface CatalogClass {
   isExplicit?: boolean;
   url: string;
   originalAirTime?: string | Date | null;
+  /** "peloton_api" for a class Peloton listed; anything else is demo data and never shown as real. */
+  source?: string;
 }
 
 export interface ClassHistoryItem {

@@ -21,6 +21,7 @@ export async function getCatalog(discipline: string): Promise<CatalogClass[]> {
     isExplicit: r.isExplicit,
     url: r.url,
     originalAirTime: r.originalAirTime,
+    source: r.source,
   }));
 }
 

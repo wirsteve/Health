@@ -41,7 +41,7 @@ Choose one of three ways, from most to least automated.
 | Feature | Endpoint (unofficial) | Notes |
 |---|---|---|
 | Workout sync | `GET /api/user/{id}/workouts`, `GET /api/workout/{id}`, `/performance_graph` | Every 30 min between 05:00 and 23:00 local time. Stores output, duration, heart rate (if present) and class info. Matches rides to the day's planned session. |
-| Class catalog | `GET /api/v2/ride/archived` (cycling, filtered by duration, class type, difficulty) | Refreshed daily. Only these cached classes, with their real ID, title, instructor, duration and URL, can appear as recommendations. |
+| Class catalog | `GET /api/v2/ride/archived` (cycling, strength, stretching, yoga, walking, cardio and meditation, by duration and some class types; the newest low-impact rides too) | Refreshed daily from `CATALOG_PLAN` in `services/peloton.ts`, one batched write per browse call. A run stops after 35 seconds and the next one resumes where it stopped; after a full pass, classes not seen for 45 days are removed unless a planned session uses one (D-067). Only these cached classes, with their real ID, title, instructor, duration and URL, can appear as recommendations, including for swaps and extras. |
 | Class links | `https://members.onepeloton.com/classes/cycling?modal=classDetailsModal&classId=<id>` | Built only from IDs the catalog returned |
 | Stacks | GraphQL `ModifyStack` | Off by default (Settings → What each connection may do → "Add recommended classes to my Peloton stack"), then Training → "Add today's classes to my stack". Least certain part of the integration: it may fail even when sync works. |
 
@@ -175,7 +175,7 @@ What Claude can call. Every tool only reads, and each reports numbers the app al
 
 | Tool | Returns | Permission |
 |---|---|---|
-| `get_today` | Today's sessions (how hard, the trainer's moves, shorter options), a Peloton class only when it came from Peloton's catalog, meal ideas, food so far against targets | Plan and workouts (food part: food log) |
+| `get_today` | Today's sessions (how hard, the trainer's moves, other workouts and extras, shorter versions), a Peloton class only when it came from Peloton's catalog, the size and date of the class library, meal ideas, food so far against targets | Plan and workouts (food part: food log) |
 | `get_week` | This week's sessions and status, minutes, average effort and sleep from check-ins | Plan and workouts |
 | `get_recent_workouts` | Workouts done in the last 1–90 days: duration, output, heart rate, effort | Plan and workouts |
 | `get_progress` | Consistency by week, like-for-like ride trends, milestones, weight trend | Plan and workouts (weight part: health) |

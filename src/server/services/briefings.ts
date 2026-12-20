@@ -18,7 +18,7 @@ import { getProfile, getSafetyStatus, today as todayDate } from "./profile";
 import { routinesForPlanned, getPlanForDate, getProgramState, latestCheckin, weekStats, weeklyReview, regenerateWeek, type PlannedRow } from "./training";
 import { daySummary, currentTargets, recalibrateTargets, weightOverview, logsForDate } from "./nutrition";
 import { generateWeekMealPlan, getGroceryList, todaysMeals } from "./meals";
-import { getClassById } from "./classes";
+import { getClassById, recommendForSearch } from "./classes";
 import { getPermissions } from "./integrations";
 import { notify } from "./notify";
 import { listDecisions } from "./decisions";
@@ -91,14 +91,24 @@ export async function sessionView(p: PlannedRow) {
         }
       : null,
     searchGuide: search ? searchGuide(search) : null,
-    swaps: (detail.swaps ?? []).map(optionView),
-    addOns: (detail.addOns ?? []).map(optionView),
+    swaps: await Promise.all((detail.swaps ?? []).map(optionView)),
+    addOns: await Promise.all((detail.addOns ?? []).map(optionView)),
   };
 }
 
-/** A swap or add-on with its Peloton search steps written out (never a named class). */
-function optionView(o: ShortOption) {
-  return { title: o.title, description: o.description, minutes: o.minutes, guide: o.classSearch ? searchGuide(o.classSearch) : null };
+/**
+ * A swap or add-on: its Peloton search steps, and a real class from the library when one fits
+ * (only `peloton_api` classes count as real; never a made-up title or link).
+ */
+async function optionView(o: ShortOption) {
+  const base = { title: o.title, description: o.description, minutes: o.minutes, guide: o.classSearch ? searchGuide(o.classSearch) : null };
+  if (!o.classSearch) return { ...base, class: null };
+  const rec = await recommendForSearch(o.classSearch, 1).catch(() => null);
+  const c = rec?.primary?.cls;
+  return {
+    ...base,
+    class: c ? { title: c.title, instructor: c.instructorName ?? null, durationMin: Math.round(c.durationSec / 60), url: c.source === "peloton_api" ? c.url : null, verified: c.source === "peloton_api" } : null,
+  };
 }
 
 /** Pick the next beginner concept to teach (gradually, by phase). */

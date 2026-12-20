@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { createPelotonClient, decodeJwtPayload, parsePelotonCsv, PelotonError, type PelotonClient, type PelotonTokens, type PelotonWorkoutRecord } from "@/integrations/peloton";
 import { getCredentials, getIntegration, getPermissions, upsertIntegration } from "./integrations";
@@ -183,60 +183,157 @@ export async function syncWorkouts(opts: { days?: number } = {}) {
   }
 }
 
-const CATALOG_PLAN: Array<{ discipline: string; durations: number[] }> = [
-  { discipline: "cycling", durations: [5, 10, 15, 20, 30, 45, 60] },
-  { discipline: "strength", durations: [5, 10, 15, 20, 30] },
-  { discipline: "stretching", durations: [5, 10, 15, 20] },
-  { discipline: "yoga", durations: [10, 15, 20, 30] },
-  { discipline: "walking", durations: [10, 20, 30] },
-  { discipline: "meditation", durations: [5, 10] },
+/**
+ * What the class library is filled from: each entry is one Peloton browse call. Popular classes at every common
+ * length (class-lengths.ts), plus the beginner-friendly types the early levels ask for, plus the newest easy rides
+ * so new classes show up. Order matters: when one run can't finish, the next run starts where it stopped.
+ */
+export interface CatalogFetch {
+  discipline: string;
+  minutes: number;
+  classTypes?: string[];
+  sortBy?: "popularity" | "original_air_time";
+}
+
+const each = (discipline: string, minutes: number[], extra: Omit<CatalogFetch, "discipline" | "minutes"> = {}): CatalogFetch[] => minutes.map((m) => ({ discipline, minutes: m, ...extra }));
+
+export const CATALOG_PLAN: CatalogFetch[] = [
+  ...each("cycling", [10, 20], { classTypes: ["Low Impact"] }),
+  ...each("cycling", [10, 20], { classTypes: ["Beginner"] }),
+  ...each("cycling", [10, 20], { classTypes: ["Low Impact"], sortBy: "original_air_time" }),
+  ...each("cycling", [5, 10, 20, 30, 45, 60]),
+  ...each("cycling", [30], { classTypes: ["Low Impact"] }),
+  ...each("strength", [5, 10, 15, 20, 30]),
+  ...each("strength", [10, 20], { classTypes: ["Beginner"] }),
+  ...each("stretching", [5, 10, 15, 20]),
+  ...each("yoga", [10, 15, 20, 30]),
+  ...each("yoga", [10, 20], { classTypes: ["Beginner"] }),
+  ...each("walking", [10, 20, 30]),
+  ...each("cardio", [10, 15, 20, 30]),
+  ...each("cardio", [10, 20], { classTypes: ["Low Impact"] }),
+  ...each("meditation", [5, 10]),
 ];
 
-/** Refresh the cache of REAL classes from Peloton (or demo classes in fixture mode, clearly labelled). */
-export async function refreshCatalog() {
+/** A class not seen in any refresh for this long is treated as gone from Peloton's library. */
+export const CATALOG_STALE_DAYS = 45;
+/** Hosted functions stop at 60 s and the daily run does other work too: stop fetching after this long and resume next run. */
+const CATALOG_TIME_BUDGET_MS = 35_000;
+
+function catalogRow(k: Awaited<ReturnType<PelotonClient["browseClasses"]>>[number], discipline: string, source: string, fetchedAt: Date) {
+  return {
+    id: k.id,
+    title: k.title,
+    instructorId: k.instructorId,
+    instructorName: k.instructorName,
+    durationSec: k.durationSec,
+    discipline,
+    difficultyEstimate: k.difficultyEstimate,
+    difficultyRating: k.difficultyRating,
+    classTypes: k.classTypes,
+    description: k.description,
+    imageUrl: k.imageUrl,
+    originalAirTime: k.originalAirTime,
+    isExplicit: k.isExplicit,
+    url: k.url,
+    source,
+    fetchedAt,
+  };
+}
+
+const excluded = (col: string) => sql.raw(`excluded."${col}"`);
+
+/**
+ * Refresh the library of REAL classes from Peloton (or demo classes in fixture mode, clearly labelled).
+ * Runs through CATALOG_PLAN from where the last run stopped, within a time budget; once a full pass is done,
+ * classes Peloton no longer lists (not seen for CATALOG_STALE_DAYS) are removed unless a planned session uses one.
+ */
+export async function refreshCatalog(opts: { timeBudgetMs?: number; now?: () => number } = {}) {
   const perms = await getPermissions("peloton");
   if (!perms.readClasses) return { ok: false as const, error: "Class browsing is turned off in Settings → Integrations." };
+  const now = opts.now ?? Date.now;
+  const started = now();
+  const budget = opts.timeBudgetMs ?? CATALOG_TIME_BUDGET_MS;
   const db = getDb();
   const source = client().mode === "fixture" ? "fixture" : "peloton_api";
+  const meta = ((await getIntegration("peloton"))?.meta ?? {}) as Record<string, unknown>;
+  const startAt = typeof meta.catalogCursor === "number" && meta.catalogCursor > 0 && meta.catalogCursor < CATALOG_PLAN.length ? meta.catalogCursor : 0;
   let count = 0;
+  let done = 0;
   const errors: string[] = [];
-  for (const { discipline, durations } of CATALOG_PLAN) {
-    for (const d of durations) {
-      try {
-        const classes = await withTokens((c, t) => c.browseClasses(t, { discipline, durationSec: d * 60, limit: 40, sortBy: "popularity" }));
-        for (const k of classes) {
-          const values = {
-            id: k.id,
-            title: k.title,
-            instructorId: k.instructorId,
-            instructorName: k.instructorName,
-            durationSec: k.durationSec,
-            discipline: discipline,
-            difficultyEstimate: k.difficultyEstimate,
-            difficultyRating: k.difficultyRating,
-            classTypes: k.classTypes,
-            description: k.description,
-            imageUrl: k.imageUrl,
-            originalAirTime: k.originalAirTime,
-            isExplicit: k.isExplicit,
-            url: k.url,
-            source,
-            fetchedAt: new Date(),
-          };
-          await db.insert(schema.pelotonClasses).values(values).onConflictDoUpdate({ target: schema.pelotonClasses.id, set: values });
-          count++;
-        }
-      } catch (e) {
-        errors.push(`${discipline} ${d} min: ${friendly(e)}`);
-        if (e instanceof PelotonError && (e.code === "unauthorized" || e.code === "rate_limited")) break;
+  let stopped = false;
+  for (let i = startAt; i < CATALOG_PLAN.length; i++) {
+    if (now() - started > budget) {
+      stopped = true;
+      break;
+    }
+    const f = CATALOG_PLAN[i]!;
+    try {
+      const classes = await withTokens((c, t) => c.browseClasses(t, { discipline: f.discipline, durationSec: f.minutes * 60, classTypeNames: f.classTypes, limit: 40, sortBy: f.sortBy ?? "popularity" }));
+      const fetchedAt = new Date();
+      const rows = [...new Map(classes.map((k) => [k.id, catalogRow(k, f.discipline, source, fetchedAt)])).values()];
+      if (rows.length) {
+        // One statement per browse call (not one per class) keeps a full pass well inside a hosted function's time limit.
+        await db
+          .insert(schema.pelotonClasses)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: schema.pelotonClasses.id,
+            set: {
+              title: excluded("title"),
+              instructorId: excluded("instructor_id"),
+              instructorName: excluded("instructor_name"),
+              durationSec: excluded("duration_sec"),
+              difficultyEstimate: excluded("difficulty_estimate"),
+              difficultyRating: excluded("difficulty_rating"),
+              classTypes: excluded("class_types"),
+              description: excluded("description"),
+              imageUrl: excluded("image_url"),
+              originalAirTime: excluded("original_air_time"),
+              isExplicit: excluded("is_explicit"),
+              url: excluded("url"),
+              source: excluded("source"),
+              fetchedAt: excluded("fetched_at"),
+            },
+          });
+      }
+      count += rows.length;
+      done = i + 1;
+    } catch (e) {
+      errors.push(`${f.discipline} ${f.minutes} min${f.classTypes ? ` (${f.classTypes.join(", ")})` : ""}: ${friendly(e)}`);
+      done = i + 1;
+      if (e instanceof PelotonError && (e.code === "unauthorized" || e.code === "rate_limited")) {
+        done = i;
+        stopped = true;
+        break;
       }
     }
   }
+  const fullPass = !stopped && done >= CATALOG_PLAN.length;
+  let removed = 0;
   // Never mix demo classes into a live catalog.
   if (source === "peloton_api") await db.delete(schema.pelotonClasses).where(eq(schema.pelotonClasses.source, "fixture"));
-  await upsertIntegration("peloton", { meta: { catalogRefreshedAt: new Date().toISOString(), catalogCount: count } , lastError: errors.length ? errors.slice(0, 3).join("; ") : null });
+  // A single failing browse call (say, a class type Peloton renamed) must not stop old classes from ever being removed.
+  if (fullPass && count > 0) {
+    const cutoff = new Date(now() - CATALOG_STALE_DAYS * 86_400_000);
+    const inUse = db.select({ id: schema.plannedWorkouts.recommendedClassId }).from(schema.plannedWorkouts).where(isNotNull(schema.plannedWorkouts.recommendedClassId));
+    const gone = await db
+      .delete(schema.pelotonClasses)
+      .where(and(eq(schema.pelotonClasses.source, source), lt(schema.pelotonClasses.fetchedAt, cutoff), notInArray(schema.pelotonClasses.id, inUse)))
+      .returning({ id: schema.pelotonClasses.id });
+    removed = gone.length;
+  }
+  await upsertIntegration("peloton", {
+    meta: {
+      catalogCursor: fullPass ? 0 : done,
+      ...(fullPass ? { catalogRefreshedAt: new Date(now()).toISOString() } : {}),
+      catalogLastRunAt: new Date(now()).toISOString(),
+      catalogCount: count,
+      catalogRemoved: removed,
+    },
+    lastError: errors.length ? errors.slice(0, 3).join("; ") : null,
+  });
   await attachRecommendations(mondayOf(await todayDate()));
-  return { ok: errors.length === 0 || count > 0, count, errors };
+  return { ok: errors.length === 0 || count > 0, count, removed, complete: fullPass, errors };
 }
 
 /** Put today's recommended classes in the Peloton stack. Requires the user to have enabled the permission. */

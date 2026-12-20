@@ -8,7 +8,8 @@ import { progressOverview } from "./analytics";
 import { sessionView } from "./briefings";
 import { listDecisions } from "./decisions";
 import { healthDays } from "./health-days";
-import { getPermissions } from "./integrations";
+import { getIntegration, getPermissions } from "./integrations";
+import { catalogStats } from "./classes";
 import { todaysMeals } from "./meals";
 import { daySummary, healthFoodTotals, weightOverview } from "./nutrition";
 import { getProfile, getSafetyStatus, today as todayDate } from "./profile";
@@ -48,6 +49,24 @@ function classOut(c: Awaited<ReturnType<typeof sessionView>>["class"]) {
   return c.verified
     ? { title: c.title, instructor: c.instructor, minutes: c.durationMin, link: c.url ?? null, source: "Peloton catalog" }
     : { title: c.title, instructor: c.instructor, minutes: c.durationMin, link: null, source: "demo example, not a real class" };
+}
+
+/** A swap or extra, with a class only when it came from Peloton's own catalog. */
+function optionOut(o: Awaited<ReturnType<typeof sessionView>>["swaps"][number]) {
+  const c = o.class?.verified && o.class.url ? { title: o.class.title, instructor: o.class.instructor, minutes: o.class.durationMin, link: o.class.url, source: "Peloton catalog" } : null;
+  return { title: o.title, minutes: o.minutes, description: o.description, pelotonClass: c, howToFindAClass: c ? null : o.guide };
+}
+
+/** How big and how fresh the class library is (no class details). */
+async function libraryFacts() {
+  const st = await catalogStats();
+  const meta = ((await getIntegration("peloton"))?.meta ?? {}) as Record<string, unknown>;
+  return {
+    classes: st.total,
+    byKind: st.byDiscipline,
+    lastFullRefresh: typeof meta.catalogRefreshedAt === "string" ? meta.catalogRefreshedAt.slice(0, 10) : null,
+    lastRun: typeof meta.catalogLastRunAt === "string" ? meta.catalogLastRunAt.slice(0, 10) : null,
+  };
 }
 
 /** A paused day's reason quotes the reported symptom; the connector says only that workouts are paused. */
@@ -106,8 +125,11 @@ const getToday: McpTool = {
         trainer: s.trainer ? { summary: s.trainer.summary, intro: s.trainer.intro, moves: s.trainer.moves.map((m) => ({ name: m.name, dose: m.dose, restSec: m.restSec, load: m.load ?? null, easier: m.easier ?? null })) } : null,
         pelotonClass: classOut(s.class),
         howToFindAClass: s.searchGuide,
-        shorterOptions: s.swaps.map((o) => ({ title: o.title, minutes: o.minutes, description: o.description })),
+        otherWorkouts: s.swaps.map(optionOut),
+        optionalExtras: s.addOns.map(optionOut),
+        shorterVersions: (s.detail.shortOptions ?? []).map((o) => ({ title: o.title, minutes: o.minutes, description: o.description })),
       })),
+      pelotonLibrary: await libraryFacts(),
       meals: meals?.meals.map((m) => ({ meal: m.meal, title: m.title })) ?? [],
       nutrition: p.readNutrition ? await nutritionToday(t) : "not shared",
     };

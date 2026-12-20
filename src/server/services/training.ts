@@ -124,14 +124,17 @@ export async function regenerateWeek(ws: string, reason: string): Promise<Planne
     await db.update(schema.programState).set({ lastDeloadWeek: ws, deloadNextWeek: false }).where(eq(schema.programState.id, 1));
   }
   await attachRecommendations(ws);
+  const rows = await db.select().from(schema.plannedWorkouts).where(and(gte(schema.plannedWorkouts.date, ws), lte(schema.plannedWorkouts.date, we))).orderBy(asc(schema.plannedWorkouts.date), asc(schema.plannedWorkouts.slot));
+  // The minutes the week actually holds: days already past when the plan was made aren't counted (D-067).
+  const plannedMinutes = rows.filter((r) => r.status !== "skipped").reduce((a, r) => a + r.targetMinutes, 0);
   await logDecision({
     date: t,
     domain: "training",
     title: `${reason}: week of ${new Date(`${ws}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`,
-    rationale: [`Level ${levelDef.level} (${levelDef.phaseName}): ${levelDef.focus}`, `About ${plan.plannedMinutes} planned minutes.`, ...plan.notes],
-    change: { weekStart: ws, level: st.level, plannedMinutes: plan.plannedMinutes },
+    rationale: [`Level ${levelDef.level} (${levelDef.phaseName}): ${levelDef.focus}`, `About ${plannedMinutes} planned minutes${keepFrom > ws ? " for the rest of the week" : ""}.`, ...plan.notes],
+    change: { weekStart: ws, level: st.level, plannedMinutes },
   });
-  return db.select().from(schema.plannedWorkouts).where(and(gte(schema.plannedWorkouts.date, ws), lte(schema.plannedWorkouts.date, we))).orderBy(asc(schema.plannedWorkouts.date), asc(schema.plannedWorkouts.slot));
+  return rows;
 }
 
 /** Attach a verified class (if the catalog has one) to each planned session of the week. */

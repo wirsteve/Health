@@ -15,6 +15,8 @@ import { currentSessionId } from "@/server/current-session";
 import { healthLinkStatus } from "@/server/services/health-link";
 import { dataQuality } from "@/server/services/data-quality";
 import { DataCheck } from "@/components/data-check";
+import { FreshStart } from "@/components/fresh-start";
+import { getProgramState } from "@/server/services/training";
 import { HistoryFill } from "@/components/history-fill";
 import { headers } from "next/headers";
 import { MCP_PATH, publicOrigin } from "@/server/oauth";
@@ -72,9 +74,9 @@ const EDIT_LINKS = [
 ];
 
 export default async function SettingsPage() {
-  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink, claude, quality] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView(), claudeView(), dataQuality()]);
+  const [profile, safety, ph, integrations, peloton, catalog, memories, decisions, sessions, healthLink, claude, quality, program] = await Promise.all([getProfile(), getSafetyStatus(), getPrivateHealth(), listIntegrationsPublic(), pelotonStatus(), catalogStats(), listMemories(), listDecisions(40), devices(), healthLinkView(), claudeView(), dataQuality(), getProgramState()]);
   const ct = (profile.clinicianTargets ?? {}) as { sodiumMaxMg?: number; caloriesMin?: number; proteinMaxG?: number; note?: string };
-  const meta = peloton.meta as { username?: string };
+  const meta = peloton.meta as { username?: string; catalogRefreshedAt?: string };
   const stats = catalog as { total?: number; count?: number };
 
   return (
@@ -132,7 +134,7 @@ export default async function SettingsPage() {
         </Section>
 
         <Section id="peloton" title="Peloton">
-          <PelotonSettings connected={peloton.connected} mode={peloton.mode} username={meta.username ?? null} lastSyncAt={peloton.lastSyncAt ? new Date(peloton.lastSyncAt).toISOString() : null} catalogCount={stats.total ?? stats.count ?? 0} timeZone={profile.timezone} />
+          <PelotonSettings connected={peloton.connected} mode={peloton.mode} username={meta.username ?? null} lastSyncAt={peloton.lastSyncAt ? new Date(peloton.lastSyncAt).toISOString() : null} catalogCount={stats.total ?? stats.count ?? 0} catalogRefreshedAt={meta.catalogRefreshedAt ?? null} timeZone={profile.timezone} />
         </Section>
 
         <Section id="apple" title="Apple Health">
@@ -192,6 +194,10 @@ export default async function SettingsPage() {
 
         <Section id="devices" title="Signed-in devices">
           <SignedInDevices sessions={sessions} />
+        </Section>
+
+        <Section id="program" title="Your program">
+          <FreshStart level={program.level} startedOn={program.programStartedOn} />
         </Section>
 
         <Section id="privacy" title="Your data">

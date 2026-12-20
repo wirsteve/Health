@@ -146,10 +146,10 @@ describe("Peloton classes beyond the bike", () => {
       expect(s.detail.weightGuide?.length).toBeGreaterThan(2);
     }
   });
-  it("offers walk and cardio swaps only on easy or recovery rides", () => {
+  it("offers walk, cardio and yoga swaps only on easy or recovery rides", () => {
     const p = generateWeekPlan({ ...base, level: 6, extras: ALL_EXTRAS, equipment: LIGHT_AND_HEAVY });
     for (const s of p.sessions.filter((x) => x.kind === "ride")) {
-      if (s.intensity === "easy" || s.intensity === "recovery") expect(s.detail.swaps?.map((o) => o.classSearch?.discipline)).toEqual(["walking", "cardio"]);
+      if (s.intensity === "easy" || s.intensity === "recovery") expect(s.detail.swaps?.map((o) => o.classSearch?.discipline)).toEqual(["walking", "cardio", "yoga"]);
       else expect(s.detail.swaps ?? []).toHaveLength(0);
       for (const o of s.detail.swaps ?? []) expect(o.minutes).toBe(s.targetMinutes);
     }

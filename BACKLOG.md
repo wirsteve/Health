@@ -4,6 +4,8 @@ Prioritized work. Each session starts at **Now**. Keep items small enough to shi
 
 ## Now (resume here)
 
+0. **Fresh start and Peloton library (D-067), shipped.** Check on real data: that the owner pressed Start fresh, that the library's last full refresh date advances daily (connector `get_today` → `pelotonLibrary`), that swaps show real class links, and that the daily cron still finishes inside 60 s.
+
 Phase: intelligent personal coaching. Data integrity (D-058), the daily plan (D-059), the audit (D-060, D-061) and the personal-trainer set (D-062 to D-066) are done: the coach checks in on its own, asks what got in the way after a miss, learns patterns from his records, guides a workout set by set and reads the week on Sunday.
 
 1. **Watch the trainer features on real data.** Workouts from Apple Health were still missing at the last check (see Blocked). Once rides arrive, check the after-workout note, the missed-workout card and "What I've noticed" on his real history, and tune thresholds if a pattern reads wrong.
@@ -34,6 +36,8 @@ Phase: intelligent personal coaching. Data integrity (D-058), the daily plan (D-
 - **Past year of history.** The owner taps Manual Upload in Health Auto Export with the dates Settings shows (D-057). Lab results still need Apple's export.zip, if he wants them.
 
 ## Done recently
+
+- Start fresh, rides at lengths Peloton films, one session a day in levels 1–2, real classes for swaps and extras, a batched self-resuming class library, and a weight trend that restarts after a long gap (D-067).
 
 - Sunday review: the coach's read of the week, streak and one focus (D-066).
 - Guided workout: one set at a time, rest timer, logged reps feeding the next session (D-065).

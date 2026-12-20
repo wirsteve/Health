@@ -39,28 +39,29 @@ const ride = (minutes: number, intensity: Intensity, classTypes: string[], label
 export const LEVELS: LevelDef[] = [
   {
     level: 1, phase: 1, phaseName: "Habit formation & movement fundamentals", nominalWeeks: "Weeks 1–2",
-    rides: [ride(15, "easy", ["Low Impact", "Beginner", "Recovery"], "Easy ride"), ride(15, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(15, "easy", ["Low Impact", "Beginner", "Recovery"], "Easy ride")],
+    // Peloton's easy rides come at 10 and 20 minutes, not 15 (class-lengths.ts).
+    rides: [ride(10, "easy", ["Low Impact", "Beginner", "Recovery"], "Easy ride"), ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(10, "easy", ["Low Impact", "Beginner", "Recovery"], "Easy ride")],
     strength: { sessions: 2, minutes: 10, routineLevel: 1 }, mobility: { sessions: 2, minutes: 5 },
     maxClassDifficulty: 6.5, excludedClassTypes: EARLY_EXCLUDED, minWeeksAtLevel: 2,
     focus: "Show up. Short, comfortable sessions to build the habit and learn the bike.", concepts: ["warm_up", "resistance", "cadence", "rpe", "talk_test"],
   },
   {
     level: 2, phase: 1, phaseName: "Habit formation & movement fundamentals", nominalWeeks: "Weeks 3–4",
-    rides: [ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(15, "easy", ["Low Impact", "Recovery"], "Easy ride"), ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride")],
+    rides: [ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(10, "easy", ["Low Impact", "Recovery"], "Easy ride"), ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride")],
     strength: { sessions: 2, minutes: 12, routineLevel: 1 }, mobility: { sessions: 2, minutes: 8 },
     maxClassDifficulty: 6.5, excludedClassTypes: EARLY_EXCLUDED, minWeeksAtLevel: 2,
     focus: "Same routine, a little longer. Consistency beats intensity.", concepts: ["cool_down", "doms_vs_pain", "rest_day", "output"],
   },
   {
     level: 3, phase: 2, phaseName: "Cardiovascular foundation", nominalWeeks: "Weeks 5–6",
-    rides: [ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(20, "moderate", ["Low Impact", "Music", "Theme"], "Steady ride"), ride(20, "easy", ["Low Impact"], "Easy ride"), ride(15, "recovery", ["Recovery", "Low Impact"], "Recovery ride")],
+    rides: [ride(20, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(20, "moderate", ["Low Impact", "Music", "Theme"], "Steady ride"), ride(20, "easy", ["Low Impact"], "Easy ride"), ride(10, "recovery", ["Recovery", "Low Impact"], "Recovery ride")],
     strength: { sessions: 2, minutes: 12, routineLevel: 2 }, mobility: { sessions: 2, minutes: 8 },
     maxClassDifficulty: 7.0, excludedClassTypes: EARLY_EXCLUDED, minWeeksAtLevel: 2,
     focus: "Build your aerobic base: mostly easy riding, one steady ride.", concepts: ["total_output", "endurance_ride", "progressive_overload"],
   },
   {
     level: 4, phase: 2, phaseName: "Cardiovascular foundation", nominalWeeks: "Weeks 7–8",
-    rides: [ride(30, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(20, "moderate", ["Music", "Theme", "Low Impact"], "Steady ride"), ride(20, "easy", ["Low Impact"], "Easy ride"), ride(20, "recovery", ["Recovery", "Low Impact"], "Recovery ride")],
+    rides: [ride(30, "easy", ["Low Impact", "Beginner"], "Easy ride"), ride(20, "moderate", ["Music", "Theme", "Low Impact"], "Steady ride"), ride(20, "easy", ["Low Impact"], "Easy ride"), ride(10, "recovery", ["Recovery", "Low Impact"], "Recovery ride")],
     strength: { sessions: 2, minutes: 15, routineLevel: 2 }, mobility: { sessions: 2, minutes: 10 },
     maxClassDifficulty: 7.2, excludedClassTypes: EARLY_EXCLUDED, minWeeksAtLevel: 2,
     focus: "Your first 30-minute ride. Keep it conversational.", concepts: ["reps_in_reserve", "trend_weight", "class_difficulty"],
