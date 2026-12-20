@@ -13,10 +13,19 @@ export interface TrendPoint {
   scaleKg: number | null;
   /** Exponentially smoothed trend weight. */
   trendKg: number;
+  /** True on the weigh-in that started the trend afresh after a long gap (TREND_RESTART_GAP_DAYS). */
+  restarted?: boolean;
 }
 
 /** Smoothing factor ≈ a 10-day moving average (Hacker's Diet style). */
 export const TREND_ALPHA = 0.1;
+
+/**
+ * After this many days without a weigh-in the old trend says nothing about today: the next weigh-in
+ * starts the trend afresh instead of moving a months-old average by a tenth of the difference (D-067).
+ * Three weeks is longer than any normal gap in weighing and about two smoothing windows.
+ */
+export const TREND_RESTART_GAP_DAYS = 21;
 
 /**
  * Build a continuous daily trend series. Days without a weigh-in carry the trend
@@ -35,10 +44,19 @@ export function computeTrend(points: WeightPoint[], alpha = TREND_ALPHA): TrendP
   const last = days[days.length - 1]!;
   const out: TrendPoint[] = [];
   let trend: number | null = null;
+  let lastWeighIn: ISODate | null = null;
   for (let d = first; d <= last; d = addDays(d, 1)) {
     const vals = byDay.get(d);
     const scale = vals ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-    if (scale !== null) trend = trend === null ? scale : trend + alpha * (scale - trend);
+    if (scale !== null) {
+      const stale = lastWeighIn !== null && daysBetween(lastWeighIn, d) > TREND_RESTART_GAP_DAYS;
+      trend = trend === null || stale ? scale : trend + alpha * (scale - trend);
+      lastWeighIn = d;
+      if (stale) {
+        out.push({ date: d, scaleKg: scale, trendKg: trend, restarted: true });
+        continue;
+      }
+    }
     out.push({ date: d, scaleKg: scale, trendKg: trend! });
   }
   return out;
@@ -101,14 +119,17 @@ export function summarizeWeight(points: WeightPoint[], today: ISODate): WeightSu
     const p = series.find((s) => s.date === d);
     return p ? p.trendKg : null;
   };
-  const change7 = daysBetween(series[0]!.date, last.date) >= 7 ? trendAt(addDays(last.date, -7)) : null;
-  const change30 = daysBetween(series[0]!.date, last.date) >= 28 ? trendAt(addDays(last.date, -30)) ?? series[0]!.trendKg : null;
+  // Changes are measured only within the current run of weigh-ins: across a restart the old trend is stale.
+  const runStart = [...series].reverse().find((s) => s.restarted)?.date ?? series[0]!.date;
+  const run = series.filter((s) => s.date >= runStart);
+  const change7 = daysBetween(runStart, last.date) >= 7 ? trendAt(addDays(last.date, -7)) : null;
+  const change30 = daysBetween(runStart, last.date) >= 28 ? trendAt(addDays(last.date, -30)) ?? run[0]!.trendKg : null;
 
-  const residuals = series.filter((s) => s.scaleKg !== null).map((s) => s.scaleKg! - s.trendKg);
+  const residuals = run.filter((s) => s.scaleKg !== null).map((s) => s.scaleKg! - s.trendKg);
   const noise = residuals.length >= 5 ? Math.sqrt(residuals.reduce((a, r) => a + r * r, 0) / residuals.length) : null;
 
   const windowStart = addDays(today, -28);
-  const recent = series.filter((s) => s.scaleKg !== null && s.date >= windowStart);
+  const recent = run.filter((s) => s.scaleKg !== null && s.date >= windowStart);
   const reg = linearRegression(
     recent.map((s) => daysBetween(windowStart, s.date)),
     recent.map((s) => s.scaleKg!),

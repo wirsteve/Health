@@ -34,6 +34,8 @@ export interface OptionVM {
   description: string;
   minutes: number;
   guide: string | null;
+  /** A class from the library that fits; `verified` only when Peloton listed it (demo classes have no link). */
+  class?: { title: string; instructor: string | null; durationMin: number; url: string | null; verified: boolean } | null;
 }
 
 function Options({ title, intro, list }: { title: string; intro?: string; list: OptionVM[] }) {
@@ -45,7 +47,18 @@ function Options({ title, intro, list }: { title: string; intro?: string; list: 
         {list.map((o) => (
           <li key={o.title}>
             <span className="font-medium">{o.title}.</span> <span className="hint">{o.description}</span>
-            {o.guide && <p className="hint mt-0.5 text-[14px]">{o.guide}</p>}
+            {o.class?.verified && o.class.url ? (
+              <p className="mt-0.5 text-[14px]">
+                Try{" "}
+                <a className="font-semibold text-spruce underline underline-offset-2" href={o.class.url} target="_blank" rel="noopener noreferrer">
+                  {o.class.title}
+                </a>
+                {o.class.instructor ? ` with ${o.class.instructor}` : ""} ({o.class.durationMin} min).
+              </p>
+            ) : o.class ? (
+              <p className="hint mt-0.5 text-[14px]">{o.class.title.startsWith("[DEMO]") ? o.class.title : `[DEMO] ${o.class.title}`}: an example, not a real class.</p>
+            ) : null}
+            {o.guide && !o.class?.verified && <p className="hint mt-0.5 text-[14px]">{o.guide}</p>}
           </li>
         ))}
       </ul>

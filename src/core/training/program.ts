@@ -9,6 +9,7 @@ import { roundTo } from "../units";
 import { heavyPair, lightPair, weightCallGuide, WEIGHTS_FROM_LEVEL, type HomeEquipment } from "./equipment";
 import { ARMS_FROM_LEVEL, type PelotonExtra } from "./variety";
 import { fitLevelToTime, fitRidesToTime, type TimeBudget } from "./time-budget";
+import { classLengthFor } from "./class-lengths";
 
 export type PelotonDiscipline = "cycling" | "strength" | "stretching" | "yoga" | "walking" | "meditation" | "cardio";
 
@@ -105,30 +106,43 @@ export interface WeekPlan {
 
 const WEEKEND = new Set([0, 6]);
 
+/** Up to this level a day never holds two planned sessions: one clear thing to do (D-067). */
+export const FOCUS_UNTIL_LEVEL = 2;
+
 function capIntensity(i: Intensity, constraints?: ExerciseConstraints): Intensity {
   if (constraints?.maxIntensity === "light") return i === "recovery" ? "recovery" : "easy";
   return i;
 }
 
-/** Peloton class lengths are in 5-minute steps; walks start at 10. */
-const classLength = (minutes: number, min = 5) => Math.max(min, roundTo(minutes, 5));
-
 function rideSwaps(minutes: number, level: LevelDef, x: Extras): ShortOption[] {
   const out: ShortOption[] = [];
   if (x.extras.has("walk")) {
+    const walk = classLengthFor("walking", minutes);
     out.push({
-      minutes,
-      title: `${minutes}-minute outdoor walk`,
+      minutes: walk,
+      title: `${walk}-minute outdoor walk`,
       description: "Same easy effort, outside: breathing a little faster, still able to talk.",
-      classSearch: { discipline: "walking", durationMin: classLength(minutes, 10), classTypes: [], excludedClassTypes: [], maxDifficulty: 10, hint: "Pick an outdoor walk. They are audio only, so all you need is your phone and earbuds." },
+      // Brisk "power" walks, hikes and walk-run intervals are harder than an easy ride, so they're left out.
+      classSearch: { discipline: "walking", durationMin: walk, classTypes: ["Outdoor"], excludedClassTypes: ["Power Walk", "Walk + Run", "Hike", "Intervals"], maxDifficulty: 10, hint: "Pick an outdoor walk. They are audio only, so all you need is your phone and earbuds." },
     });
   }
   if (x.extras.has("cardio") && !["knee_pain", "ankle_pain", "balance_issues"].some((l) => x.limits.has(l))) {
+    const cardio = classLengthFor("cardio", minutes);
     out.push({
-      minutes,
-      title: `${minutes}-minute low-impact cardio`,
+      minutes: cardio,
+      title: `${cardio}-minute low-impact cardio`,
       description: "Moves on the floor with no jumping, at the same easy effort.",
-      classSearch: { discipline: "cardio", durationMin: classLength(minutes), classTypes: ["Low Impact", "Beginner"], excludedClassTypes: ["HIIT", "Tabata"], maxDifficulty: Math.min(level.maxClassDifficulty, 6.5) },
+      classSearch: { discipline: "cardio", durationMin: cardio, classTypes: ["Low Impact", "Beginner"], excludedClassTypes: ["HIIT", "Tabata"], maxDifficulty: Math.min(level.maxClassDifficulty, 6.5) },
+    });
+  }
+  // A gentle yoga flow keeps the same easy effort without the bike (not with sore wrists: yoga leans on the hands).
+  if (x.extras.has("yoga") && !x.limits.has("wrist_pain")) {
+    const yoga = classLengthFor("yoga", minutes);
+    out.push({
+      minutes: yoga,
+      title: `${yoga}-minute beginner yoga flow`,
+      description: "Slow, guided movement on a mat at the same easy effort. Good on a day your legs feel heavy.",
+      classSearch: { discipline: "yoga", durationMin: yoga, classTypes: ["Beginner", "Flow"], excludedClassTypes: ["Power"], maxDifficulty: Math.min(level.maxClassDifficulty, 6) },
     });
   }
   return out;
@@ -147,7 +161,8 @@ function rideAddOns(level: LevelDef, x: Extras): ShortOption[] {
 
 function rideSession(date: ISODate, spec: RideSpec, level: LevelDef, opts: { deload: boolean; constraints?: ExerciseConstraints; x: Extras }): PlannedSession {
   const intensity = capIntensity(opts.deload && spec.intensity === "moderate_plus" ? "moderate" : spec.intensity, opts.constraints);
-  const minutes = opts.deload ? Math.max(10, roundTo(spec.minutes * 0.7, 5)) : spec.minutes;
+  // Rounded down to a length Peloton actually films (class-lengths.ts), so the class list isn't thin.
+  const minutes = classLengthFor("cycling", opts.deload ? Math.max(10, spec.minutes * 0.7) : spec.minutes);
   const guide = INTENSITY_GUIDE[intensity];
   const title = intensity !== spec.intensity && intensity === "easy" ? "Easy ride" : spec.label;
   const classTypes = intensity === "easy" || intensity === "recovery" ? spec.classTypes.filter((t) => !["Intervals", "Power Zone", "Climb"].includes(t)) : spec.classTypes;
@@ -419,7 +434,10 @@ export function generateWeekPlan(input: WeekPlanInput): WeekPlan {
 
   // Mobility: days with nothing else first, then after easy rides.
   const busyDays = new Set(sessions.map((s) => s.date));
-  const mobilityDays = [...trainDays.filter((d) => !busyDays.has(d)), ...trainDays.filter((d) => busyDays.has(d) && !strengthDays.includes(d))].slice(0, level.mobility.sessions);
+  // While the habit forms (levels 1–2) each day gets one thing to do: stretching goes only on an otherwise free day,
+  // and a ride day keeps its post-ride stretch instead of a second session (FOCUS_UNTIL_LEVEL).
+  const doubleUp = level.level > FOCUS_UNTIL_LEVEL ? trainDays.filter((d) => busyDays.has(d) && !strengthDays.includes(d)) : [];
+  const mobilityDays = [...trainDays.filter((d) => !busyDays.has(d)), ...doubleUp].slice(0, level.mobility.sessions);
   // With yoga chosen, every other stretching session is a beginner yoga class (not with sore wrists: yoga leans on the hands).
   const yoga = x.extras.has("yoga") && !x.limits.has("wrist_pain");
   mobilityDays.forEach((d, i) => sessions.push(yoga && i % 2 === 1 ? yogaSession(d, level) : mobilitySession(d, level)));

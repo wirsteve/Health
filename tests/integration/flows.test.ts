@@ -64,7 +64,9 @@ describe("onboarding → plan → nutrition", () => {
     // Past days of the week aren't re-planned: at least one session for each day left.
     const daysLeft = Math.round((Date.parse(addDays(weekStart(t), 6)) - Date.parse(t)) / 86_400_000) + 1;
     expect(week.sessions.filter((s) => s.date >= t).length).toBeGreaterThanOrEqual(daysLeft);
-    expect(week.sessions.some((s) => s.kind === "ride")).toBe(true);
+    // Late in the week the days left may all be rest; next week, planned in full, always has rides.
+    const next = await training.getWeek(addDays(weekStart(t), 7));
+    expect(next.sessions.some((s) => s.kind === "ride")).toBe(true);
     const res = await training.recordCheckin({ kind: "morning", sleepHours: 4, sleepQuality: 1, energy: 1, soreness: 8, stress: 5 });
     expect(res.readiness?.status).toMatch(/yellow|red/);
   });

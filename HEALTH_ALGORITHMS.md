@@ -8,7 +8,7 @@ Each value shown to the owner is labelled as one of: **measured** (a device read
 
 | Calculation | File | Method and constants | Evidence |
 |---|---|---|---|
-| Trend weight | `nutrition/trend.ts` | Exponentially weighted moving average, `TREND_ALPHA` 0.1, carried forward over days with no weigh-in. The weekly rate is a least-squares slope of the trend. | hall2011, thomas2013 |
+| Trend weight | `nutrition/trend.ts` | Exponentially weighted moving average, `TREND_ALPHA` 0.1, carried forward over days with no weigh-in. After more than `TREND_RESTART_GAP_DAYS` (21) days without a weigh-in the next one starts the trend afresh, and 7- and 30-day changes, noise and the weekly rate use only weigh-ins since that restart (D-067). The weekly rate is a least-squares slope of the trend. | hall2011, thomas2013 |
 | Starting maintenance | `nutrition/targets.ts` | Mifflin-St Jeor resting energy × an activity factor from desk/active job and planned exercise minutes. | mifflin1990, frankenfield2005 |
 | Observed maintenance | `nutrition/adaptive.ts` | Average intake on complete log days minus the weight slope (a least-squares line through the weigh-ins, kg a day) × `KCAL_PER_KG` 7700, over the last 28 days. A smoothed trend would lag a steady loss and bias the number low. Needs ≥14 days, ≥10 complete log days and ≥6 weigh-ins, otherwise it returns reasons and no number. | hall2011, thomas2013 |
 | Blended maintenance | `nutrition/targets.ts` | Weighted blend of observed and formula maintenance, with the observed weight capped at 0.85 by its confidence. | as above |

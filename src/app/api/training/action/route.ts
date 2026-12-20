@@ -9,6 +9,7 @@ import { getLevel } from "@/core/training/levels";
 import { today } from "@/server/services/profile";
 import { weekStart } from "@/core/dates";
 import { logDecision } from "@/server/services/decisions";
+import { startFresh } from "@/server/services/fresh-start";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("swap_short"), plannedId: z.number().int(), minutes: z.number().int().min(5).max(60) }),
@@ -17,6 +18,8 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reschedule") }),
   z.object({ action: z.literal("regenerate") }),
   z.object({ action: z.literal("clear_hold"), symptomsResolved: z.boolean(), sawClinicianOrNotNeeded: z.boolean() }),
+  // The confirmation is typed by the person, so a stray request can't restart the program.
+  z.object({ action: z.literal("fresh_start"), confirm: z.literal("start fresh") }),
 ]);
 
 export const POST = route(async (req) => {
@@ -44,5 +47,7 @@ export const POST = route(async (req) => {
       return regenerateWeek(weekStart(await today()), "Plan rebuilt on request");
     case "clear_hold":
       return clearSymptomHold(a);
+    case "fresh_start":
+      return startFresh();
   }
 });

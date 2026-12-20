@@ -25,6 +25,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Weight progress no longer shows a loss that didn't happen: after more than three weeks without a weigh-in, the next weigh-in starts the trend afresh instead of nudging an old average, so an old history can't produce a false "5 lb down" (D-067).
+- The plan's log now gives the minutes the week actually holds, not the full week's when it was made mid-week.
+
 - Workouts logged by hand for today now keep the time you logged them, instead of a placeholder time.
 - Peloton rides that arrive through Apple Health are no longer dropped while the Peloton sign-in needs renewing; they're only left to the Peloton sync while that sync works.
 - A poor morning check-in on a rest day now says rest and recover, without a step goal (D-061).
@@ -38,6 +41,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Health numbers from several sources are now combined the same way everywhere: resting heart rate and HRV no longer take the higher of two readings, a partial re-send can't shrink a day's steps, a nearly empty day (under 100 steps, 0 food calories) counts as no data rather than zero, and nights are dated by the morning you wake. The data check warns if Health Auto Export is set to send days in pieces (D-058).
 
 ### Added
+
+- Start fresh: Settings → Your program restarts the program at level 1 from today, clears planned sessions that never happened so they stop counting as missed, and measures weight progress from the latest weigh-in. Nothing measured is deleted; you type "start fresh" to confirm (D-067).
+- Other workouts with real classes: the swaps for an easy ride (outdoor walk, low-impact cardio and now a beginner yoga flow) and the optional extras each show a real Peloton class from the library with its link when one fits, instead of only search steps. The Claude connector reports them too, with the library's size and last refresh (D-067).
+
+### Changed
+
+- Rides are planned at lengths Peloton actually films (5, 10, 20, 30, 45 or 60 minutes, rounded down). Level 1 is now 10, 20 and 10 minutes; no level plans a 15-minute ride (D-067).
+- In levels 1 and 2 a day holds one planned session: stretching goes on a free day, and a ride day keeps its post-ride stretch instead of a second session (D-067).
+- Easy-ride walk swaps leave out power walks, hikes and walk-run intervals.
+- The Peloton class library now covers low-impact cardio, beginner strength, beginner yoga and the newest low-impact rides, refreshes in batches that fit the hosted time limit (resuming the next day if needed), and drops classes Peloton no longer lists. Settings shows when it was last fully refreshed (D-067).
 
 - The Sunday review now opens with the coach's read of the week: how it went without judgement, your streak of weeks with a workout, what got in the way, and one focus for next week (D-066).
 
